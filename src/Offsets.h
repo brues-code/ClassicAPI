@@ -13757,6 +13757,13 @@ enum Offsets {
     // vtable turn the transport-local basis by its facing (benilla-re
     // uicamera/driver "Riding a transport").
     OFF_CAMERA_TRANSPORT_GUID = 0x98,
+    // The object the camera follows, a GUID: SetTarget 0x0050D0F0 compares
+    // (0x0050D11A) and stores it (0x0050D223); the world frame resolves it
+    // for the driver, ArmAutoReturn for the facing (0x00510EAC).
+    OFF_CAMERA_TARGET_GUID = 0x88,
+    // The yaw flip bias, radians: FlipCameraYaw adds to it (0x0050B6D2) and
+    // the view angles add it to the yaw (0x0050F7DE).
+    OFF_CAMERA_YAW_FLIP = 0x100,
 
     // Camera pitch clamp, radians: +/-1.55334306 (89 degrees). 4.3.4's
     // MAX_PITCH_ANGLE / MIN_PITCH_ANGLE, which its `pitchLimit` console
