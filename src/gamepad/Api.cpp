@@ -612,7 +612,7 @@ int __fastcall Script_GetPowerLevel(void *L) {
 
 int __fastcall Script_GetLedColor(void *L) {
     const uint32_t rgb = LedColor();
-    MixinTable::Push(L, "ColorMixin");
+    MixinTable::Push(L, "ColorMixin", 3);
     SetFieldFloat(L, "r", static_cast<float>((rgb >> 16) & 0xFF) * 0.003921569f);
     SetFieldFloat(L, "g", static_cast<float>((rgb >> 8) & 0xFF) * 0.003921569f);
     SetFieldFloat(L, "b", static_cast<float>(rgb & 0xFF) * 0.003921569f);
