@@ -14,7 +14,9 @@
 -- (TargetFrameDropDown_Initialize in FrameXML): self -> SELF, pet -> PET, a
 -- grouped player -> PARTY (whisper / inspect / trade / follow / promote / ...),
 -- any other player -> PLAYER (adds INVITE), anything else (NPC) ->
--- RAID_TARGET_ICON (the raid-marker list). Vanilla's stock UI never wires a
+-- RAID_TARGET_ICON (the raid-marker list). The stock target frame shows that
+-- list as the NPC's whole menu; here it is a "Target Icon" submenu, as on the
+-- other unit menus. Vanilla's stock UI never wires a
 -- unit to the "RAID" menu (there are no clickable raid unit frames in 1.12),
 -- and PARTY carries the options players actually want on a grouped member, so
 -- grouped players (party or raid) use PARTY -- matching how pfUI drives its
@@ -30,11 +32,11 @@
 -- To keep Cancel last, we show the standard menu MINUS its trailing Cancel,
 -- then append Focus and Cancel.
 --
--- This also fixes NPCs opening no menu at all: an NPC resolves to the
--- RAID_TARGET_ICON menu, whose entries UnitPopup_HideButtons hides entirely
--- unless you are in a group and can place markers -- so solo the menu was
--- empty and never opened. Appending Focus + Cancel ourselves guarantees the
--- menu always opens (markers still show when they are allowed).
+-- This also keeps an NPC's menu from being empty: UnitPopup_HideButtons hides
+-- the Target Icon entry when markers are not allowed (in a group, unless you
+-- are the leader or an assistant; Util/UnitPopupRaidTargets.lua shows it out
+-- of a group). Appending Focus + Cancel ourselves guarantees the menu always
+-- opens.
 --
 -- Backed by the DLL's FocusUnit / ClearFocus globals and the `focus` unit
 -- token (src/unit/Focus.cpp). Labels come from the localized SET_FOCUS /
@@ -109,11 +111,16 @@ function ClassicAPI_ToggleUnitMenu(unit)
             return;
         end
 
-        local base = UnitPopupMenus[which];
         local scratch = {};
-        for _, value in ipairs(base) do
-            if value ~= "CANCEL" then
-                table.insert(scratch, value);
+        if which == "RAID_TARGET_ICON" then
+            -- An NPC: the icon list as a "Target Icon" submenu, as the other
+            -- unit menus have it, not as the whole menu.
+            scratch[1] = "RAID_TARGET_ICON";
+        else
+            for _, value in ipairs(UnitPopupMenus[which]) do
+                if value ~= "CANCEL" then
+                    table.insert(scratch, value);
+                end
             end
         end
         UnitPopupMenus[SCRATCH_MENU] = scratch;
