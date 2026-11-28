@@ -23,6 +23,8 @@
 //   unit without the player type bit passes; a player passes when the
 //   player cooperates with it, or when it is the player.
 
+#include "unit/RaidTargetEligible.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "object/Resolve.h"
@@ -32,8 +34,6 @@
 #include <cstdint>
 
 namespace Unit::RaidTargetEligible {
-
-namespace {
 
 using IsPlayerOrPet_t = int(__fastcall *)(const uint64_t *guid);
 
@@ -54,6 +54,8 @@ bool CanBeRaidTarget(uint64_t guid) {
     return ::Unit::Relation::CanCooperate(player, unit) ||
            unit == player;
 }
+
+namespace {
 
 int __fastcall Script_CanBeRaidTarget(void *L) {
     if (!Game::Lua::IsString(L, 1)) {

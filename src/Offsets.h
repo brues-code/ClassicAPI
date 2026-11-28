@@ -10555,6 +10555,23 @@ enum Offsets {
     // RET 8: the slot (0..7) of VAR_RAID_TARGET_GUIDS holding the GUID, or 8.
     // A zero GUID matches the first unassigned slot (disassembly).
     FUN_RAID_TARGET_FIND_SLOT = 0x004BB190,
+    // Script_SetRaidTarget — the engine's Lua C function (`int
+    // __fastcall(lua_State *)`). It always sends MSG_RAID_TARGET_UPDATE
+    // (0x321: u8 slot, u64 guid) and writes nothing locally. SuperWoW and
+    // nampower detour this address; Unit::RaidTargetSet calls it for the
+    // grouped path so their detours still run.
+    FUN_SCRIPT_SET_RAID_TARGET = 0x004BBEC0,
+    // CGUnit_C nameplate raid-icon refresh — `void __fastcall(CGUnit *)`
+    // (ECX = the unit). The 0x321 handler 0x004BA220 calls it for the old
+    // and new holder of each slot it writes (0x004BA308 / 0x004BA32F) after
+    // resolving each GUID with TYPEMASK_UNIT.
+    FUN_UNIT_NAMEPLATE_RAID_ICON_UPDATE = 0x00608A90,
+    // RAID_TARGET_UPDATE, which the 0x321 handler signals once per packet
+    // (`mov ecx,0x219; call FUN_FIRE_EVENT_NO_ARGS` at 0x004BA343).
+    EVENT_RAID_TARGET_UPDATE = 0x219,
+    // ERR_INVALID_RAID_TARGET, which Script_SetRaidTarget shows when its target
+    // test fails (0x004BBFD2).
+    GAME_ERROR_INVALID_RAID_TARGET = 0x1C5,
 
     // 0..7: start-up stores the Wow.ini Language+Country tag's position in
     // VAR_LOCALE_NAME_TABLE (0x402562), 0 when it matches none (enGB).

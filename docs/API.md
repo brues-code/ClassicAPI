@@ -1467,6 +1467,7 @@ build instructions.
   - [`UnitSpellTargetName(unit)` / `UnitSpellTargetClass(unit)` / `UnitShouldDisplaySpellTargetName(unit)` / `PlayerIsSpellTarget(unit)`](#unitspelltargetnameunit--unitspelltargetclassunit--unitshoulddisplayspelltargetnameunit--playerisspelltargetunit)
   - [`UnitHasIncomingResurrection(unit)`](#unithasincomingresurrectionunit)
   - [`CanBeRaidTarget(unit)`](#canberaidtargetunit)
+  - [`SetRaidTarget(unit, index)`](#setraidtargetunit-index)
 
 - [UnitAuras](#unitauras)
   - [`C_UnitAuras.GetAuraDataByIndex(unit, index [, filter])`](#c_unitaurasgetauradatabyindexunit-index--filter)
@@ -32501,6 +32502,22 @@ if CanBeRaidTarget("target") then
     SetRaidTarget("target", 8)
 end
 ```
+
+### `SetRaidTarget(unit, index)`
+
+Puts the raid target icon `index` (1 to 8) on the unit. Any other `index`
+removes the unit's icon. Returns nothing.
+
+In a party or raid, the server keeps the icons, and all members see them.
+Only the leader and assistants can change them.
+
+Out of a group, the icon is only on your client. Other players do not see
+it. Your icons are removed when you join a group. When you leave a group,
+the group's icons are removed. `RAID_TARGET_UPDATE` fires for each change
+in both cases.
+
+A unit that `CanBeRaidTarget` rejects shows the error "You cannot raid
+target enemy players", and nothing changes.
 
 ## UnitAuras
 
