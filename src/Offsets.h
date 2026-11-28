@@ -14009,6 +14009,34 @@ enum Offsets {
     // The yaw flip bias, radians: FlipCameraYaw adds to it (0x0050B6D2) and
     // the view angles add it to the yaw (0x0050F7DE).
     OFF_CAMERA_YAW_FLIP = 0x100,
+    // CCamera::ArmYaw / ArmPitch — `uint32_t __thiscall(CCamera *, float
+    // target, float delay, float factor, uint32_t now)`, `ret 0x10`: start
+    // the yaw (OFF_CAMERA_RELATIVE_YAW) or pitch (OFF_CAMERA_PITCH)
+    // transition at now + delay * 1000 ms, lasting factor * angle /
+    // cameraYawSmoothSpeed or cameraPitchSmoothSpeed (CVar* 0x00BE1070 /
+    // 0x00BE0CE4, read at 0x00512D75 / 0x00512935); nothing within 0.001 of
+    // the target or on a repeat of the armed target, delay and factor
+    // (disassembled; benilla-re uicamera/transitions "Arming a
+    // transition"). `now` is OsGetAsyncTimeMs, the clock the camera's
+    // OnFrame passes the driver (0x00511BC8). 3.80.2's 0x141B65C50 /
+    // 0x141B65960 are the same setters.
+    FUN_CAMERA_ARM_YAW = 0x00512C70,
+    FUN_CAMERA_ARM_PITCH = 0x00512830,
+    // Mode bit 8: the camera tracks an external move (SetTrackFlag
+    // 0x00511040). ArmAutoReturn takes the facing from VAR_TRACK_FACING while
+    // it is set (0x00510EE2).
+    CAMERA_MODE_TRACK = 0x100,
+    // float: the facing the input keeps while it tracks (stored by 0x0060E8F0,
+    // returned by 0x00611660; benilla-re objectlayer/unitmovement).
+    VAR_TRACK_FACING = 0x00C4D8C4,
+    // CGUnit_C::UpdateDisplayFacing — `void __thiscall(CGUnit_C *)`, plain
+    // ret: picks the goal the display facing (OFF_UNIT_DISPLAY_FACING) turns
+    // to (benilla-re objectlayer/unitmovement "The display facing goal").
+    // ArmAutoReturn calls it before it reads the facing (0x00510EE9).
+    FUN_UNIT_UPDATE_DISPLAY_FACING = 0x00600CD0,
+    // float: the unit's display facing, radians. The camera's view angles
+    // and EnterAbsoluteFrame read it for a unit (0x0050F7A1, 0x0050D401).
+    OFF_UNIT_DISPLAY_FACING = 0xC98,
 
     // Camera pitch clamp, radians: +/-1.55334306 (89 degrees). 4.3.4's
     // MAX_PITCH_ANGLE / MIN_PITCH_ANGLE, which its `pitchLimit` console

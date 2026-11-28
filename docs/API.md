@@ -118,6 +118,7 @@ build instructions.
   - [`ActionCam [option]` (console command)](#actioncam-option-console-command)
   - [ActionCam settings](#actioncam-settings)
   - [Camera follow](#camera-follow)
+  - [`CenterCamera()`](#centercamera)
 
 - [CharacterList](#characterlist)
   - [`SaveCharacterOrder(translationTable)` — GlueXML only](#savecharacterordertranslationtable--gluexml-only)
@@ -1365,6 +1366,7 @@ build instructions.
   - [`IsAssistingRitual()`](#isassistingritual)
   - [`IsInGroup()`](#isingroup)
   - [`IsInRaid()`](#isinraid)
+  - [`GetNumGroupMembers([groupType])`](#getnumgroupmembersgrouptype)
   - [`GetMirrorTimerInfo(index)` / `GetMirrorTimerProgress(timer)`](#getmirrortimerinfoindex--getmirrortimerprogresstimer)
   - [`GetShapeshiftForm([requireForm])`](#getshapeshiftformrequireform)
   - [`GetShapeshiftFormID()`](#getshapeshiftformid)
@@ -3883,6 +3885,18 @@ With `CameraFollowTarget`, the camera turns toward your target instead.
 
 ```
 /console CameraFollowOnStick 1
+```
+
+### `CenterCamera()`
+
+Turns the camera back to behind your character. The camera also tilts to a
+view 15 degrees down. The function does not change the zoom.
+
+The camera moves smoothly. The move is four times faster than the speeds
+that `cameraYawSmoothSpeed` and `cameraPitchSmoothSpeed` set.
+
+```
+/run CenterCamera()
 ```
 
 ## CharacterList
@@ -30487,9 +30501,10 @@ Returns `true` if the player is in a party or a raid, `false`
 otherwise. Shortcut over
 `GetNumPartyMembers() > 0 or GetNumRaidMembers() > 0`.
 
-Accepts an optional `groupType` argument
-(`Enum.PartyCategory.Home` / `Instance`). There is no LFG / LFD
-instance-group concept here, so the argument is accepted and ignored.
+The optional `groupType` argument is `LE_PARTY_CATEGORY_HOME` (`1`) or
+`LE_PARTY_CATEGORY_INSTANCE` (`2`). A battleground group is a home group, so
+`LE_PARTY_CATEGORY_INSTANCE` always gives `false`. With no `groupType`, or
+with a different value, the function looks at your home group.
 
 ```lua
 if IsInGroup() then
@@ -30499,13 +30514,33 @@ end
 
 ### `IsInRaid()`
 
-Returns `true` if the player is in a raid (specifically — parties
-return `false`), `false` otherwise. Same `groupType` argument story
-as `IsInGroup`.
+Returns `true` if the player is in a raid, `false` otherwise. A party
+gives `false`. The `groupType` argument is the same as for `IsInGroup`.
 
 ```lua
 local channel = IsInRaid() and "RAID" or "PARTY"
 SendChatMessage("ready check", channel)
+```
+
+### `GetNumGroupMembers([groupType])`
+
+Returns the number of players in your group. The number includes you. If you
+are not in a group, the function returns `0`.
+
+- In a raid, the number is the number of players in the raid.
+- In a party, the number is the number of party members plus 1.
+
+`groupType` is `LE_PARTY_CATEGORY_HOME` (`1`) or
+`LE_PARTY_CATEGORY_INSTANCE` (`2`). A battleground group is a home group, so
+`LE_PARTY_CATEGORY_INSTANCE` always gives `0`. With no `groupType`, or with a
+different value, the function counts your home group.
+`NUM_LE_PARTY_CATEGORYS` is `2`.
+
+```lua
+local size = GetNumGroupMembers()
+if size > 0 then
+    print("Players in your group: " .. size)
+end
 ```
 
 ### `GetMirrorTimerInfo(index)` / `GetMirrorTimerProgress(timer)`

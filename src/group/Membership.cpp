@@ -51,8 +51,6 @@ namespace Group::Membership {
 
 namespace {
 
-constexpr int kPartyCategoryHome = 1; // LE_PARTY_CATEGORY_HOME
-
 const Game::Doc::Field kPayload[] = {
     Game::Doc::Req("category", "number", "Always 1, LE_PARTY_CATEGORY_HOME."),
     Game::Doc::Opt("partyGUID", "WOWGUID", nullptr, "Always nil on this client."),
@@ -76,7 +74,7 @@ void Fire(int event) {
     if (!Event::Custom::HasListeners(event) || L == nullptr)
         return;
     const int top = Game::Lua::GetTop(L);
-    Game::Lua::PushNumber(L, kPartyCategoryHome);
+    Game::Lua::PushNumber(L, Group::Roster::kCategoryHome);
     Game::Lua::PushNil(L);
     Event::Custom::FireValues(event, L, top + 1, 2);
     Game::Lua::SetTop(L, top);
@@ -119,7 +117,7 @@ int __fastcall Script_UnitInAnyGroup(void *L) {
         uint32_t index;
         if (!Game::Lua::Arg::Index(L, 2, kUsage, index))
             return 0;
-        home = index == static_cast<uint32_t>(kPartyCategoryHome - 1);
+        home = index == static_cast<uint32_t>(Group::Roster::kCategoryHome - 1);
     }
     bool in = false;
     if (home && guid != 0)
