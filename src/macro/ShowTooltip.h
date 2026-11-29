@@ -106,11 +106,11 @@ struct PublishOptions {
 // Publish the resolution for macro slot `macroSlot` (1-based, as
 // `GetMacroInfo` / `GetMacroSpell` index macros). `value` takes the forms a
 // `#showtooltip` value takes — a spell name or ID, an item name, `item:N`,
-// an item link, an inventory slot, `bag slot` — and null or empty means the
-// publisher's conditions matched nothing, which shows the question mark
-// rather than handing the macro back to our parser.
+// an item link, an inventory slot, `bag slot`, `equipset:<name>` — and null
+// or empty means the publisher's conditions matched nothing, which shows the
+// question mark rather than handing the macro back to our parser.
 //
-// Returns true when the value resolved to a spell or an item. Applies
+// Returns true when the value resolved to a spell, an item or a set. Applies
 // immediately: the engine cache is written and the affected buttons repaint
 // before it returns, so a publisher can call it straight out of its own
 // evaluation.

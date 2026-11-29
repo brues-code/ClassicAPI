@@ -25,7 +25,7 @@
 // The value takes exactly the forms a `#showtooltip` line takes, so a
 // publisher hands over what it would have written in the macro and gets the
 // item-before-spell precedence, `item:N`, links, inventory slots and
-// `bag slot` for free.
+// `bag slot` for free. An `/equipset` line's set is `equipset:<name>`.
 //
 // `unit` is the `[@unit]` the publisher's clause matched: the unit the
 // button's range check uses. Unlike `SetMacroSpell`'s target it stays a
@@ -134,10 +134,10 @@ const Game::Doc::Field kSetMacroDisplayArgs[] = {
                    "The unit the button's range check follows instead of your target."),
 };
 const Game::Doc::Field kSetMacroDisplayRets[] = {
-    Game::Doc::Req("found", "bool", "True when the value named a spell or an item."),
+    Game::Doc::Req("found", "bool", "True when the value named a spell, an item, or an equipment set."),
 };
 const Game::Doc::Function kSetMacroDisplay{
-    "Sets the spell or item that a macro's action button shows until you change it.",
+    "Sets the spell, item, or equipment set that a macro's action button shows until you change it.",
     kSetMacroDisplayArgs, kSetMacroDisplayRets, nullptr, true};
 
 void RegisterLuaFunctions() {

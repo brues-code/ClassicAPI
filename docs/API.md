@@ -20120,7 +20120,8 @@ does the same, but keeps the macro name as the tooltip.
 - `#showtooltip <value>` shows that value. The value takes the same forms
   as `/cast`: a spell name, a spellID, an item name, `item:N`, an item
   link, an inventory slot (`1` to `23`), or `bag slot`. It also takes `spell:N`, which
-  names a spell by ID and nothing else. It accepts the same
+  names a spell by ID and nothing else, and `equipset:<name>`, which names an
+  equipment set as an `/equipset` line does. It accepts the same
   `[conditions]`. An item that you carry wins over a spell of the same
   name, as in `/cast`. A spell name can carry the `!` prefix, and the
   button shows that spell.
@@ -20564,12 +20565,14 @@ C_Macro.SetMacroDisplay(1, nil)                        -- released, `#showtoolti
 `GetMacroInfo` and
 [`GetMacroSpell`](#getmacrospellmacroslot) take. `value` takes every form a
 [`#showtooltip`](#showtooltip-and-show) value takes: a spell name or ID,
-`spell:N`, an item name, `item:N`, an item link, an inventory slot, or
-`bag slot`. An item you carry wins over a spell of the same name, as in
-`/cast`. A spell you name by ID shows even when the player has not learned
-it, the same as a directive that names its own value.
+`spell:N`, an item name, `item:N`, an item link, an inventory slot,
+`bag slot`, or `equipset:<name>`. An item you carry wins over a spell of the
+same name, as in `/cast`. A spell you name by ID shows even when the player
+has not learned it, the same as a directive that names its own value.
+`equipset:PvP` shows the equipment set named `PvP`, as an `/equipset PvP`
+line does.
 
-Returns `true` when the value named a spell or an item.
+Returns `true` when the value named a spell, an item, or an equipment set.
 
 **The range unit.** `unit` is optional. It names the unit that the button's
 range check uses in place of your target. Usually it is the `[@unit]` of the

@@ -649,6 +649,15 @@ int ParseSpellRef(const char *value) {
     return id;
 }
 
+// `equipset:<name>`, the value form of an `/equipset` line, so a value
+// (`#showtooltip`, `C_Macro.SetMacroDisplay`) can name a set too. Returns the
+// name past the prefix, or null when `value` is not that form.
+const char *ParseEquipSetRef(const char *value) {
+    static const char kPrefix[] = "equipset:";
+    constexpr size_t kPrefixLen = sizeof(kPrefix) - 1;
+    return _strnicmp(value, kPrefix, kPrefixLen) == 0 ? value + kPrefixLen : nullptr;
+}
+
 // Item forms first, then a carried item by name, then a spell — the 3.3.5
 // evaluator's order, and the order our `/cast` handler uses.
 //
@@ -663,6 +672,11 @@ int ParseSpellRef(const char *value) {
 // `itemOnly` is an `/equip` / `/equipslot` value, which 3.3.5 never resolves
 // to a spell.
 void ResolveValue(const char *value, Resolution *r, bool explicitValue, bool itemOnly) {
+    if (const char *setName = ParseEquipSetRef(value)) {
+        if (!itemOnly)
+            ResolveEquipmentSet(setName, r);
+        return;
+    }
     if (const int spellRef = ParseSpellRef(value)) {
         if (!itemOnly)
             SetSpellByID(spellRef, r);
