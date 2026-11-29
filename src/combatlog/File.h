@@ -41,6 +41,9 @@ uint32_t Session();
 // one, so a reader can pair the two.
 const std::string &FileTime();
 
+// Whether combat logging (LoggingCombat's flag) is on.
+bool Logging();
+
 // Whether advanced logging (the advancedCombatLogging cvar) is on.
 bool Advanced();
 

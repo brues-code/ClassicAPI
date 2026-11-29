@@ -4266,7 +4266,7 @@ the event. The file also has these lines:
 | `ZONE_CHANGE` | After each `COMBAT_LOG_VERSION` line, and when you go into a new zone. |
 | `MAP_CHANGE` | After each `ZONE_CHANGE` that follows a `COMBAT_LOG_VERSION` line, and when the world map that you are on changes. The line has the Classic Era map ID, the name and the world bounds of the map. In an instance with no map of its own, there is no line. |
 | `ENCOUNTER_START`, `ENCOUNTER_END` | When the group starts and ends a fight with a boss: a world boss, or a creature on the [boss list](#c_instanceencounteraddbosscreatureidcreatureid--c_instanceencounterremovebosscreatureidcreatureid--c_instanceencountergetbosscreatureids). The encounter ID is the creature ID of the boss. |
-| `COMBATANT_INFO` | For each group member, after an `ENCOUNTER_START`. Stats and talents are known only for you. |
+| `COMBATANT_INFO` | For each group member, after an `ENCOUNTER_START`. Stats are known only for you. On Turtle WoW, talents are also known for the group members that sent them. |
 | `EMOTE` | When a boss sends a raid boss emote: the boss, its target, and the text as the chat frame shows it. The boss GUID is `0000000000000000` when no unit in view has its name, or more than one does. Monster emotes and yells are not logged. |
 
 The `advancedCombatLogging` setting adds more data to most damage, heal,
@@ -4302,7 +4302,7 @@ The values, in their order:
 | 15 values | Always `0`. |
 | `armor` | The armor of the player. Known only for you. Other players get `0`. |
 | next value | Always `0`. |
-| `(talents)` | The talent points in each of the three trees, for example `(31,20,0)`. Known only for you. Other players get `(0,0,0)`. |
+| `(talents)` | The talent points in each of the three trees, for example `(31,20,0)`. On Turtle WoW, while combat logging is on, your client asks each group member for their talents. It asks again after each encounter. A player that did not send them gets `(0,0,0)`. On other servers, only your talents are known. |
 | `()` | Always empty. |
 | `[gear]` | 19 items, one for each equipment slot, from slot 1 (head) to slot 19 (tabard). |
 | `[auras]` | The helpful auras on the player. |

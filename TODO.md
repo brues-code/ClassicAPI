@@ -4528,8 +4528,10 @@ Observed (2026-11-12, BWL log `WoWCombatLog-052425_204021.txt`):
     changes without polling.
   - Auras, HP, level, power and max power.
   - Not sent for other players: stats, armor, attack/spell power and
-    talents. Those COMBATANT_INFO fields can be filled for the local
-    player only; write 0 / `()` for everyone else.
+    talents. Stats and armor can be filled for the local player only;
+    write 0 for everyone else. Talent points: on Turtle, each member's
+    own client answers the stock inspect request (`INSTalentShow`), so
+    `CombatLog::Talents` asks every member (DONE 2026-11-29).
 - DECIDED (2026-11-16): fill the advanced block's power slots, as MoP
   Classic does and Era does not. Verified 2026-11-16:
   - Who: in the MoP log, the slots are filled for 50,571 player info

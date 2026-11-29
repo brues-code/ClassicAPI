@@ -73,9 +73,7 @@ namespace Quest::Completed {
 
 namespace {
 
-constexpr uint8_t CHAT_MSG_GUILD = 3;
 constexpr uint32_t LANG_UNIVERSAL = 0;
-constexpr uint32_t LANG_ADDON = 0xFFFFFFFF;
 constexpr char COMMAND[] = ".queststatuses";
 constexpr char PREFIX[] = "TWQUEST\t";
 constexpr uint32_t PREFIX_LENGTH = sizeof(PREFIX) - 1;
@@ -94,7 +92,7 @@ const Event::Custom::AutoReserve _reserve{"QUEST_QUERY_COMPLETE", &kQueryComplet
 
 void Request() {
     Net::OutPacket packet(Offsets::CMSG_MESSAGECHAT);
-    packet.PutU32(CHAT_MSG_GUILD);
+    packet.PutU32(Offsets::CHAT_MSG_GUILD);
     packet.PutU32(LANG_UNIVERSAL);
     packet.PutString(COMMAND);
     packet.Send();
@@ -124,7 +122,8 @@ void OnQuestComplete(uint32_t questID) {
 // GUID, u32 length (the terminator counted), the text, u8 tag (benilla-re
 // ui/chatevents "The chat message"; tortoise-wow ChatHandler::BuildChatPacket).
 void OnChat(Net::CDataStore *packet) {
-    if (Net::Read<uint8_t>(packet) != CHAT_MSG_GUILD || Net::Read<uint32_t>(packet) != LANG_ADDON)
+    if (Net::Read<uint8_t>(packet) != Offsets::CHAT_MSG_GUILD ||
+        Net::Read<uint32_t>(packet) != Offsets::LANG_ADDON)
         return;
     const uint64_t sender = Net::Read<uint64_t>(packet);
     const uint32_t length = Net::Read<uint32_t>(packet);

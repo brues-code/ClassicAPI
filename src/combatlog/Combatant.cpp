@@ -26,10 +26,13 @@
 // auras are flat casterGUID, spellID, 1 triples.
 //
 // What a 1.12 client knows:
-//   - stats, armor and talent points: the player's own only. The server sends
+//   - stats and armor: the player's own only. The server sends
 //     UNIT_FIELD_STAT0..4 and RESISTANCES to the unit itself (tortoise-wow
-//     Player::updateVisualBits leaves them out), and nobody else's talents.
-//     Another player's line has 0 for them and (0,0,0) for the talents;
+//     Player::updateVisualBits leaves them out). Another player's line has 0
+//     for them;
+//   - talent points: the player's own, and on Turtle-lineage servers each
+//     member's last answer to Turtle's inspect request (CombatLog::Talents).
+//     A member who has not answered gets (0,0,0);
 //   - gear: every player in view, from the broadcast visible items, with both
 //     enchants. The item level is the item record's; while a record is not
 //     cached it is 0 and the record is requested;
@@ -47,6 +50,7 @@
 #include "aura/Data.h"
 #include "aura/Source.h"
 #include "combatlog/File.h"
+#include "combatlog/Talents.h"
 #include "creature/Info.h"
 #include "group/Roster.h"
 #include "item/Data.h"
@@ -65,7 +69,6 @@ namespace {
 
 constexpr int kStatCount = 5;
 constexpr int kUnknownStats = 15;
-constexpr int kTalentTrees = 3;
 
 void Number(std::string &line, long long value) {
     char text[24];
@@ -84,18 +87,25 @@ int Faction(const uint8_t *fields) {
                : 0;
 }
 
-// The player's points in each talent tree (TabInfo pointsSpent).
-std::string TalentPoints(bool own) {
+// The points in each talent tree: the player's own from TabInfo pointsSpent,
+// another member's from its last answer (CombatLog::Talents), else zeros.
+std::string TalentPoints(uint64_t guid, bool own) {
+    int points[Talents::kTrees] = {};
+    if (own) {
+        const int tabs = Game::Read<int>(Offsets::VAR_TALENT_TAB_COUNT);
+        const auto *const *info = Game::Read<const uint8_t *const *>(
+            static_cast<uintptr_t>(Offsets::VAR_TALENT_TAB_INFO_ARRAY));
+        for (int i = 0; i < Talents::kTrees && i < tabs; ++i) {
+            if (info != nullptr && info[i] != nullptr)
+                points[i] = Game::Read<int>(info[i], Offsets::OFF_TABINFO_POINTS_SPENT);
+        }
+    } else {
+        Talents::Points(guid, points);
+    }
     std::string out = "(";
-    const int tabs = own ? Game::Read<int>(Offsets::VAR_TALENT_TAB_COUNT) : 0;
-    const auto *const *info = Game::Read<const uint8_t *const *>(
-        static_cast<uintptr_t>(Offsets::VAR_TALENT_TAB_INFO_ARRAY));
-    for (int i = 0; i < kTalentTrees; ++i) {
-        int points = 0;
-        if (i < tabs && info != nullptr && info[i] != nullptr)
-            points = Game::Read<int>(info[i], Offsets::OFF_TABINFO_POINTS_SPENT);
+    for (int i = 0; i < Talents::kTrees; ++i) {
         char text[16];
-        std::snprintf(text, sizeof text, i == 0 ? "%d" : ",%d", points);
+        std::snprintf(text, sizeof text, i == 0 ? "%d" : ",%d", points[i]);
         out += text;
     }
     return out + ")";
@@ -166,7 +176,7 @@ void Write(uint64_t guid) {
         line += ",0";
     Number(line, own ? Game::Read<int>(fields, Offsets::OFF_UNIT_FIELD_RESISTANCE_ARMOR) : 0);
     line += ",0,";
-    line += TalentPoints(own);
+    line += TalentPoints(guid, own);
     line += ",()";
     line += Gear(unit);
     line += Auras(static_cast<const uint8_t *>(unit), guid);

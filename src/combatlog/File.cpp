@@ -158,8 +158,6 @@ CVar::Factory::Handle g_advancedCvar = nullptr;
 // ADVANCED_LOG_ENABLED of the last header written.
 bool g_headerAdvanced = false;
 
-bool Logging() { return Game::Read<int>(Offsets::VAR_COMBAT_LOGGING) != 0; }
-
 void Header(bool advanced, bool unknownZone = false);
 
 // Registration runs the callback too (every /reload); that is no change.
@@ -698,6 +696,8 @@ void AppendGuid(std::string &line, uint64_t guid) { GuidPart(line, guid); }
 uint32_t Session() { return Logging() && g_log.IsOpen() ? g_session : 0; }
 
 const std::string &FileTime() { return g_fileTime; }
+
+bool Logging() { return Game::Read<int>(Offsets::VAR_COMBAT_LOGGING) != 0; }
 
 bool Advanced() { return CVar::Factory::GetInt(g_advancedCvar) != 0; }
 

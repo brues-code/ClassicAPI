@@ -2873,6 +2873,13 @@ enum Offsets {
     // sends the race's default language; CGPlayer_C::SetAFK / ClearAFK send
     // language 0 (benilla-re ui/chatsend "The chat packet").
     CMSG_MESSAGECHAT = 0x95,
+    // Chat type GUILD on the wire, both directions (benilla-re ui/chatsend
+    // type names; tortoise-wow CHAT_MSG_GUILD). Turtle-lineage servers answer
+    // their addon requests and commands in this type.
+    CHAT_MSG_GUILD = 3,
+    // The language of an addon message: SendAddonMessage's `or ebx,-1`
+    // (0x0049FAB9); tortoise-wow LANG_ADDON.
+    LANG_ADDON = 0xFFFFFFFF,
     // CHAT_MSG_* event fire, `__fastcall(text, chatType)` + 6 stack args
     // (senderName, languageID, channelString, targetName, flags, channel
     // record), RET 0x18. Three callers: FUN_CHAT_DISPATCH, FUN_0049B1B0
