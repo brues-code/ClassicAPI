@@ -34,4 +34,10 @@ struct Suppressor {
 // Tooltip::FrameStack calls it after it adds the frame-stack lines.
 void FireFrameStack(void *tooltip, void *highlight);
 
+// Runs the tooltip's OnTooltipSetEquipmentSet handler, if it has one, with no
+// arguments. EquipmentSet::Tooltip calls it after it adds a set's lines and
+// before it shows the tooltip, where 3.80.2's set builder (0x141B16200) runs
+// script 0x3A.
+void FireEquipmentSet(void *tooltip);
+
 } // namespace Tooltip::SetEvents

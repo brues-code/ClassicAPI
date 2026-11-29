@@ -56,6 +56,7 @@
 #include "equipmentset/Text.h"
 #include "item/Record.h"
 #include "tooltip/Lines.h"
+#include "tooltip/SetEvents.h"
 #include "ui/ColorData.h"
 
 #include <cstdint>
@@ -174,6 +175,10 @@ int __fastcall Script_GameTooltipSetEquipmentSet(void *L) {
         AddLocalizedLineInt(self, "CLASSICAPI_EQUIPMENTSET_MISSING",
                             "%d missing", unnamedMissing, kRed);
     }
+
+    // 3.80.2's set builder (0x141B16200) runs OnTooltipSetEquipmentSet
+    // between the lines and the show.
+    ::Tooltip::SetEvents::FireEquipmentSet(self);
 
     // Show ourselves — self is still at Lua stack index 1 (Script_Show
     // reads it there). Retail's SetEquipmentSet shows internally too.

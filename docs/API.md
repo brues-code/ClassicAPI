@@ -14505,9 +14505,10 @@ tooltips by hooking one script per object type instead of wrapping every
 | `OnTooltipSetUnit` | `SetUnit` and unit mouseover |
 | `OnTooltipSetGameObject` | gameobject mouseover (herb/ore nodes, chests, mailboxes, signs) |
 | `OnTooltipSetFrameStack` | [`SetFrameStack`](#gametooltipsetframestackshowhidden-showregions-highlightindexchanged) |
+| `OnTooltipSetEquipmentSet` | `SetEquipmentSet`, after the lines of the set and before the tooltip shows. It gets no arguments. |
 
 The engine ships only `OnTooltipAddMoney` / `OnTooltipCleared` /
-`OnTooltipSetDefaultAnchor`; these five are added.
+`OnTooltipSetDefaultAnchor`; these six are added.
 
 The handler receives the tooltip as the **global `this`**, the
 frame-script convention — *not* a `self` argument (like every built-in

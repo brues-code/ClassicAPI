@@ -30,7 +30,10 @@
 //
 //   - OnTooltipSetFrameStack has no engine builder: Tooltip::FrameStack builds
 //     the frame stack itself and fires it through FireFrameStack, right before
-//     Show, where 4.3.4's CGTooltip::SetFrameStack fires it.
+//     Show, where 4.3.4's CGTooltip::SetFrameStack fires it. Likewise
+//     OnTooltipSetEquipmentSet: EquipmentSet::Tooltip builds the set and fires
+//     it through FireEquipmentSet before Show, where 3.80.2's set builder
+//     (0x141B16200) runs script 0x3A with no arguments.
 //
 //   - Each object type has a single builder funnel that every Set*/mouseover
 //     path converges on (item FUN_GAMETOOLTIP_BUILD_ITEM, spell _BUILD_SPELL,
@@ -60,7 +63,7 @@ namespace Tooltip::SetEvents {
 namespace {
 
 // One entry per script kind; kScripts indexes by it.
-enum ScriptKind { SK_ITEM = 0, SK_SPELL, SK_UNIT, SK_GAMEOBJECT, SK_FRAMESTACK, SK_COUNT };
+enum ScriptKind { SK_ITEM = 0, SK_SPELL, SK_UNIT, SK_GAMEOBJECT, SK_FRAMESTACK, SK_EQUIPMENTSET, SK_COUNT };
 
 const Frame::ExtraScripts::Script kScripts[SK_COUNT] = {
     {"ontooltipsetitem", Offsets::VAR_GAMETOOLTIP_LUA_TYPE_ID},
@@ -68,6 +71,7 @@ const Frame::ExtraScripts::Script kScripts[SK_COUNT] = {
     {"ontooltipsetunit", Offsets::VAR_GAMETOOLTIP_LUA_TYPE_ID},
     {"ontooltipsetgameobject", Offsets::VAR_GAMETOOLTIP_LUA_TYPE_ID},
     {"ontooltipsetframestack", Offsets::VAR_GAMETOOLTIP_LUA_TYPE_ID},
+    {"ontooltipsetequipmentset", Offsets::VAR_GAMETOOLTIP_LUA_TYPE_ID},
 };
 
 // The tooltip's handler for `kind`, or nullptr when none is set.
@@ -234,6 +238,10 @@ void FireFrameStack(void *tooltip, void *highlight) {
         return 1;
     });
     --g_firing;
+}
+
+void FireEquipmentSet(void *tooltip) {
+    FireScript(tooltip, SK_EQUIPMENTSET);
 }
 
 Suppressor::Suppressor() { ++g_suppress; }
