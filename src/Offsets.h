@@ -4977,6 +4977,17 @@ enum Offsets {
     SLOT_DRESSUPMODEL_SET_MODEL_INSTANCE = 0x00808438,
     // ClearModel — `__thiscall(pane)`: Undress's worker.
     FUN_DRESSUPMODEL_CLEAR_MODEL = 0x00504490,
+    // The engine's Lua DressUpModel:Undress() (0x00504C00) calls ClearModel
+    // with ECX = the pane here, on its only path that has a pane (the other
+    // three follow a Lua error).
+    CALL_UNDRESS_CLEAR_MODEL = 0x00504CBA,
+    // PlayerModel's build from a unit — `__thiscall(frame, unit)`, ret 4:
+    // creates the unit's model in the frame's scene, hands it to slot 36
+    // (SetModelInstance), then arms Stand and closes the hands on that model.
+    // Its two calls: SetUnitGuid (0x00505B50) and the show hook (0x00505D00).
+    FUN_PLAYERMODEL_BUILD_FROM_UNIT = 0x005059A0,
+    CALL_SET_UNIT_GUID_BUILD = 0x00505B99,
+    CALL_ON_SHOW_BUILD = 0x00505D3C,
     // The engine's Lua DressUpModel:Dress() — `int __fastcall(L)`: re-runs
     // the SetUnit helper (0x00505B50) with the pane's GUID.
     FUN_SCRIPT_DRESSUPMODEL_DRESS = 0x00504CD0,
@@ -4985,13 +4996,14 @@ enum Offsets {
     // a held item at the hand, or at its sheath point when `sheathed`. The
     // unit's own AttachHandItem (0x0060B8C0) passes its sheath state there.
     FUN_ATTACH_ITEM_MODEL = 0x0047A0C0,
-    // TryOnItem's held arm: the install (`push 0` as sheathed) and the two
-    // evictions of the other lane, each a `call` to the function above or
-    // FUN_DETACH_HELD_ITEM_SLOT. The third detach (0x00504A85) is the
-    // target lane's own occupant.
+    // TryOnItem's held arm: the install (`push 0` as sheathed), the two
+    // evictions of the other lane and the detach of the target lane's own
+    // occupant, each a `call` to the function above or
+    // FUN_DETACH_HELD_ITEM_SLOT.
     CALL_TRY_ON_ATTACH_ITEM = 0x00504AE6,
     CALL_TRY_ON_EVICT_OFF_HAND = 0x00504A0C,
     CALL_TRY_ON_EVICT_MAIN_HAND = 0x00504A55,
+    CALL_TRY_ON_DETACH_OWN = 0x00504A85,
     // TryOnItem's hand choice, reached only from the held arm (jump-table
     // entry 0x0A: inventory types 13-15, 17, 21-23, 25, 26). The site is
     // `mov edx, [edi+0x2C]; cmp edx, 0x0D` (8B 57 2C 83 FA 0D) before the

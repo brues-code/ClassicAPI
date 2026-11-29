@@ -63,9 +63,6 @@ using CanHoldBoth_t = bool(__fastcall *)(uint32_t mainType, uint32_t offType, bo
 
 constexpr uint32_t kBodySlots[2] = {kBodySlotMainHand, kBodySlotOffHand};
 
-// The component slots ClearModel clears (0..11).
-constexpr uint32_t kComponentSlots = 12;
-
 // The inventory slot of each component slot 0..10 (4.3.4's UndressSlot map,
 // inverted); slot 11 has no inventory slot.
 constexpr int kInvSlotOfComponent[] = {1, 3, 4, 5, 6, 7, 8, 9, 10, 19, 15};

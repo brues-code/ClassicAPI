@@ -24,6 +24,9 @@
 // the ModelScene actor keeps its own. Both change them with the calls here.
 namespace Model::Outfit {
 
+// The character component's armor slots, 0..11, as ClearModel clears them.
+constexpr uint32_t kComponentSlots = 12;
+
 // Body slots of the two held lanes.
 constexpr uint32_t kBodySlotMainHand = 0xF;
 constexpr uint32_t kBodySlotOffHand = 0x10;

@@ -947,6 +947,7 @@ build instructions.
   - [`DressUpModel:GetItemTransmogInfo(slot)` / `DressUpModel:GetItemTransmogInfoList()`](#dressupmodelgetitemtransmoginfoslot--dressupmodelgetitemtransmoginfolist)
   - [`DressUpModel:SetItemTransmogInfo(info [, slot, ignoreChildItems])`](#dressupmodelsetitemtransmoginfoinfo--slot-ignorechilditems)
   - [`DressUpModel:IsSlotAllowed(slot)` / `DressUpModel:IsSlotVisible(slot)`](#dressupmodelisslotallowedslot--dressupmodelisslotvisibleslot)
+  - [`OnDressModel` (script)](#ondressmodel-script)
   - [`Model:SetGlow(value)`](#modelsetglowvalue)
 
 - [ModelScene](#modelscene)
@@ -21941,6 +21942,42 @@ inventory slot:
 
 It returns `false` for a frame that shows no model. `IsSlotVisible` returns
 the same value, because an item in an allowed slot always shows.
+
+### `OnDressModel` (script)
+
+A `DressUpModel` runs this script each time that it puts an item in a slot
+or takes an item out of a slot. The handler gets only `self`. Set it with
+`SetScript`, `HookScript`, or in XML.
+
+One call can run the script many times, one time for each slot change:
+
+- `TryOn` or `SetItemTransmogInfo` with armor: two times. The model clears
+  the slot, then sets it.
+- `TryOn` or `SetItemTransmogInfo` with a weapon: one time to hold the
+  weapon, and one time for each item that it takes out of a hand.
+- `UndressSlot`: one time for a hand or an armor slot.
+- `Undress`: one time for each of the 12 armor slots of a character model,
+  and one time for each hand that holds an item.
+- `SetSheathed`, when `sheathed` or `hideWeapons` changes: two times for the
+  hands, then one time for each weapon.
+- `SetUnit`, `Dress`, or when the frame shows again, with auto-dress on: two
+  times for each armor slot that the unit shows, and one time for each
+  weapon.
+
+If the client does not have the data of an item yet, the script runs when
+the data loads. The script runs after the call makes all its changes. To
+update one time for each call, wait for the next frame:
+
+```lua
+DressUpModel:HookScript("OnDressModel", function(self)
+  if self.dressPending then return end
+  self.dressPending = true
+  C_Timer.After(0, function()
+    self.dressPending = nil
+    UpdateSlots()
+  end)
+end)
+```
 
 ### `Model:SetGlow(value)`
 

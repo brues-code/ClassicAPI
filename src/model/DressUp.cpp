@@ -71,10 +71,31 @@
 // ERR_NOT_EQUIPPABLE: the worker shows it only in its default arm, once the
 // record is cached, so a quiet try-on of such an item skips the worker, then
 // or when its cache callback runs.
+//
+// OnDressModel is 3.80.2's DressUpModel script (index 0x30). Its four slot
+// functions each run it last, with no arguments: armor clear (0x141944040)
+// and set (0x141943E90), held clear (0x1419442F0) and set (0x1419440C0). So
+// it runs once per slot step, and the 1.12 steps are the same four engine
+// calls: UnequipCharacterSlot, EquipBodySlotById, DetachHeldItemSlot and
+// AttachItemModel. An armor try-on is two steps (clear, set). A held try-on
+// is one per detach (the other lane evicted, the lane's own item) plus the
+// install. Undress is the 12 component slots, when there is a component, and
+// each hand that holds an item. UndressSlot is one step for a hand or an armor
+// slot, held or not. SetSheathed, on a change, is both hands cleared and each
+// held item hung again. The build with auto-dress tries on each item the unit
+// shows (0x141943494, which skips ranged and a hidden helm or cloak), where
+// 1.12 clones the component: two steps per armor slot ReadWorn fills, one per
+// hand. An uncached item and an empty slot take no step there.
+//
+// The steps are counted while the engine call runs and the script runs that
+// many times after it returns, so no handler runs inside the try-on worker,
+// or inside the build, whose own model pointer a handler's SetUnit could free.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "Common.h"
+#include "frame/ExtraScripts.h"
+#include "frame/ScriptArgs.h"
 #include "item/Record.h"
 #include "model/M2.h"
 #include "model/Outfit.h"
@@ -96,6 +117,10 @@ using AttachItemModel_t = int(__fastcall *)(void *model, const void *record, uin
 using TryOnItem_t = void(__thiscall *)(void *pane, uint32_t itemID);
 using SetModelInstance_t = void(__thiscall *)(void *pane, void *model);
 using ClearModel_t = void(__thiscall *)(void *pane);
+using BuildFromUnit_t = void(__thiscall *)(void *frame, void *unit);
+
+const Frame::ExtraScripts::Script g_onDressModel{"ondressmodel",
+                                                 Offsets::VAR_DRESSUPMODEL_LUA_TYPE_ID};
 
 static_assert(Offsets::OFF_DRESSUPMODEL_OFF_HAND_LANE ==
                   Offsets::OFF_DRESSUPMODEL_MAIN_HAND_LANE + sizeof(Outfit::HeldLane),
@@ -109,8 +134,22 @@ struct PaneState {
     Outfit::Weapons weapons;
     Outfit::Worn worn = {};
     std::unordered_set<uint32_t> quietPending; // quiet try-ons waiting for their record
+    int dressSteps = 0; // slot steps whose OnDressModel has not run yet
 };
 std::unordered_map<void *, PaneState> g_panes;
+
+// OnDressModel once for each slot step counted on the pane.
+void RunDressScripts(void *pane) {
+    const auto it = g_panes.find(pane);
+    if (it == g_panes.end())
+        return;
+    // Node-based: the state stays put while a handler touches other panes.
+    PaneState &s = it->second;
+    while (s.dressSteps > 0) {
+        --s.dressSteps;
+        Frame::ScriptArgs::RunSlot(g_onDressModel.Slot(pane), pane);
+    }
+}
 
 void *g_tryOnPane = nullptr;  // the pane whose TryOnItem worker is running
 uint32_t g_tryOnBodySlot = 0; // the hand TryOn named (kBodySlot*), or 0
@@ -146,8 +185,19 @@ void __fastcall SetModelInstance(void *pane, void * /*edx*/, void *model) {
         reinterpret_cast<ClearModel_t>(Offsets::FUN_DRESSUPMODEL_CLEAR_MODEL)(pane);
         return;
     }
+    for (int invSlot = 1; invSlot <= Outfit::kInventorySlots; ++invSlot) {
+        if (s.worn[invSlot - 1].item != 0)
+            s.dressSteps += Outfit::ArmorSlot(invSlot) ? 2 : 1;
+    }
     if (s.sheathSet)
         ApplyWeapons(pane, s);
+}
+
+// The build's two calls: the dress steps SetModelInstance counted run once
+// the build is done with its model.
+void __fastcall BuildFromUnit(void *frame, void * /*edx*/, void *unit) {
+    reinterpret_cast<BuildFromUnit_t>(Offsets::FUN_PLAYERMODEL_BUILD_FROM_UNIT)(frame, unit);
+    RunDressScripts(frame);
 }
 
 // TryOnItem's install: record the lane's row, glow and item, honor
@@ -158,6 +208,7 @@ int __fastcall TryOnAttach(void *model, const void *record, uint32_t bodySlot,
     if (g_tryOnPane == nullptr)
         return attach(model, record, bodySlot, sheatheType, sheathed, shield, ranged);
     PaneState &s = g_panes[g_tryOnPane];
+    ++s.dressSteps;
     const int lane = Outfit::LaneIndex(bodySlot);
     s.weapons.display[lane] = record;
     s.weapons.visual[lane] = Outfit::EnchantVisual(record, g_tryOnEnchant);
@@ -173,12 +224,14 @@ int __fastcall TryOnAttach(void *model, const void *record, uint32_t bodySlot,
     return attachId;
 }
 
-// TryOnItem's eviction of the other lane. The worker leaves that lane's
-// record in place, so the pane drops its row to keep SetSheathed from
-// hanging the evicted item again.
-void __fastcall TryOnEvict(void *model, uint32_t bodySlot, uint32_t sheatheType, bool shield) {
+// TryOnItem's three detaches: the other lane evicted, or the lane's own item.
+// The worker leaves an evicted lane's record in place, so the pane drops its
+// row to keep SetSheathed from hanging the evicted item again. The lane's own
+// row is replaced by TryOnAttach next.
+void __fastcall TryOnDetach(void *model, uint32_t bodySlot, uint32_t sheatheType, bool shield) {
     if (g_tryOnPane != nullptr) {
         PaneState &s = g_panes[g_tryOnPane];
+        ++s.dressSteps;
         const int lane = Outfit::LaneIndex(bodySlot);
         s.weapons.display[lane] = nullptr;
         s.weapons.visual[lane] = 0;
@@ -217,10 +270,31 @@ int __fastcall Script_UndressSlot(void *L) {
         Game::Lua::Error(L, "Usage: %s:UndressSlot(slotIndex)", Game::Lua::ObjectDisplayName(pane));
         return 0;
     }
-    Outfit::UndressSlot(Pane::Model(pane),
-                        Game::Read<void *>(pane, Offsets::OFF_DRESSUPMODEL_COMPONENT),
-                        LanesOf(pane), static_cast<int>(Game::Lua::ToNumber(L, 2)));
+    const int invSlot = static_cast<int>(Game::Lua::ToNumber(L, 2));
+    void *model = Pane::Model(pane);
+    void *component = Game::Read<void *>(pane, Offsets::OFF_DRESSUPMODEL_COMPONENT);
+    if (model != nullptr && component != nullptr &&
+        (invSlot == Offsets::INVSLOT_MAINHAND || invSlot == Offsets::INVSLOT_OFFHAND ||
+         Outfit::ArmorSlot(invSlot)))
+        ++g_panes[pane].dressSteps;
+    Outfit::UndressSlot(model, component, LanesOf(pane), invSlot);
+    RunDressScripts(pane);
     return 0;
+}
+
+// Undress's ClearModel: the steps it takes, then their scripts.
+void __fastcall UndressClearModel(void *pane, void * /*edx*/) {
+    if (Pane::Model(pane) != nullptr) {
+        PaneState &s = g_panes[pane];
+        if (Game::Read<void *>(pane, Offsets::OFF_DRESSUPMODEL_COMPONENT) != nullptr)
+            s.dressSteps += Outfit::kComponentSlots;
+        for (const Outfit::HeldLane &lane : LanesOf(pane)) {
+            if (lane.itemClass != 0)
+                ++s.dressSteps;
+        }
+    }
+    reinterpret_cast<ClearModel_t>(Offsets::FUN_DRESSUPMODEL_CLEAR_MODEL)(pane);
+    RunDressScripts(pane);
 }
 
 // The worker's armor gate: the component and the ready byte.
@@ -247,10 +321,9 @@ int TryOnResult(void *pane, uint32_t itemID) {
     }
 }
 
-// `__thiscall(pane, itemID)` as `__fastcall` with the EDX slot unused, so it
-// can stand at the worker's call sites. An armor arm the worker took wears
-// the item in its slot.
-void __fastcall TryOnItem(void *pane, void *, uint32_t itemID) {
+// The worker on the pane. An armor arm the worker took wears the item in its
+// slot.
+void TryOnItemSteps(void *pane, uint32_t itemID) {
     PaneState &s = g_panes[pane];
     const bool quiet = g_tryOnQuiet || s.quietPending.erase(itemID) != 0;
     const uint32_t item = TryOn::WornItem(itemID);
@@ -272,19 +345,31 @@ void __fastcall TryOnItem(void *pane, void *, uint32_t itemID) {
     reinterpret_cast<TryOnItem_t>(Offsets::FUN_DRESSUPMODEL_TRY_ON_ITEM)(pane, item);
     g_tryOnPane = nullptr;
     g_tryOnItem = 0;
-    if (arm == Outfit::Arm::Armor && TryOnResult(pane, item) == TryOn::kSuccess)
+    if (arm == Outfit::Arm::Armor && TryOnResult(pane, item) == TryOn::kSuccess) {
         s.worn[Outfit::InvSlotOfComponent(componentSlot) - 1] = {item, 0};
+        s.dressSteps += 2;
+    }
 }
 
-// TryOn's step: the worker with the request's hand, enchant and quiet.
+// `__thiscall(pane, itemID)` as `__fastcall` with the EDX slot unused, so it
+// can stand at the worker's call sites.
+void __fastcall TryOnItem(void *pane, void *, uint32_t itemID) {
+    TryOnItemSteps(pane, itemID);
+    RunDressScripts(pane);
+}
+
+// TryOn's step: the worker with the request's hand, enchant and quiet. The
+// result is read before any OnDressModel handler runs.
 int TryOnRequest(void *pane, const TryOn::Request &request) {
     g_tryOnBodySlot = request.bodySlot;
     g_tryOnEnchant = request.enchant;
     g_tryOnQuiet = request.quiet;
-    TryOnItem(pane, nullptr, request.itemID);
+    TryOnItemSteps(pane, request.itemID);
     g_tryOnBodySlot = g_tryOnEnchant = 0;
     g_tryOnQuiet = false;
-    return TryOnResult(pane, TryOn::WornItem(request.itemID));
+    const int result = TryOnResult(pane, TryOn::WornItem(request.itemID));
+    RunDressScripts(pane);
+    return result;
 }
 
 int __fastcall Script_TryOn(void *L) {
@@ -322,10 +407,21 @@ int __fastcall Script_SetSheathed(void *L) {
     if (pane == nullptr)
         return 0;
     PaneState &s = g_panes[pane];
+    const bool sheathed = Game::Lua::ToBoolean(L, 2) != 0;
+    const bool hide = Game::Lua::ToBoolean(L, 3) != 0;
+    if ((sheathed != s.sheathed || hide != s.hideWeapons) && Pane::Model(pane) != nullptr) {
+        const Outfit::Lanes &lanes = LanesOf(pane);
+        s.dressSteps += 2;
+        for (int i = 0; i < 2; ++i) {
+            if (lanes[i].itemClass != 0 && s.weapons.display[i] != nullptr)
+                ++s.dressSteps;
+        }
+    }
     s.sheathSet = true;
-    s.sheathed = Game::Lua::ToBoolean(L, 2) != 0;
-    s.hideWeapons = Game::Lua::ToBoolean(L, 3) != 0;
+    s.sheathed = sheathed;
+    s.hideWeapons = hide;
     ApplyWeapons(pane, s);
+    RunDressScripts(pane);
     return 0;
 }
 
@@ -551,10 +647,18 @@ void RegisterLuaFunctions() {
                          reinterpret_cast<const void *>(&TryOnItem));
     Common::RedirectCall(Offsets::CALL_TRY_ON_ATTACH_ITEM, Offsets::FUN_ATTACH_ITEM_MODEL,
                          reinterpret_cast<const void *>(&TryOnAttach));
-    Common::RedirectCall(Offsets::CALL_TRY_ON_EVICT_OFF_HAND, Offsets::FUN_DETACH_HELD_ITEM_SLOT,
-                         reinterpret_cast<const void *>(&TryOnEvict));
-    Common::RedirectCall(Offsets::CALL_TRY_ON_EVICT_MAIN_HAND, Offsets::FUN_DETACH_HELD_ITEM_SLOT,
-                         reinterpret_cast<const void *>(&TryOnEvict));
+    const uintptr_t detachSites[] = {Offsets::CALL_TRY_ON_EVICT_OFF_HAND,
+                                     Offsets::CALL_TRY_ON_EVICT_MAIN_HAND,
+                                     Offsets::CALL_TRY_ON_DETACH_OWN};
+    for (const uintptr_t site : detachSites)
+        Common::RedirectCall(site, Offsets::FUN_DETACH_HELD_ITEM_SLOT,
+                             reinterpret_cast<const void *>(&TryOnDetach));
+    Common::RedirectCall(Offsets::CALL_UNDRESS_CLEAR_MODEL, Offsets::FUN_DRESSUPMODEL_CLEAR_MODEL,
+                         reinterpret_cast<const void *>(&UndressClearModel));
+    const uintptr_t buildSites[] = {Offsets::CALL_SET_UNIT_GUID_BUILD, Offsets::CALL_ON_SHOW_BUILD};
+    for (const uintptr_t site : buildSites)
+        Common::RedirectCall(site, Offsets::FUN_PLAYERMODEL_BUILD_FROM_UNIT,
+                             reinterpret_cast<const void *>(&BuildFromUnit));
     static const uint8_t kHandChoice[6] = {0x8B, 0x57, 0x2C, 0x83, 0xFA, 0x0D};
     Common::ReplaceWithCall(Offsets::SITE_TRY_ON_HAND_CHOICE, kHandChoice, sizeof kHandChoice,
                             reinterpret_cast<const void *>(&HandChoiceThunk));
