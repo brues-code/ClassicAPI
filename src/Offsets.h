@@ -4772,6 +4772,9 @@ enum Offsets {
     // already have. SetModelInstance installs it with `push 0x0076CDF0`
     // (68 imm32 at 0x0076CDA7); the SLOT is that push's operand.
     FUN_SIMPLEMODEL_LOADED_CALLBACK = 0x0076CDF0,
+    // The animation-done callback SetModelInstance gives the model, with the
+    // frame as its argument (`push 0x0076CDC0` at 0x0076CD85).
+    FUN_SIMPLEMODEL_DONE_CALLBACK = 0x0076CDC0,
     SLOT_SIMPLEMODEL_LOADED_CALLBACK = 0x0076CDA8,
     // The engine's Lua Model:SetModel(file) — `int __fastcall(L)`: LoadFile
     // (slot 37, +0x94) on the frame, then a Lua error when no model was made.
@@ -16701,8 +16704,26 @@ enum Offsets {
     FUN_M2MODEL_HAS_EVENT = 0x007130E0,
     FUN_M2MODEL_GET_EVENT_POSITION = 0x007131B0,
     // CM2Model::PlayAnimation — `__thiscall(model, 7 args)`, `ret 0x1C`. The
-    // bake passes (-1, 0, 0, 0, 1.0f, 0, 1).
+    // bake passes (-1, 0, 0, 0, 1.0f, 0, 1). An unloaded model queues the
+    // call (deferred kind 4), which InitializeLoaded replays through it
+    // (0x0071019B, 0x00710237). Otherwise it starts a sequence unless the id
+    // is -1 (a stop), the key bone is not in the model (M2LookupIndex on data
+    // +0x3C, not below the bone count +0x34; key bone -1 is bone 0) or the
+    // resolved id has no sequence (OFF_M2DATA_ANIMATION_LOOKUP / _COUNT).
     FUN_M2MODEL_PLAY_ANIMATION = 0x007121A0,
+    OFF_M2DATA_BONE_COUNT = 0x34,
+    OFF_M2DATA_KEY_BONE_LOOKUP = 0x3C,
+    // CM2Model::ResolveAnimationId — `__thiscall(model, uint32 *out, id)`,
+    // ret 8: the id the model plays for `id` (its fallback chain), in the low
+    // word, with the reverse / hold kind in the high word. A pure lookup;
+    // PlayAnimation maps the low word through the sequence lookup.
+    FUN_M2MODEL_RESOLVE_ANIMATION_ID = 0x00711BF0,
+    // The done callback FUN_M2MODEL_SET_ANIM_DONE_CALLBACK stores, and its
+    // first argument. A Model frame's model has SimpleModelSetModel's
+    // (FUN_SIMPLEMODEL_DONE_CALLBACK, the frame) or a pane's
+    // (FUN_PLAYERMODEL_ON_ANIM_DONE, the pane).
+    OFF_M2MODEL_DONE_CALLBACK = 0x70,
+    OFF_M2MODEL_DONE_ARG = 0x78,
     // CM2Model::GetKeyBoneAnimState — `__thiscall(model, keyBone, out[7])`,
     // ret 8: id, variation, position (ms into the sequence, `(clock - lo) *
     // speed + offset`), speed, lo, hi, latch. Waits for an unloaded instance

@@ -950,6 +950,7 @@ build instructions.
   - [`OnDressModel` (script)](#ondressmodel-script)
   - [`Model:SetGlow(value)`](#modelsetglowvalue)
   - [`OnModelLoaded` (script)](#onmodelloaded-script)
+  - [`OnAnimStarted` (script)](#onanimstarted-script)
 
 - [ModelScene](#modelscene)
   - [`CreateFrame("ModelScene" [, name, parent, template])`](#createframemodelscene--name-parent-template)
@@ -22007,6 +22008,29 @@ the same call.
 ```lua
 model:SetScript("OnModelLoaded", function(self)
   self:SetCamera(1)
+end)
+```
+
+### `OnAnimStarted` (script)
+
+A `Model` frame runs this script each time that an animation starts on its
+model. The handler gets only `self`. Set it with `SetScript`, `HookScript`,
+or in XML.
+
+An animation starts when a method plays one (for example `SetSequence`,
+`SetAnimation`, or `SetUnit`), and when the model plays an animation again
+after it ends. A `PlayerModel` plays its stand animation again each time that
+it ends, so the script runs again at that time. A model that is not loaded yet
+starts its animation when it loads. A play of an animation that the model
+does not have starts nothing.
+
+The script runs after the call that started the animation, and not later
+than the start of the next UI frame. It runs only if the frame has a handler
+when the animation starts.
+
+```lua
+model:SetScript("OnAnimStarted", function(self)
+  self.FadeOut:Play()
 end)
 ```
 

@@ -13,12 +13,13 @@
 
 #pragma once
 
-// The OnModelLoaded script of Model frames (LoadedScript.cpp).
-namespace Model::LoadedScript {
+// The OnModelLoaded and OnAnimStarted scripts of Model frames
+// (ModelScripts.cpp).
+namespace Model::Scripts {
 
-// Runs OnModelLoaded for each Model frame whose model has loaded since the
-// last run. Called where a model build has returned, so no handler runs
+// Runs the scripts queued since the last run, in the order their models
+// raised them. Called where a model build has returned, so no handler runs
 // inside the build.
 void RunScripts();
 
-} // namespace Model::LoadedScript
+} // namespace Model::Scripts

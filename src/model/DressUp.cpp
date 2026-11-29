@@ -97,7 +97,7 @@
 #include "frame/ExtraScripts.h"
 #include "frame/ScriptArgs.h"
 #include "item/Record.h"
-#include "model/LoadedScript.h"
+#include "model/ModelScripts.h"
 #include "model/M2.h"
 #include "model/Outfit.h"
 #include "model/TryOn.h"
@@ -200,7 +200,7 @@ void __fastcall SetModelInstance(void *pane, void * /*edx*/, void *model) {
 // OnModelLoaded for a loaded model) before it dresses.
 void __fastcall BuildFromUnit(void *frame, void * /*edx*/, void *unit) {
     reinterpret_cast<BuildFromUnit_t>(Offsets::FUN_PLAYERMODEL_BUILD_FROM_UNIT)(frame, unit);
-    Model::LoadedScript::RunScripts();
+    Model::Scripts::RunScripts();
     RunDressScripts(frame);
 }
 
