@@ -1487,7 +1487,7 @@ build instructions.
   - [`C_UnitAuras.GetPlayerAuraBySpellID(spellID)`](#c_unitaurasgetplayeraurabyspellidspellid)
   - [`C_UnitAuras.GetAuraDataBySpellName(unit, spellName [, filter])`](#c_unitaurasgetauradatabyspellnameunit-spellname--filter)
   - [`C_UnitAuras.RegisterComboDuration(spellID, baseSeconds, maxSeconds)`](#c_unitaurasregistercombodurationspellid-baseseconds-maxseconds)
-  - [`C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op [, valueSeconds])`](#c_unitaurasregisterauradurationmodifierbytriggertriggerfamily-triggerschool-affectedfamily-affectedfamilyflags-affectedicon-op--valueseconds)
+  - [`C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op [, valueSeconds [, requiredSpellID]])`](#c_unitaurasregisterauradurationmodifierbytriggertriggerfamily-triggerschool-affectedfamily-affectedfamilyflags-affectedicon-op--valueseconds--requiredspellid)
   - [`C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`](#c_unitaurasgetunitaurasunit--filter--maxcount--sortrule--sortdirection)
   - [`C_UnitAuras.GetUnitAuraInstanceIDs(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`](#c_unitaurasgetunitaurainstanceidsunit--filter--maxcount--sortrule--sortdirection)
   - [`C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)`](#c_unitaurasisaurafilteredoutbyinstanceidunit-aurainstanceid-filter)
@@ -33094,7 +33094,7 @@ is the escape hatch for *other* custom servers with the same class of
 gap — call it from your own config or addon; a registered override
 beats both the DBC and the built-in values.
 
-### `C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op [, valueSeconds])`
+### `C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op [, valueSeconds [, requiredSpellID]])`
 
 ClassicAPI extension for **server-side DoT-duration changes on another
 unit that the client is never told about**. Returns `true` on success.
@@ -33117,6 +33117,7 @@ that trigger lands:
 | `affectedIcon` | `SpellIconID` the affected aura must have, or `0` to match any. Give this when the aura has no `SpellFamilyFlags`, which is common for a server's custom spells. An icon is shared by a spell's whole rank ladder, so it stays rank-proof. |
 | `op` | `"refresh"` (reset to full duration), `"reduce"` (subtract `valueSeconds`, removing the aura if it would go non-positive), `"set"` (to `valueSeconds`), `"remove"`. |
 | `valueSeconds` | Amount for `reduce`/`set`; ignored otherwise. |
+| `requiredSpellID` | A spell that the player must know, for example a talent rank. If the player does not know this spell when the trigger lands, the rule does nothing. The rule follows a talent change at once, with no new registration and no `/reload`. Omit it to apply the rule always. |
 
 Give at least one of `affectedFamilyFlags` and `affectedIcon`. A rule with
 neither would match every aura of the class, so it is rejected.
@@ -33131,9 +33132,10 @@ category) are built in. The built-in Turtle mods are Conflagrate shaving
 Shock, Bestial Wrath stretching the pet's Scent of Blood to its own
 length, and Carnage's roll-gated Rip/Rake refresh.
 
-One built-in rule uses this function: Shadow Weaving. For a 5/5 priest (talent `15334`, where the proc is 100%),
-any shadow-school priest cast refreshes the target's Shadow Vulnerability
-(`15258`). Below 5/5 it's roll-gated and deliberately not inferred — the client
+One built-in rule uses this function: Shadow Weaving. The rule applies only
+while the player has rank 5 of the talent (`15334`), where the proc chance is
+100%. Then any shadow-school priest cast refreshes the Shadow Vulnerability
+(`15258`) on the target. Below 5/5 it's roll-gated and deliberately not inferred — the client
 can't see the server's roll, so inferring it would show wrong timers. One
 accepted best-effort caveat: DoT *ticks* (SW:P / Devouring Plague) also refresh
 it server-side but the client sees no cast, so a pure DoT-only phase under-counts
@@ -33142,8 +33144,8 @@ slightly.
 ```lua
 -- Flags are hex; Lua 5.0 has no 0x literals, so use tonumber(hex, 16).
 -- Any priest (6) shadow-school (5) cast refreshes Shadow Vulnerability
--- (affected priest 6, flag 0x4000000, icon 9):
-C_UnitAuras.RegisterAuraDurationModifierByTrigger(6, 5, 6, tonumber("4000000", 16), 9, "refresh")
+-- (affected priest 6, flag 0x4000000, icon 9) while the player knows 15334:
+C_UnitAuras.RegisterAuraDurationModifierByTrigger(6, 5, 6, tonumber("4000000", 16), 9, "refresh", nil, 15334)
 ```
 
 ### `C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`

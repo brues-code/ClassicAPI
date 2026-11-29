@@ -565,6 +565,12 @@ struct DurationMod {
     uint32_t affectedIcon;   // 0 = any; else affected aura's SpellIconID must equal
     int32_t op;
     int32_t valueMs; // REDUCE/SET amount; ignored by REFRESH/REMOVE
+    // Rule live only while the player knows this spell; 0 = always. Read off
+    // the engine's known-spell bitmap at trigger time, so a talent gate holds
+    // across login, /reload, respec and character switch with no event: a
+    // passive talent rank (Attributes 0x80) never enters the book, so learning
+    // or losing one fires no SPELLS_CHANGED (0x4B2911 leaves before 0x4B2B5A).
+    uint32_t gateSpellId;
 };
 constexpr int kMaxMods = 128;
 DurationMod g_mods[kMaxMods];
@@ -834,6 +840,8 @@ void ApplyDurationModifiers(uint32_t triggerSpellId, uint64_t caster,
     const uint32_t now = NowMs();
     for (int r = 0; r < g_modCount; ++r) {
         const DurationMod &m = g_mods[r];
+        if (m.gateSpellId != 0 && !Spell::Known::IsKnown(m.gateSpellId))
+            continue;
         if (!TriggerMatches(m, triggerSpellId, triggerRec))
             continue;
         for (int t = 0; t < numTargets; ++t) {
@@ -869,7 +877,7 @@ void ApplyDurationModifiers(uint32_t triggerSpellId, uint64_t caster,
 bool RegisterDurationMod(uint32_t triggerSpellId, uint32_t triggerFamily,
                          int32_t triggerSchool, uint32_t affectedFamily,
                          uint64_t affectedMask, uint32_t affectedIcon, int op,
-                         int32_t valueMs) {
+                         int32_t valueMs, uint32_t gateSpellId) {
     // Trigger must be identified one way or the other, and the affected aura
     // needs at least one discriminator past its family — a flag overlap, an
     // icon, or both. Neither would match every aura of a class.
@@ -884,13 +892,15 @@ bool RegisterDurationMod(uint32_t triggerSpellId, uint32_t triggerFamily,
             m.affectedMask == affectedMask && m.affectedIcon == affectedIcon) {
             m.op = op;
             m.valueMs = valueMs;
+            m.gateSpellId = gateSpellId;
             return true;
         }
     }
     if (g_modCount >= kMaxMods)
         return false;
-    g_mods[g_modCount++] = {triggerSpellId, triggerFamily, triggerSchool,
-                            affectedFamily, affectedMask, affectedIcon, op, valueMs};
+    g_mods[g_modCount++] = {triggerSpellId, triggerFamily, triggerSchool, affectedFamily,
+                            affectedMask,   affectedIcon,  op,            valueMs,
+                            gateSpellId};
     return true;
 }
 
@@ -910,11 +920,13 @@ int OpFromString(const char *s) {
 
 // `C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily,
 //     triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op
-//     [, valueSeconds])` -> bool. Like the above, but the trigger is matched
-// by SpellFamilyName + school index instead of an exact spellID — one rule
-// covers every rank / server-added spell of a class's school. triggerSchool
-// < 0 = any school. E.g. Shadow Weaving: priest (6) shadow-school (5) casts
-// refresh the target's Shadow Vulnerability.
+//     [, valueSeconds [, requiredSpellID]])` -> bool. Like the above, but the
+// trigger is matched by SpellFamilyName + school index instead of an exact
+// spellID — one rule covers every rank / server-added spell of a class's
+// school. triggerSchool < 0 = any school. requiredSpellID gates the rule on
+// the player knowing that spell (see DurationMod::gateSpellId). E.g. Shadow
+// Weaving: priest (6) shadow-school (5) casts refresh the target's Shadow
+// Vulnerability while the player has rank 5 (15334).
 int __fastcall Script_RegisterAuraDurationModifierByTrigger(void *L) {
     if (!Game::Lua::IsNumber(L, 1) || !Game::Lua::IsNumber(L, 2) ||
         !Game::Lua::IsNumber(L, 3) || !Game::Lua::IsNumber(L, 4) ||
@@ -922,7 +934,7 @@ int __fastcall Script_RegisterAuraDurationModifierByTrigger(void *L) {
         Game::Lua::Error(
             L, "Usage: C_UnitAuras.RegisterAuraDurationModifierByTrigger("
                "triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, "
-               "affectedIcon, op[, valueSeconds])");
+               "affectedIcon, op[, valueSeconds[, requiredSpellID]])");
         return 0;
     }
     const auto tfamily = static_cast<uint32_t>(Game::Lua::ToNumber(L, 1));
@@ -935,12 +947,14 @@ int __fastcall Script_RegisterAuraDurationModifierByTrigger(void *L) {
         Game::Lua::IsNumber(L, 7)
             ? static_cast<int32_t>(Game::Lua::ToNumber(L, 7) * 1000.0)
             : 0;
+    const auto gate =
+        Game::Lua::IsNumber(L, 8) ? static_cast<uint32_t>(Game::Lua::ToNumber(L, 8)) : 0;
     if (op < 0 || tfamily == 0) {
         Game::Lua::PushBool(L, false);
         return 1;
     }
     Game::Lua::PushBool(L, RegisterDurationMod(/*triggerSpellId*/ 0, tfamily, tschool,
-                                               family, mask, icon, op, valueMs));
+                                               family, mask, icon, op, valueMs, gate));
     return 1;
 }
 
@@ -955,6 +969,8 @@ const Game::Doc::Field kDurationModArgs[] = {
                    "The SpellIconID the aura must have, or 0 for any icon."),
     Game::Doc::Req("op", "string", "refresh, reduce, set, or remove."),
     Game::Doc::Opt("valueSeconds", "number", nullptr, "The amount for reduce and set."),
+    Game::Doc::Opt("requiredSpellID", "number", nullptr,
+                   "The rule applies only while the player knows this spell."),
 };
 const Game::Doc::Field kDurationModRets[] = {
     Game::Doc::Req("success", "bool"),
@@ -1923,7 +1939,7 @@ bool AddDurationMod(uint32_t triggerSpellId, uint32_t affectedFamily,
     // Exact-spellID trigger (triggerFamily 0, triggerSchool -1).
     return RegisterDurationMod(triggerSpellId, /*triggerFamily*/ 0,
                                /*triggerSchool*/ -1, affectedFamily, affectedMask,
-                               affectedIcon, op, valueMs);
+                               affectedIcon, op, valueMs, /*gateSpellId*/ 0);
 }
 
 namespace {

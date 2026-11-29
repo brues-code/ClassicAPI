@@ -26,15 +26,15 @@
 --
 -- Gated on the 5/5 talent (15334), where the proc is 100% -> deterministic;
 -- below 5/5 it's chance-based and inferring on every cast would over-refresh.
--- Deferred to SPELLS_CHANGED because talent/spell state isn't ready at load,
--- and re-checked there so a respec INTO 5/5 registers without a reload.
+-- The gate is the requiredSpellID argument, checked by the DLL at each
+-- trigger cast, so registering once at load covers login, /reload and a
+-- respec either way. (No event could: a passive talent rank never enters the
+-- spellbook, so learning or losing it fires no SPELLS_CHANGED, and a /reload
+-- fires none at all.)
 -- Caveat: DoT *ticks* (SW:P / Devouring Plague) refresh it server-side too but
 -- emit no cast packet, so a pure DoT-only phase (no direct casts) under-counts.
 local PRIEST, SHADOW = 6, 5
 local SW_FLAG, SW_ICON = tonumber("4000000", 16), 9 -- 15258 SpellFamilyFlags + icon
+local SW_RANK5 = 15334
 
-EventUtil.RegisterOnceFrameEventAndCallback("SPELLS_CHANGED", function()
-    if IsPlayerSpell(15334) then
-        C_UnitAuras.RegisterAuraDurationModifierByTrigger(PRIEST, SHADOW, PRIEST, SW_FLAG, SW_ICON, "refresh")
-    end
-end)
+C_UnitAuras.RegisterAuraDurationModifierByTrigger(PRIEST, SHADOW, PRIEST, SW_FLAG, SW_ICON, "refresh", nil, SW_RANK5)
