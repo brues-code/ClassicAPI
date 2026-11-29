@@ -4764,6 +4764,18 @@ enum Offsets {
     // Slot 36 of the Model and pane vtables; DressUpModel's own slot 36
     // (0x00504350) calls it first.
     FUN_SIMPLEMODEL_SET_MODEL_INSTANCE = 0x0076CD30,
+    // SetModelInstance's loaded callback — `__fastcall(model, frame)`: the
+    // frame's model-ready slot 39 (+0x9C: Model 0x0076CE00, PlayerModel
+    // 0x00505B30, TabardModel 0x00503C10) with the model. CM2Model's
+    // RunLoadedCallbacks (0x00710560) runs it once the model and its children
+    // have loaded; SetLoadedCallback (0x007105A0) runs it at once when they
+    // already have. SetModelInstance installs it with `push 0x0076CDF0`
+    // (68 imm32 at 0x0076CDA7); the SLOT is that push's operand.
+    FUN_SIMPLEMODEL_LOADED_CALLBACK = 0x0076CDF0,
+    SLOT_SIMPLEMODEL_LOADED_CALLBACK = 0x0076CDA8,
+    // The engine's Lua Model:SetModel(file) — `int __fastcall(L)`: LoadFile
+    // (slot 37, +0x94) on the frame, then a Lua error when no model was made.
+    FUN_SCRIPT_MODEL_SET_MODEL = 0x0076D950,
     // Every Model frame's member teardown (fastcall frame), called by the
     // CSimpleModel deleting dtor 0x0076CA20 and CGCharacterModelBase's dtor
     // 0x00505870 (PlayerModel, DressUpModel). It releases the frame's M2
@@ -4884,6 +4896,10 @@ enum Offsets {
     // 0x004797B0), installs it (vtable +0x90), registers the done callback
     // and arms Stand. No character compositor: 4.3.4's SetUpModel adds it.
     FUN_PLAYERMODEL_ATTACH_DISPLAY_MODEL = 0x00505A70,
+    // Its two engine calls, each the caller's last step: SetDisplay and the
+    // show hook.
+    CALL_SET_DISPLAY_BUILD = 0x00505CD7,
+    CALL_ON_SHOW_DISPLAY_BUILD = 0x00505D56,
     // The pane's animation-done callback, which AttachDisplayModel registers
     // with the pane as user data (0x00505AFB) and which arms Stand when a
     // whole-body track completes.

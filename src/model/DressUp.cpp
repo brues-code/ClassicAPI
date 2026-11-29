@@ -97,6 +97,7 @@
 #include "frame/ExtraScripts.h"
 #include "frame/ScriptArgs.h"
 #include "item/Record.h"
+#include "model/LoadedScript.h"
 #include "model/M2.h"
 #include "model/Outfit.h"
 #include "model/TryOn.h"
@@ -193,10 +194,13 @@ void __fastcall SetModelInstance(void *pane, void * /*edx*/, void *model) {
         ApplyWeapons(pane, s);
 }
 
-// The build's two calls: the dress steps SetModelInstance counted run once
-// the build is done with its model.
+// The build's two calls: once the build is done with its model, OnModelLoaded
+// for a model that has loaded, then the dress steps SetModelInstance counted.
+// 3.80.2's order: its DressUpModel SetModelInstance runs the base (which runs
+// OnModelLoaded for a loaded model) before it dresses.
 void __fastcall BuildFromUnit(void *frame, void * /*edx*/, void *unit) {
     reinterpret_cast<BuildFromUnit_t>(Offsets::FUN_PLAYERMODEL_BUILD_FROM_UNIT)(frame, unit);
+    Model::LoadedScript::RunScripts();
     RunDressScripts(frame);
 }
 

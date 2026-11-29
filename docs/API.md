@@ -949,6 +949,7 @@ build instructions.
   - [`DressUpModel:IsSlotAllowed(slot)` / `DressUpModel:IsSlotVisible(slot)`](#dressupmodelisslotallowedslot--dressupmodelisslotvisibleslot)
   - [`OnDressModel` (script)](#ondressmodel-script)
   - [`Model:SetGlow(value)`](#modelsetglowvalue)
+  - [`OnModelLoaded` (script)](#onmodelloaded-script)
 
 - [ModelScene](#modelscene)
   - [`CreateFrame("ModelScene" [, name, parent, template])`](#createframemodelscene--name-parent-template)
@@ -21983,6 +21984,31 @@ end)
 
 This method exists on every `Model` frame, for code from later clients. It
 has no effect in the game.
+
+### `OnModelLoaded` (script)
+
+A `Model` frame runs this script when its model has loaded. `PlayerModel`,
+`DressUpModel`, and `TabardModel` frames are `Model` frames too. The handler
+gets only `self`. Set it with `SetScript`, `HookScript`, or in XML.
+
+The frame sets its camera before the script runs, so a handler can change
+the camera. The script runs one time for each model that the frame gets:
+
+- If the model is already loaded, the script runs at the end of the call
+  that gives the model: `SetModel`, `SetUnit`, `SetDisplayInfo`,
+  `SetCreature`, `SetItem`, `Dress`, or when the frame shows again.
+- If the model is not loaded yet, the script runs at the start of the first
+  UI frame after it loads.
+
+The script runs only if the frame has a handler when its model loads. On a
+`DressUpModel`, `OnModelLoaded` runs before the `OnDressModel` scripts of
+the same call.
+
+```lua
+model:SetScript("OnModelLoaded", function(self)
+  self:SetCamera(1)
+end)
+```
 
 ## ModelScene
 
