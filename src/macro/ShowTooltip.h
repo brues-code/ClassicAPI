@@ -59,7 +59,9 @@ namespace Macro::ShowTooltip {
 // action, so a question-mark macro shows its icon and its button follows its
 // cooldown, count and usable state, while the tooltip stays the engine's.
 enum class Kind : uint8_t { None, Implicit, Show, ShowTooltip };
-enum class Target : uint8_t { None, Spell, Item };
+// EquipmentSet: an `/equipset` line (3.80.2's macro line type 7), which shows
+// its set's icon and, under `#showtooltip`, its tooltip.
+enum class Target : uint8_t { None, Spell, Item, EquipmentSet };
 
 struct Info {
     Kind kind;
@@ -67,6 +69,7 @@ struct Info {
     uint32_t spellID; // Target::Spell
     uint32_t isPet;   // Target::Spell — 1 when it resolved from the pet book
     int itemID;       // Target::Item
+    uint32_t setID;   // Target::EquipmentSet
     // The directive carries conditions, so its answer can change with nothing
     // to announce it — a modifier going down, a new mouseover. A tooltip built
     // from it has to keep re-reading while the cursor rests on the button.

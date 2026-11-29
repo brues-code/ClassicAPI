@@ -38,8 +38,10 @@
 //     `SetInventoryItemByID`.
 //   - Equipment set: `GameTooltip:SetEquipmentSet(name)`'s builder, as
 //     3.3.5's `SetAction` (`FUN_00631000`) calls the set builder
-//     `FUN_00622dd0` for an `0x20000000` slot. Always refreshes — the
-//     equipped / in-bags counts move while the pointer rests.
+//     `FUN_00622dd0` for an `0x20000000` slot, and 3.80.2's macro tooltip
+//     (0x141B0DBE0) for a macro whose `#showtooltip` shows an `/equipset`
+//     line. Always refreshes — the equipped / in-bags counts move while the
+//     pointer rests.
 //   - Refresh: truthy when the builder wants another pass (a ticking cooldown)
 //     or the directive is conditional — see `PushRefresh`.
 
@@ -143,21 +145,26 @@ int ShowItem(void *L, int itemID, bool conditional) {
     return conditional ? PushRefresh(L, true) : n;
 }
 
+// The set builder for a set the slot holds or a macro shows. Always refreshes:
+// the equipped / in-bags counts move while the pointer rests.
+int ShowEquipmentSet(void *L, uint32_t setID) {
+    const EquipmentSet::Set *set = EquipmentSet::Data::FindByID(setID);
+    if (set == nullptr)
+        return PushRefresh(L, false);
+    Game::Lua::SetTop(L, 1); // keep self at stack[1]
+    Game::Lua::PushString(L, set->name.c_str());
+    EquipmentSet::Tooltip::Script_GameTooltipSetEquipmentSet(L);
+    return PushRefresh(L, true);
+}
+
 int __fastcall Script_SetAction(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE || !Game::Lua::IsNumber(L, 2))
         return Game::Lua::CallScript(Offsets::FUN_SCRIPT_GAMETOOLTIP_SET_ACTION, L); // engine's own errors
     const int slot0 = static_cast<int>(Game::Lua::ToNumber(L, 2)) - 1;
 
     if (slot0 >= 0) {
-        if (const uint32_t setID = EquipmentSet::Action::SlotSetID(static_cast<uint32_t>(slot0))) {
-            const EquipmentSet::Set *set = EquipmentSet::Data::FindByID(setID);
-            if (set == nullptr)
-                return PushRefresh(L, false);
-            Game::Lua::SetTop(L, 1); // keep self at stack[1]
-            Game::Lua::PushString(L, set->name.c_str());
-            EquipmentSet::Tooltip::Script_GameTooltipSetEquipmentSet(L);
-            return PushRefresh(L, true);
-        }
+        if (const uint32_t setID = EquipmentSet::Action::SlotSetID(static_cast<uint32_t>(slot0)))
+            return ShowEquipmentSet(L, setID);
     }
 
     Macro::ShowTooltip::Info info;
@@ -185,6 +192,10 @@ int __fastcall Script_SetAction(void *L) {
     }
     if (info.target == Macro::ShowTooltip::Target::Item)
         return ShowItem(L, info.itemID, info.conditional);
+    // 3.80.2's macro tooltip (0x141B0DBE0) builds the set after the item and
+    // the spell.
+    if (info.target == Macro::ShowTooltip::Target::EquipmentSet)
+        return ShowEquipmentSet(L, info.setID);
     return Game::Lua::CallScript(Offsets::FUN_SCRIPT_GAMETOOLTIP_SET_ACTION, L);
 }
 
@@ -194,7 +205,7 @@ const Game::Lua::FrameMethodEntry g_methods[] = {
 
 const Game::Doc::Field kSetActionArgs[] = {
     Game::Doc::Req("slot", "luaIndex",
-                   "For a macro with #showtooltip, the tooltip shows the spell or item it names."),
+                   "For a macro with #showtooltip, the tooltip shows the spell, item, or equipment set it names."),
 };
 const Game::Doc::Field kSetActionRets[] = {
     Game::Doc::Opt("refresh", "number", nullptr,

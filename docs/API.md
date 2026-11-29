@@ -20137,8 +20137,12 @@ does the same, but keeps the macro name as the tooltip.
   order, up to the first line without conditions. It shows the first line
   whose clause matches. The line without conditions is the default. The
   action lines are `/cast`, `/use`, `/castsequence` (the step it is on),
-  `/castrandom` and `/userandom` (the first entry), and `/equip` and
-  `/equipslot` (items only).
+  `/castrandom` and `/userandom` (the first entry), `/equip` and
+  `/equipslot` (items only), and `/equipset`.
+- An `/equipset` line shows the equipment set with exactly that name. The
+  name must match the case of the set name. The icon is the icon of the set,
+  and with `#showtooltip` the tooltip is the tooltip of the set. If no set
+  has that name, the button is greyed out.
 - `#showtooltip none` or `#show none` shows nothing. The button keeps the
   macro's own icon and name, and has no cooldown or usable state.
 - Conditions are evaluated again when a modifier key, your target, your

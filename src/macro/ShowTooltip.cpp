@@ -72,6 +72,8 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "action/Slot.h"
+#include "equipmentset/Action.h"
+#include "equipmentset/Data.h"
 #include "input/Modifier.h"
 #include "item/Arg.h"
 #include "item/ID.h"
@@ -123,6 +125,7 @@ enum class LineType : uint8_t {
     Sequence,  // `/castsequence` (type 4): the current step shows
     Equip,     // `/equip` (type 5): items only
     EquipSlot, // `/equipslot` (type 6): items only, after the slot number
+    EquipSet,  // `/equipset` (3.80.2's type 7): an equipment set only
 };
 
 struct Entry {
@@ -162,6 +165,7 @@ struct Entry {
     uint32_t spellID = 0;
     uint32_t isPet = 0;
     int itemID = 0;
+    uint32_t setID = 0;
     uint64_t unit = 0; // Info::unit
     // A published `PublishOptions::liveUnit` token, resolved afresh by every
     // lookup in place of `unit`. Empty for none.
@@ -291,7 +295,8 @@ bool ReadGlobalString(void *L, const char *name, char *out, size_t outSize) {
 void LoadSlashNames(void *L) {
     g_slashNameCount = 0;
     // The families 3.3.5's macro parser collects, in its order and with its
-    // types (`MACRONODE::Parse`'s s_slashCommands table).
+    // types (`MACRONODE::Parse`'s s_slashCommands table), then the one 3.80.2
+    // adds after them: `{"SLASH_EQUIP_SET", 15, 7}` (0x144592328).
     struct Family {
         const char *fmt;
         LineType type;
@@ -302,7 +307,8 @@ void LoadSlashNames(void *L) {
                                        {"SLASH_USE%d", LineType::Action},
                                        {"SLASH_USERANDOM%d", LineType::Random},
                                        {"SLASH_EQUIP%d", LineType::Equip},
-                                       {"SLASH_EQUIP_TO_SLOT%d", LineType::EquipSlot}};
+                                       {"SLASH_EQUIP_TO_SLOT%d", LineType::EquipSlot},
+                                       {"SLASH_EQUIP_SET%d", LineType::EquipSet}};
     for (const Family &f : kFamilies) {
         for (int i = 1; g_slashNameCount < kMaxSlashNames; ++i) {
             char key[32];
@@ -354,7 +360,8 @@ const char *SkipEquipSlotNumber(const char *args, LineType type) {
 }
 
 // 3.3.5's `MACRONODE::Parse` (0x00565C40), line by line:
-//   - A `/` line counts when it is one of the seven action families; a `#`
+//   - A `/` line counts when it is one of the action families (3.3.5's seven
+//     and 3.80.2's `/equipset`); a `#`
 //     line when it is `#show` / `#showtooltip` (anywhere in the body, not only
 //     line 1). Anything else is skipped.
 //   - A line with no args is skipped, so a bare `#show` keeps reading the
@@ -579,8 +586,19 @@ struct Resolution {
     uint32_t spellID = 0;
     uint32_t isPet = 0;
     int itemID = 0;
+    uint32_t setID = 0;
     uint64_t unit = 0;
 };
+
+// An `/equipset` value: the set with exactly that name, as 3.80.2's resolver
+// (0x141764210, line type 7) finds it — a case-sensitive compare against each
+// set's name, nothing else tried.
+void ResolveEquipmentSet(const char *value, Resolution *r) {
+    if (const ::EquipmentSet::Set *set = ::EquipmentSet::Data::FindByName(value)) {
+        r->target = Target::EquipmentSet;
+        r->setID = set->setID;
+    }
+}
 
 // The GUID of the unit a clause or a publisher names: a unit token through the
 // engine's resolver, else a unit with that exact name. 0 for none, and for a
@@ -772,12 +790,13 @@ void ApplyResolution(void *L, Entry &e, const Resolution &r, bool matched) {
     auto &cache = Game::Ref<uint32_t>(entry, Offsets::OFF_MACRO_PRIMARY_SPELL);
     auto &pet = Game::Ref<uint32_t>(entry, Offsets::OFF_MACRO_PRIMARY_SPELL_IS_PET);
     const bool changed = r.target != e.target || r.spellID != e.spellID ||
-                         r.isPet != e.isPet || r.itemID != e.itemID ||
+                         r.isPet != e.isPet || r.itemID != e.itemID || r.setID != e.setID ||
                          cache != cacheSpell || pet != cachePet;
     e.target = r.target;
     e.spellID = r.spellID;
     e.isPet = r.isPet;
     e.itemID = r.itemID;
+    e.setID = r.setID;
     // The unit changes no button state the engine caches (the range answer is
     // asked for fresh), so it never forces a repaint.
     e.unit = r.unit;
@@ -906,8 +925,11 @@ void Evaluate(void *L, Entry &e, uint32_t nowMs) {
     Resolution r;
     if (matched) {
         const LineType type = e.lineType[matchedLine];
-        ResolveValue(value, &r, type == LineType::Directive,
-                     type == LineType::Equip || type == LineType::EquipSlot);
+        if (type == LineType::EquipSet)
+            ResolveEquipmentSet(value, &r);
+        else
+            ResolveValue(value, &r, type == LineType::Directive,
+                         type == LineType::Equip || type == LineType::EquipSlot);
         r.unit = UnitGuid(unit);
     }
     ApplyResolution(L, e, r, matched);
@@ -932,6 +954,7 @@ void MaintainExternal(void *L) {
         r.spellID = e.spellID;
         r.isPet = e.isPet;
         r.itemID = e.itemID;
+        r.setID = e.setID;
         r.unit = e.unit;
         uint32_t wantSpell = 0, wantPet = 0;
         // `e.matched`, never `kind != None`: `Publish` marks a claimed macro
@@ -1232,6 +1255,7 @@ bool LookupEntries(uint32_t macroID, Info *out) {
         out->spellID = e.spellID;
         out->isPet = e.isPet;
         out->itemID = e.itemID;
+        out->setID = e.setID;
         out->unit = e.unitToken[0] != '\0' ? ::Unit::Identity::GuidForToken(e.unitToken)
                                            : e.unit;
         // A publisher re-publishes the moment its answer changes, so a claimed
@@ -1247,6 +1271,7 @@ bool LookupEntries(uint32_t macroID, Info *out) {
         out->spellID = e.spellID;
         out->isPet = e.isPet;
         out->itemID = e.itemID;
+        out->setID = e.setID;
         out->unit = e.unit;
         out->conditional = e.conditional;
         return true;
@@ -1266,6 +1291,7 @@ bool LookupEntries(uint32_t macroID, Info *out) {
         out->spellID = spellID;
         out->isPet = Game::Read<uint32_t>(entry, Offsets::OFF_MACRO_PRIMARY_SPELL_IS_PET);
         out->itemID = 0;
+        out->setID = 0;
         out->unit = 0;
         // A bare directive has no option lines, so nothing to re-evaluate.
         out->conditional = false;
@@ -1426,6 +1452,12 @@ bool ResolvedIconPath(const Info &info, bool activeIcon, char *out, size_t outSi
     }
     if (info.target == Target::Item)
         return ::Item::Icon::PathForItemID(static_cast<uint32_t>(info.itemID), out, outSize);
+    // 3.80.2's macro icon (0x1417663F0) takes the set's icon (0x14176DD60)
+    // after the item and the spell.
+    if (info.target == Target::EquipmentSet) {
+        const ::EquipmentSet::Set *set = ::EquipmentSet::Data::FindByID(info.setID);
+        return set != nullptr && ::EquipmentSet::Action::IconPath(*set, out, outSize);
+    }
     return false;
 }
 
