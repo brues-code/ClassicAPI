@@ -5831,6 +5831,18 @@ enum Offsets {
     FUN_FRAME_ON_UPDATE = 0x0076B2C0,
     FUN_FRAME_ON_KEY_DOWN = 0x0076B7D0, // vtable+0x60
     FUN_EDITBOX_ON_KEY_DOWN = 0x0077B160,
+    // The key code in the event the key slots take (`[event+0x10]` in
+    // FUN_EDITBOX_ON_KEY_DOWN), and the arrow codes its switch handles: LEFT
+    // moves back a character (a word with Ctrl), RIGHT forward, UP / DOWN a
+    // line in a multi-line box and walk the history in a single-line one. Each
+    // of the four cases answers 1; the slot's other answers of 1 come from
+    // other keys, and its early outs (hidden, ignoreArrows without Alt, not
+    // focused) answer 0.
+    OFF_KEY_EVENT_KEY = 0x10,
+    KEY_LEFT = 0x204,
+    KEY_UP = 0x205,
+    KEY_RIGHT = 0x206,
+    KEY_DOWN = 0x207,
     // Layout cache (layout-cache.txt). The writer 0x00490E10 calls this on
     // each frame of the top's list: `void __fastcall(frame, file)`. It writes
     // a record only for a named frame with the user-placed bit 0x1000 that is

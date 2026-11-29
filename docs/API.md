@@ -522,6 +522,7 @@ build instructions.
   - [`editBox:IsInIMECompositionMode()`](#editboxisinimecompositionmode)
   - [`OnCharComposition(self, text)` (script)](#oncharcompositionself-text-script)
   - [`OnTextChanged(self, userInput)` (script)](#ontextchangedself-userinput-script)
+  - [`OnArrowPressed(self, key)` (script)](#onarrowpressedself-key-script)
   - [Edit box caret fixes](#edit-box-caret-fixes)
   - [`frame:SetResizeBounds(minWidth, minHeight [, maxWidth, maxHeight])`](#framesetresizeboundsminwidth-minheight--maxwidth-maxheight)
   - [`frame:SetClampRectInsets(left, right, top, bottom)` / `frame:GetClampRectInsets()`](#framesetclamprectinsetsleft-right-top-bottom--framegetclamprectinsets)
@@ -11975,6 +11976,32 @@ changed the text. Handlers that read globals find the same value in `arg1`.
 searchBox:SetScript("OnTextChanged", function(self, userInput)
     if userInput then
         RunSearch(self:GetText())
+    end
+end)
+```
+
+### `OnArrowPressed(self, key)` (script)
+
+An edit box that has the focus runs this script when the user presses an
+arrow key. `key` is `"LEFT"`, `"RIGHT"`, `"UP"`, or `"DOWN"`. Set it with
+`SetScript`, `HookScript`, or in XML. Handlers that read globals find `key`
+in `arg1`.
+
+- Left and Right run the script after the box moves the cursor.
+- Up and Down run the script only in a single-line box, and only when Alt
+  is not down. In a box with history lines, the script runs after the box
+  shows the history line.
+- A box with `SetAltArrowKeyMode(true)` takes the arrow keys only when Alt
+  is down. So it runs the script only for Left and Right with Alt down.
+
+The return value of the handler has no effect.
+
+```lua
+searchBox:SetScript("OnArrowPressed", function(self, key)
+    if key == "UP" then
+        SelectPreviousResult()
+    elseif key == "DOWN" then
+        SelectNextResult()
     end
 end)
 ```

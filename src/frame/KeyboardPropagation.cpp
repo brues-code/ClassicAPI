@@ -40,6 +40,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "editbox/ArrowPressed.h"
 #include "frame/Flags.h"
 #include "xml/FrameLoad.h"
 
@@ -69,8 +70,10 @@ int __fastcall FrameOnKeyDown_h(void *frame, void *edx, void *event) {
     return taken != 0 && Propagates(frame) ? 0 : taken;
 }
 
+// The slot's one hook, shared with the EditBox OnArrowPressed script.
 int __fastcall EditBoxOnKeyDown_h(void *frame, void *edx, void *event) {
     const int taken = g_origEditBoxOnKeyDown(frame, edx, event);
+    EditBox::ArrowPressed::AfterKeyDown(frame, event, taken);
     return taken != 0 && Propagates(frame) ? 0 : taken;
 }
 
