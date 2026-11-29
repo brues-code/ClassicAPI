@@ -824,6 +824,7 @@ build instructions.
   - [`table.removemulti(t [, pos [, count]])`](#tableremovemultit--pos--count)
   - [Stale table lengths (5.1 healing)](#stale-table-lengths-51-healing)
   - [`Mixin(object, ...)` / `CreateFromMixins(...)`](#mixinobject---createfrommixins)
+  - [`mapvalues(func, ...)`](#mapvaluesfunc-)
   - [`string.match` / `string.gmatch`](#stringmatch--stringgmatch)
   - [`string.gsub` replacements](#stringgsub-replacements)
   - [`strsplit(sep, str [, pieces])`](#strsplitsep-str--pieces)
@@ -19385,6 +19386,21 @@ function Greeter:Hello() return "hi, "..self.name end
 local obj = CreateFromMixins(Greeter)
 obj.name = "Bob"
 obj:Hello()   -- "hi, Bob"
+```
+
+### `mapvalues(func, ...)`
+
+Calls `func` one time for each value, in order, and returns the results in
+place of the values. Each call gives one result. If `func` returns nothing,
+the result is `nil`. If `func` returns more than one value, only the first
+value is kept.
+
+If the first argument is not a function, the function gives the standard
+"bad argument #1" error. With no values, it returns nothing.
+
+```lua
+mapvalues(tostring, 1, nil, true)            -- "1", "nil", "true"
+mapvalues(function(v) return v * 2 end, 1, 2) -- 2, 4
 ```
 
 ### `string.match` / `string.gmatch`
