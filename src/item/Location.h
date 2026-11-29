@@ -210,6 +210,12 @@ int IDForName(const char *name, uint32_t flags);
 using WalkCallback = int(__fastcall *)(const uint8_t *item, void *ctx);
 const uint8_t *Walk(WalkCallback cb, void *ctx, uint32_t flags);
 
+// The first carried item `arg` names (`MatchesArg`: the itemID, else the
+// decorated name), searched by `Walk` with `flags`, or nullptr. 3.3.5's
+// `CGBag_C::FindItemOfType` / `FindItemByName` with `BAG_SEARCH_NONE` when
+// `flags` is 0. No Lua stack.
+const uint8_t *FindForArg(const Item::Arg::Resolved &arg, uint32_t flags);
+
 // 3.3.5 / 4.3.4's `GetItemIDByName` for a Lua arg: the itemID of a number,
 // an `item:` string or a link (`Item::Arg::Resolve`), else of the carried
 // item with that name (`IDForName` with `flags`). 0 when nothing resolves.

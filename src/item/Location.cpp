@@ -211,11 +211,14 @@ const uint8_t *Walk(WalkCallback cb, void *ctx, uint32_t flags) {
     return reinterpret_cast<Walk_t>(Offsets::FUN_INVMGR_WALK)(invMgr, cb, ctx, flags);
 }
 
+const uint8_t *FindForArg(const Item::Arg::Resolved &arg, uint32_t flags) {
+    if (arg.itemID <= 0 && (arg.name == nullptr || arg.name[0] == '\0'))
+        return nullptr;
+    return Walk(&MatchesName, const_cast<Item::Arg::Resolved *>(&arg), flags);
+}
+
 int IDForName(const char *name, uint32_t flags) {
-    if (name == nullptr || name[0] == '\0')
-        return 0;
-    Item::Arg::Resolved arg{0, 0, name};
-    const uint8_t *item = Walk(&MatchesName, &arg, flags);
+    const uint8_t *item = FindForArg(Item::Arg::Resolved{0, 0, name}, flags);
     return item != nullptr ? Item::ID::FromCGItem(item) : 0;
 }
 

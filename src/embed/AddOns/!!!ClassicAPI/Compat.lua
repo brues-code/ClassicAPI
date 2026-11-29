@@ -129,6 +129,12 @@ function C_PlayerInfo.IsMirrorImage()
     return false
 end
 
+-- 3.80.2 tests the item-ID target flag (0x200000) of the spell waiting for a
+-- target. No spell in this client has that flag.
+function SpellCanTargetItemID()
+    return false
+end
+
 -- Retail marks the settings added in the current version as new. Nothing in
 -- this client is new.
 function IsNewSettingInCurrentVersion(variable)

@@ -1255,6 +1255,7 @@ build instructions.
   - [`CastSpellNoToggle(name | spellID [, unit [, placeGroundSpell]])`](#castspellnotogglename--spellid--unit--placegroundspell)
   - [`C_Spell.CastAtCursor(spellIDOrName)`](#c_spellcastatcursorspellidorname)
   - [`C_Spell.CastAtUnit(spellIDOrName, unit [, placeGroundSpell])`](#c_spellcastatunitspellidorname-unit--placegroundspell)
+  - [`SpellCanTargetItem()` / `SpellTargetItem(item)`](#spellcantargetitem--spelltargetitemitem)
   - [`C_Spell.CancelSpellByID(spellID)` / `CancelSpellByName(name)`](#c_spellcancelspellbyidspellid--cancelspellbynamename)
   - [`CancelUnitBuff(unit, index [, filter])`](#cancelunitbuffunit-index--filter)
   - [`C_Spell.UnitCastingInfo(unit)` / `C_Spell.CastingInfo()`](#c_spellunitcastinginfounit--c_spellcastinginfo)
@@ -28120,6 +28121,33 @@ for a spellID or a quoted name.
 
 The companion item version is
 [`C_Item.UseAtUnit`](#c_itemuseatunititem-unit--placegroundspell).
+
+### `SpellCanTargetItem()` / `SpellTargetItem(item)`
+
+`SpellCanTargetItem()` returns `true` when the spell that waits for a
+target can be cast on an item. Examples are an enchant, Disenchant, or Pick
+Lock on a lockbox. It returns `false` when no spell waits for a target, or
+when the spell does not take an item.
+
+`SpellTargetItem(item)` casts the spell that waits for a target on an item
+that you carry. `item` is an item ID, an item name, or an item link. The
+function uses the first match in your equipment, bags, and keyring. The
+result is the same as a click on that item. For example, an enchant shows
+the confirmation to replace an enchant that is already on the item.
+
+A name must be the full name of the item, with its suffix (for example
+"of the Owl"). Upper and lower case are the same.
+
+`SpellTargetItem` returns nothing. It does nothing when no spell that takes
+an item waits for a target, or when you do not carry the item. When such a
+spell waits, an argument that is not a number or a string raises the error
+`Usage: SpellTargetItem(itemID|"name"|"itemlink")`.
+
+```lua
+-- After you start an enchant:
+SpellCanTargetItem()                                  -- true
+SpellTargetItem(GetInventoryItemLink("player", 16))   -- enchant the main-hand weapon
+```
 
 ### `C_Spell.CancelSpellByID(spellID)` / `CancelSpellByName(name)`
 

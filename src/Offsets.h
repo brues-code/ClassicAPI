@@ -9968,6 +9968,22 @@ enum Offsets {
     // word itself is VAR_SPELL_TARGETING_FLAGS.
     SPELL_PLACEMENT_GROUND_MASK = 0x60,
 
+    // `bool FUN_006E6330()` — the engine's "the targeting spell takes an
+    // item" test: `VAR_SPELL_TARGETING_FLAGS & 0x4010` (item | locked item).
+    // `ClickInventorySlot` (0x004C76E8) and `PickupContainerItem`
+    // (0x004F9C5D) call it to send a click to the spell instead of the
+    // cursor. 3.80.2's SpellCanTargetItem (0x1413DC060) tests the same bits.
+    FUN_SPELL_TARGET_WANTS_ITEM = 0x006E6330,
+    // `void __fastcall(int suppress, uint unused, uint guidLo, uint guidHi)`,
+    // `ret 8` — gives an item to the targeting spell: checks the spell's
+    // enchant effects (53/54: item class/subclass/inventory-type masks, the
+    // replace-enchant confirm events 0x192/0x193) and prospecting (127), then
+    // binds it as the target (`BindSpellTargetObject` 0x006E5B40).
+    // `PickupContainerItem` calls it with suppress 0 after
+    // FUN_SPELL_TARGET_WANTS_ITEM (0x004F9C6D). 3.3.5's
+    // `CGGameUI::CastItemSpell(guid, 0)`.
+    FUN_SPELL_TARGET_ITEM = 0x00495D60,
+
     // `FUN_006E60F0(float *xyz)` — commits the in-flight ground-target
     // placement at the given world position. Reads three contiguous
     // floats from `xyz`; checks the placement-state mask
