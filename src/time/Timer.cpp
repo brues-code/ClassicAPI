@@ -47,8 +47,14 @@ namespace Time::Timer {
 //     others by deadline.
 //   - The callback holds a container (a plain function gets a new one).
 //     After's callback gets no arguments; NewTimer's and NewTicker's get
-//     their container, a new userdata each call. Errors go to the error
-//     handler. A cancelled container does not fire.
+//     their handle. Errors go to the error handler. A cancelled container
+//     does not fire.
+//   - Deviation: 3.80.2 boxes a new userdata for every fire and for the
+//     return (FUN_140e2ddd0), equal to the others by __eq only. Here the
+//     timer keeps one box (the container passed in, else the one it makes)
+//     and passes it on every fire and returns it, so a ticker allocates
+//     nothing per fire, and the handle is rawequal to the fire argument.
+//     Fields and __eq read the same either way.
 //   - NewTimer is a ticker of one iteration. A ticker that has fired is
 //     dropped when its container is cancelled or its count is used up (the
 //     container stays uncancelled, so IsCancelled() stays false), and
@@ -80,12 +86,22 @@ struct Entry {
     uint32_t remaining;  // fires left after the next one, while counted
     bool done;
     Container *callback; // one reference, owned by the entry
+    int box;             // NewTimer / NewTicker: registry ref to the handle userdata; else -1
     // The addon profiler's owner as the timer was made; its callback runs
     // inside a Scope for it.
     Profile::AddOnProfiler::Record *profileOwner;
 };
 
 std::vector<Entry> g_timers;
+
+// Drops what a live entry owns: its handle's registry ref, then its reference
+// to the container (the handle's own reference outlives it until collected).
+void Drop(const Entry &t) {
+    void *L = Game::Lua::State();
+    if (L != nullptr && t.box != -1)
+        Game::Lua::Unref(L, Game::Lua::REGISTRY_INDEX, t.box);
+    Event::FunctionContainer::Release(t.callback);
+}
 int g_nextID = 1;
 
 // The earliest moment a live C_Timer timer can be due: a pass before it has
@@ -167,6 +183,7 @@ void FireDue(const void *owner, uint64_t now) {
             t->armed = true;
         Container *c = t->callback;
         const bool ticker = t->ticker;
+        const int box = t->box;
         Event::FunctionContainer::Retain(c); // a callback may drop the entry
         {
             const int top = Game::Lua::GetTop(L);
@@ -174,7 +191,7 @@ void FireDue(const void *owner, uint64_t now) {
             if (Event::FunctionContainer::PushFunction(L, c)) {
                 int nargs = 0;
                 if (ticker) {
-                    Event::FunctionContainer::Push(L, c);
+                    Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, box);
                     nargs = 1;
                 }
                 const Profile::AddOnProfiler::Scope profile(t->profileOwner);
@@ -202,7 +219,7 @@ void FireDue(const void *owner, uint64_t now) {
     g_nextDue = UINT64_MAX;
     for (const Entry &t : g_timers) {
         if (t.done || Event::FunctionContainer::IsCancelled(t.callback)) {
-            Event::FunctionContainer::Release(t.callback);
+            Drop(t);
             continue;
         }
         if (t.owner == nullptr)
@@ -219,8 +236,8 @@ void Tick() {
     FireDue(nullptr, now);
 }
 
-void Schedule(Container *c, const void *owner, uint64_t now, uint32_t durationMs, bool ticker, bool counted,
-              uint32_t remaining) {
+void Schedule(Container *c, int box, const void *owner, uint64_t now, uint32_t durationMs, bool ticker,
+              bool counted, uint32_t remaining) {
     Entry e{};
     e.id = g_nextID++;
     e.owner = owner;
@@ -231,6 +248,7 @@ void Schedule(Container *c, const void *owner, uint64_t now, uint32_t durationMs
     e.counted = counted;
     e.remaining = remaining;
     e.callback = c;
+    e.box = box;
     e.profileOwner = Profile::AddOnProfiler::Owner();
     g_timers.push_back(e);
     if (owner == nullptr)
@@ -328,14 +346,22 @@ int Script(void *L, int first, const void *owner, uint64_t nowMs, Kind kind, con
     }
 
     Container *c = Event::FunctionContainer::FromCallbackArg(L, first + 1);
+    // The handle: the container userdata passed in, else a new one. The entry
+    // anchors it, so every fire passes this same object.
+    int box = -1;
+    if (kind != Kind::After) {
+        if (Game::Lua::Type(L, first + 1) == Game::Lua::TYPE_USERDATA)
+            Game::Lua::PushValue(L, first + 1);
+        else
+            Event::FunctionContainer::Push(L, c);
+        Game::Lua::PushValue(L, -1);
+        box = Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
+    }
     // The count after the first fire: 1 iteration is 0 more, and 0 wraps to
     // 0xFFFFFFFF, practically forever, as 3.80.2's stored iterations - 1 does.
-    Schedule(c, owner, nowMs, static_cast<uint32_t>(seconds * 1000.0), kind != Kind::After, counted,
+    Schedule(c, box, owner, nowMs, static_cast<uint32_t>(seconds * 1000.0), kind != Kind::After, counted,
              iterations - 1);
-    if (kind == Kind::After)
-        return 0;
-    Event::FunctionContainer::Push(L, c);
-    return 1;
+    return kind == Kind::After ? 0 : 1;
 }
 
 void Fire(const void *owner, uint64_t nowMs) { FireDue(owner, nowMs); }
@@ -344,7 +370,7 @@ void CancelOwned(const void *owner) {
     size_t keep = 0;
     for (const Entry &t : g_timers) {
         if (t.owner == owner) {
-            Event::FunctionContainer::Release(t.callback);
+            Drop(t);
             continue;
         }
         g_timers[keep++] = t;
@@ -353,7 +379,7 @@ void CancelOwned(const void *owner) {
 }
 
 // A /reload (or logout) resets the Lua state: drop every timer, as their
-// callbacks die with it.
+// callbacks die with it. The handles' registry refs die with the state too.
 void PrepareForReload() {
     for (const Entry &t : g_timers)
         Event::FunctionContainer::Release(t.callback);
