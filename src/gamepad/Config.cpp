@@ -14,6 +14,7 @@
 #include "gamepad/Config.h"
 
 #include "Game.h"
+#include "os/File.h"
 
 #include <rapidjson/document.h>
 #include <rapidjson/prettywriter.h>
@@ -502,23 +503,11 @@ Key ReadRecord(const Value &obj, Record &rec) {
     return key;
 }
 
-bool ReadFile(const char *path, std::string &out) {
-    FILE *f = nullptr;
-    if (fopen_s(&f, path, "rb") != 0 || f == nullptr)
-        return false;
-    char buf[4096];
-    size_t n;
-    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0)
-        out.append(buf, n);
-    std::fclose(f);
-    return true;
-}
-
 // Merges every config of one file into `layer`. False when the file is not
 // readable JSON with a configs array.
 bool LoadInto(const char *path, int layer) {
     std::string text;
-    if (!ReadFile(path, text))
+    if (!Os::File::Read(path, text))
         return false;
     rapidjson::Document doc;
     doc.Parse(text.c_str());
@@ -764,11 +753,7 @@ void WriteLayer(const char *path, int layer, bool header) {
         WriteRecord(w, key, rec);
     w.EndArray();
     w.EndObject();
-    FILE *f = nullptr;
-    if (fopen_s(&f, path, "wb") != 0 || f == nullptr)
-        return;
-    std::fwrite(buf.GetString(), 1, buf.GetSize(), f);
-    std::fclose(f);
+    Os::File::Write(path, std::string(buf.GetString(), buf.GetSize()));
 }
 
 bool WtfExists() {
