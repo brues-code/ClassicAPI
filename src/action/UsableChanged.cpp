@@ -25,6 +25,10 @@
 //
 // The per-slot refresh in FUN_ACTION_SLOT_CHANGED_NOTIFY stores its pair
 // without this event; it signals ACTIONBAR_SLOT_CHANGED for the slot instead.
+//
+// The payload is one list, and one table per entry, refilled for every fire
+// (as UNIT_AURA_DELTA's): the event follows power and target changes, and
+// Lua 5.0's collector is stop-the-world.
 
 #include "Common.h"
 #include "Game.h"
@@ -51,6 +55,40 @@ struct Change {
 // starts a new list.
 Change g_changes[Offsets::ACTION_TABLE_MAX_SLOTS];
 int g_count = 0;
+
+// The payload list, anchored in the registry of the Lua state that made it.
+// LUA_NOREF until first use in each state.
+constexpr int kNoRef = -2;
+int g_listRef = kNoRef;
+
+// Each registration pass is a new Lua state; the old state's ref is gone.
+void ResetRef() { g_listRef = kNoRef; }
+
+// Pushes the payload list, refilled with `changes`: the entry tables already
+// in it are reused, and what lies past the new end (a longer earlier list, or
+// anything a handler appended) is cleared.
+void PushChanges(void *L, const Change *changes, int count) {
+    if (g_listRef == kNoRef) {
+        Game::Lua::NewTable(L);
+        g_listRef = Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
+    }
+    Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, g_listRef);
+    for (int i = 0; i < count; ++i) {
+        Game::Lua::RawGetI(L, -1, i + 1);
+        if (Game::Lua::Type(L, -1) != Game::Lua::TYPE_TABLE) {
+            Game::Lua::SetTop(L, -2);
+            Game::Lua::NewTable(L);
+            Game::Lua::PushValue(L, -1);
+            Game::Lua::RawSetI(L, -3, i + 1);
+        }
+        Game::Lua::SetFieldNumber(L, "slot", static_cast<double>(changes[i].slot0 + 1));
+        Game::Lua::SetFieldBool(L, "usable", changes[i].usable);
+        Game::Lua::SetFieldBool(L, "noMana", changes[i].noMana);
+        Game::Lua::SetTop(L, -2);
+    }
+    Game::Lua::ClearArrayFrom(L, -1, count + 1);
+    Game::Lua::SetN(L, -1, count);
+}
 
 const Game::Doc::Field kStateFields[] = {
     Game::Doc::Req("slot", "luaIndex"),
@@ -97,16 +135,7 @@ void __fastcall FireUsable_h(int eventID) {
     if (count == 0 || !Event::Custom::HasListeners(event) || L == nullptr)
         return;
     const int top = Game::Lua::GetTop(L);
-    Game::Lua::NewTable(L);
-    for (int i = 0; i < count; ++i) {
-        Game::Lua::PushNumber(L, static_cast<double>(i + 1));
-        Game::Lua::NewTable(L);
-        Game::Lua::SetFieldNumber(L, "slot", static_cast<double>(changes[i].slot0 + 1));
-        Game::Lua::SetFieldBool(L, "usable", changes[i].usable);
-        Game::Lua::SetFieldBool(L, "noMana", changes[i].noMana);
-        Game::Lua::RawSet(L, -3);
-    }
-    Game::Lua::SetN(L, -1, count);
+    PushChanges(L, changes, count);
     Event::Custom::FireValues(event, L, top + 1, 1);
     Game::Lua::SetTop(L, top);
 }
@@ -119,6 +148,7 @@ void Register() {
 }
 
 const Game::ModuleAutoRegister _autoreg{&Register};
+const Game::ModuleAutoRegister _resetRef{&ResetRef};
 
 } // namespace
 
