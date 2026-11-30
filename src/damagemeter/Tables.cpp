@@ -35,6 +35,14 @@
 //   - Deaths: one line a hit of the death, with its overkill and isDeadly and
 //     the attacker's name.
 //   - EnemyDamageTaken: one line an attacking unit, spellID 0.
+//
+// Refill (a ClassicAPI extension): with a caller's table, the session or
+// source is written into it, and every nested table already in it (the
+// combatSources / combatSpells arrays, each source or line, each line's
+// details) is refilled in place, with the entries past the new end and the
+// optional fields a source lacks set to nil. Lua 5.0's collector is
+// stop-the-world, and a meter window reads its session every frame in
+// combat, a table per source each time otherwise.
 
 #include "damagemeter/Tables.h"
 
@@ -72,9 +80,11 @@ double LinePerSecond(double amount, const View &view, int type) {
                : 0;
 }
 
-void SetDurationField(void *L, const View &view) {
+void SetDurationField(void *L, const View &view, bool refill = false) {
     if (view.durationMs > 0)
         Lua::SetFieldNumber(L, "durationSeconds", static_cast<double>(WholeSeconds(view)));
+    else if (refill)
+        Lua::SetFieldNil(L, "durationSeconds");
 }
 
 // UnitClassification's word for a creature, "" for a player or a pet.
@@ -82,14 +92,42 @@ const char *ClassificationOf(const MeterUnit &u) {
     return PlayerLike(u) ? "" : u.classification.c_str();
 }
 
-// Opens `t[key] = {}` on the table at the top: leaves the key and the new
-// table pushed for CloseField.
-void OpenField(void *L, const char *key) {
+// Opens `t[key]` on the table at the top: leaves the key and a table pushed
+// for CloseField, the one already there when refilling, else a new one.
+void OpenField(void *L, const char *key, bool refill = false) {
     Lua::PushString(L, key);
+    if (refill) {
+        Lua::PushValue(L, -1);
+        Lua::GetTable(L, -3);
+        if (Lua::Type(L, -1) == Lua::TYPE_TABLE)
+            return;
+        Lua::SetTop(L, -2);
+    }
     Lua::NewTable(L);
 }
 
 void CloseField(void *L) { Lua::SetTable(L, -3); }
+
+// Pushes the table for entry `i` of the array at the top: the one already
+// there when refilling, else a new one. Store it with RawSetI(L, -2, i).
+void OpenElement(void *L, int i, bool refill) {
+    if (refill) {
+        Lua::RawGetI(L, -1, i);
+        if (Lua::Type(L, -1) == Lua::TYPE_TABLE)
+            return;
+        Lua::SetTop(L, -2);
+    }
+    Lua::NewTable(L);
+}
+
+// The result table: the caller's at `bufIdx` when it is a table, else a new
+// one (bufIdx 0: always new). Gives whether it refills.
+bool OpenResult(void *L, int bufIdx) {
+    if (bufIdx != 0)
+        return Lua::PushOutTable(L, bufIdx);
+    Lua::NewTable(L);
+    return false;
+}
 
 // The sources in rank order: by amount, the most first; deaths in the order
 // they came (3.80.2 walks its death map in key order and does not sort it).
@@ -260,8 +298,8 @@ int DisplayType(const MeterUnit &u) {
     return u.enemy ? DISPLAY_ENEMY : DISPLAY_NONE;
 }
 
-void PushDetails(void *L, const Details &d) {
-    Lua::NewTable(L);
+// Fills the details table at the top.
+void FillDetails(void *L, const Details &d) {
     Lua::SetFieldString(L, "unitName", d.unitName.c_str());
     Lua::SetFieldString(L, "unitClassFilename", d.unitClassFilename.c_str());
     Lua::SetFieldString(L, "classification", d.classification.c_str());
@@ -271,8 +309,8 @@ void PushDetails(void *L, const Details &d) {
     Lua::SetFieldNumber(L, "specIconID", 0);
 }
 
-void PushLine(void *L, const Line &line) {
-    Lua::NewTable(L);
+// Fills the line table at the top.
+void FillLine(void *L, const Line &line, bool refill) {
     Lua::SetFieldNumber(L, "spellID", line.spellID);
     Lua::SetFieldNumber(L, "totalAmount", line.amount);
     Lua::SetFieldNumber(L, "amountPerSecond", line.perSecond);
@@ -280,21 +318,25 @@ void PushLine(void *L, const Line &line) {
     Lua::SetFieldNumber(L, "overkillAmount", line.overkill);
     Lua::SetFieldBool(L, "isAvoidable", false);
     Lua::SetFieldBool(L, "isDeadly", line.deadly);
-    Lua::PushString(L, "combatSpellDetails");
-    PushDetails(L, line.details);
-    Lua::SetTable(L, -3);
+    OpenField(L, "combatSpellDetails", refill);
+    FillDetails(L, line.details);
+    CloseField(L);
 }
 
-void PushCombatSource(void *L, const Source &source, const View &view, int type) {
+// Fills the source table at the top.
+void FillCombatSource(void *L, const Source &source, const View &view, int type, bool refill) {
     const MeterUnit &u = source.unit;
     const bool playerLike = PlayerLike(u);
     const bool deaths = type == TYPE_DEATHS;
     const int display = DisplayType(u);
-    Lua::NewTable(L);
     if (playerLike && !u.guid.empty())
         Lua::SetFieldString(L, "sourceGUID", u.guid.c_str());
+    else if (refill)
+        Lua::SetFieldNil(L, "sourceGUID");
     if (u.creatureID != 0)
         Lua::SetFieldNumber(L, "sourceCreatureID", u.creatureID);
+    else if (refill)
+        Lua::SetFieldNil(L, "sourceCreatureID");
     Lua::SetFieldString(L, "name", u.name.c_str());
     Lua::SetFieldString(L, "classFilename", playerLike ? u.classFilename.c_str() : "");
     Lua::SetFieldNumber(L, "specIconID", 0);
@@ -307,29 +349,34 @@ void PushCombatSource(void *L, const Source &source, const View &view, int type)
     Lua::SetFieldNumber(L, "sourceDisplayType", display);
     if (display == DISPLAY_ENEMY && !u.factionGroup.empty())
         Lua::SetFieldString(L, "factionGroup", u.factionGroup.c_str());
+    else if (refill)
+        Lua::SetFieldNil(L, "factionGroup");
 }
 
 } // namespace
 
-void PushCombatSession(void *L, const View &view, int type) {
+void PushCombatSession(void *L, const View &view, int type, int bufIdx) {
     const std::vector<const Source *> sources = Ranked(view, type);
     double total = 0;
-    Lua::NewTable(L);
-    OpenField(L, "combatSources");
+    const bool refill = OpenResult(L, bufIdx);
+    OpenField(L, "combatSources", refill);
     int i = 0;
     for (const Source *s : sources) {
         total += s->total;
-        PushCombatSource(L, *s, view, type);
-        Lua::RawSetI(L, -2, ++i);
+        OpenElement(L, ++i, refill);
+        FillCombatSource(L, *s, view, type, refill);
+        Lua::RawSetI(L, -2, i);
     }
+    if (refill)
+        Lua::ClearArrayFrom(L, -1, i + 1);
     CloseField(L);
     Lua::SetFieldNumber(L, "maxAmount", sources.empty() ? 0 : sources.front()->total);
     Lua::SetFieldNumber(L, "totalAmount", total);
-    SetDurationField(L, view);
+    SetDurationField(L, view, refill);
 }
 
 void PushCombatSessionSource(void *L, const View &view, int type, const char *sourceGUID,
-                             uint32_t sourceCreatureID) {
+                             uint32_t sourceCreatureID, int bufIdx) {
     const bool byGuid = sourceGUID != nullptr && *sourceGUID != '\0';
     const Source *source =
         FindSource(view, StorageOf(type), byGuid, sourceGUID, sourceCreatureID);
@@ -337,14 +384,17 @@ void PushCombatSessionSource(void *L, const View &view, int type, const char *so
     if (source != nullptr)
         lines = Lines(*source, view, type, byGuid);
     double total = 0;
-    Lua::NewTable(L);
-    OpenField(L, "combatSpells");
+    const bool refill = OpenResult(L, bufIdx);
+    OpenField(L, "combatSpells", refill);
     int i = 0;
     for (const Line &line : lines) {
         total += line.amount;
-        PushLine(L, line);
-        Lua::RawSetI(L, -2, ++i);
+        OpenElement(L, ++i, refill);
+        FillLine(L, line, refill);
+        Lua::RawSetI(L, -2, i);
     }
+    if (refill)
+        Lua::ClearArrayFrom(L, -1, i + 1);
     CloseField(L);
     Lua::SetFieldNumber(L, "maxAmount", lines.empty() ? 0 : lines.front().amount);
     Lua::SetFieldNumber(L, "totalAmount", total);

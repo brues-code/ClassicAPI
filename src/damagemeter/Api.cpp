@@ -90,21 +90,21 @@ int __fastcall Script_GetAvailableCombatSessions(void *L) {
 int __fastcall Script_GetCombatSessionFromID(void *L) {
     const uint32_t sessionID = SessionIDArg(L, 1, kUsageFromID);
     const int type = TypeArg(L, 2, kUsageFromID);
-    Tables::PushCombatSession(L, IDView(sessionID), type);
+    Tables::PushCombatSession(L, IDView(sessionID), type, 3);
     return 1;
 }
 
 int __fastcall Script_GetCombatSessionFromType(void *L) {
     const int sessionType = SessionTypeArg(L, 1, kUsageFromType);
     const int type = TypeArg(L, 2, kUsageFromType);
-    Tables::PushCombatSession(L, SessionView(sessionType), type);
+    Tables::PushCombatSession(L, SessionView(sessionType), type, 3);
     return 1;
 }
 
 int __fastcall Script_GetCombatSessionSourceFromID(void *L) {
     const uint32_t sessionID = SessionIDArg(L, 1, kUsageSourceFromID);
     const int type = TypeArg(L, 2, kUsageSourceFromID);
-    Tables::PushCombatSessionSource(L, IDView(sessionID), type, GuidArg(L, 3), CreatureArg(L, 4));
+    Tables::PushCombatSessionSource(L, IDView(sessionID), type, GuidArg(L, 3), CreatureArg(L, 4), 5);
     return 1;
 }
 
@@ -112,7 +112,7 @@ int __fastcall Script_GetCombatSessionSourceFromType(void *L) {
     const int sessionType = SessionTypeArg(L, 1, kUsageSourceFromType);
     const int type = TypeArg(L, 2, kUsageSourceFromType);
     Tables::PushCombatSessionSource(L, SessionView(sessionType), type, GuidArg(L, 3),
-                                    CreatureArg(L, 4));
+                                    CreatureArg(L, 4), 5);
     return 1;
 }
 
@@ -228,11 +228,15 @@ const Game::Doc::Function kGetAvailable{
 
 const Game::Doc::Field kIDArgs[] = {
     Req("sessionID", "number"),
-    Req("type", "DamageMeterType"),
+    Req("type", "DamageMeterType"),    Opt("buf", "table", nullptr,
+        "A table from an earlier call to refill, with the tables in it, instead of new ones. A "
+        "ClassicAPI extension."),
 };
 const Game::Doc::Field kTypeArgs[] = {
     Req("sessionType", "DamageMeterSessionType"),
-    Req("type", "DamageMeterType"),
+    Req("type", "DamageMeterType"),    Opt("buf", "table", nullptr,
+        "A table from an earlier call to refill, with the tables in it, instead of new ones. A "
+        "ClassicAPI extension."),
 };
 const Game::Doc::Field kSessionRets[] = {
     Req("session", "DamageMeterCombatSession"),
@@ -247,13 +251,17 @@ const Game::Doc::Field kSourceIDArgs[] = {
     Req("sessionID", "number"),
     Req("type", "DamageMeterType"),
     Opt("sourceGUID", "WOWGUID"),
-    Opt("sourceCreatureID", "number"),
+    Opt("sourceCreatureID", "number"),    Opt("buf", "table", nullptr,
+        "A table from an earlier call to refill, with the tables in it, instead of new ones. A "
+        "ClassicAPI extension."),
 };
 const Game::Doc::Field kSourceTypeArgs[] = {
     Req("sessionType", "DamageMeterSessionType"),
     Req("type", "DamageMeterType"),
     Opt("sourceGUID", "WOWGUID"),
-    Opt("sourceCreatureID", "number"),
+    Opt("sourceCreatureID", "number"),    Opt("buf", "table", nullptr,
+        "A table from an earlier call to refill, with the tables in it, instead of new ones. A "
+        "ClassicAPI extension."),
 };
 const Game::Doc::Field kSourceRets[] = {
     Req("sessionSource", "DamageMeterCombatSessionSource"),

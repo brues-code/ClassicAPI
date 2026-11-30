@@ -4468,8 +4468,8 @@ object is a number, `objectIndex`, its index in the list of `GetGameObjects`.
 | `GetGameObjects()` | An array of the game objects that were in view during the replay. Each has `guid`, `name` and `gameObjectID`. `name` is nil when neither the recorder nor your client has a name for it. |
 | `GetGameObjectInfo(objectIndex, time)` | `x, y, z, yaw, pitch, roll, scale, displayID, gameObjectType, state, flags, ownerIndex`. Nil while the object is not in view. `yaw`, `pitch` and `roll` turn the model as `actor:SetYaw`, `actor:SetPitch` and `actor:SetRoll` take them. `displayID` is a `GameObjectDisplayInfo.dbc` id. `state` is `0` for an open door and `1` for a closed door. `ownerIndex` is the unit that made the object, for example the hunter of a trap. |
 | `GetGroundAreas()` | An array of the ground areas of spells, in the order that they came into view. Each has `spellID`, `sourceIndex`, `x`, `y`, `z`, `facing`, `radius` in yards, `areaType`, `startTime`, and `endTime`, which is nil when the area stayed past the end of the replay. `startTime` is negative for an area that was there before the replay started. [`actor:SetModelBySpellArea`](#actorsetmodelbyspellareaspellid-radius--areatype) shows an area. |
-| `GetDamageMeterSession(type, time)` | The damage meter of the replay up to `time`, as a `DamageMeterCombatSession` from [`C_DamageMeter`](#damage-meter-functions). `type` is an `Enum.DamageMeterType`. |
-| `GetDamageMeterSessionSource(type, time, sourceGUID, sourceCreatureID)` | One source of the replay's damage meter up to `time`, as a `DamageMeterCombatSessionSource`. Give the `sourceGUID` or the `sourceCreatureID` from the session's source. |
+| `GetDamageMeterSession(type, time [, buf])` | The damage meter of the replay up to `time`, as a `DamageMeterCombatSession` from [`C_DamageMeter`](#damage-meter-functions). `type` is an `Enum.DamageMeterType`. |
+| `GetDamageMeterSessionSource(type, time, sourceGUID, sourceCreatureID [, buf])` | One source of the replay's damage meter up to `time`, as a `DamageMeterCombatSessionSource`. Give the `sourceGUID` or the `sourceCreatureID` from the session's source. `buf` refills a table, as in [`C_DamageMeter`](#damage-meter-functions). |
 
 The replay's damage meter is one session. It starts at the first hit
 between the recorder's group and an enemy, and it does not stop
@@ -6617,10 +6617,10 @@ login starts with no sessions. The sessions are not saved.
 | Function | Returns |
 |---|---|
 | `GetAvailableCombatSessions()` | An array of the kept sessions, oldest first. Each has `sessionID`, `name` and `durationSeconds`. |
-| `GetCombatSessionFromID(sessionID, type)` | A `DamageMeterCombatSession` for the session with that ID. |
-| `GetCombatSessionFromType(sessionType, type)` | A `DamageMeterCombatSession` for the session type. |
-| `GetCombatSessionSourceFromID(sessionID, type, sourceGUID, sourceCreatureID)` | A `DamageMeterCombatSessionSource`: the spells of one source in the session with that ID. |
-| `GetCombatSessionSourceFromType(sessionType, type, sourceGUID, sourceCreatureID)` | A `DamageMeterCombatSessionSource` for the session type. |
+| `GetCombatSessionFromID(sessionID, type [, buf])` | A `DamageMeterCombatSession` for the session with that ID. |
+| `GetCombatSessionFromType(sessionType, type [, buf])` | A `DamageMeterCombatSession` for the session type. |
+| `GetCombatSessionSourceFromID(sessionID, type, sourceGUID, sourceCreatureID [, buf])` | A `DamageMeterCombatSessionSource`: the spells of one source in the session with that ID. |
+| `GetCombatSessionSourceFromType(sessionType, type, sourceGUID, sourceCreatureID [, buf])` | A `DamageMeterCombatSessionSource` for the session type. |
 | `GetSessionDurationSeconds(sessionType)` | The duration of the session in seconds. Nil when the session type has no session. |
 | `IsDamageMeterAvailable()` | `true, ""`. |
 | `ResetAllCombatSessions()` | Nothing. It clears all sessions and sends `DAMAGE_METER_RESET`. |
@@ -6632,6 +6632,24 @@ session: no sources, and `0` for the amounts.
 To find a source, give its `sourceGUID`. For a creature, give its
 `sourceCreatureID` and `nil` for `sourceGUID`. Use the values from the
 `DamageMeterCombatSource`.
+
+**Refill a table instead (ClassicAPI extension).** `buf` is a table that
+an earlier call returned. The function writes the session or the source into
+`buf` and returns it. It also writes into the tables that are already in
+`buf`: the `combatSources` or `combatSpells` array, the table at each index,
+and the `combatSpellDetails` of each spell. It makes a new table only for an
+index that has none.
+
+The function sets the entries after the last one to `nil`. When the new
+source does not have a field (`sourceGUID`, `sourceCreatureID`,
+`factionGroup`, `durationSeconds`), the function sets that field to `nil`.
+Your own fields in these tables stay.
+
+Use this form in code that reads the meter on each update. In combat, the
+meter changes on each frame. A new table for each source each time makes the
+garbage collector run often. On this client, each collection stops the game
+for a moment. Do not keep a source table as a record of one source. After a
+refill, the table at an index holds the source that is now at that index.
 
 ```lua
 local session = C_DamageMeter.GetCombatSessionFromType(

@@ -65,7 +65,7 @@ end
 -- The window's data: the replay at its time
 
 local function GetCombatSession(self)
-	session = C_CombatLogReplay.GetDamageMeterSession(self:GetDamageMeterType(), ns.now);
+	session = C_CombatLogReplay.GetDamageMeterSession(self:GetDamageMeterType(), ns.now, self:GetCombatSessionBuffer());
 	return session;
 end
 
@@ -87,7 +87,7 @@ end
 
 local function GetCombatSessionSource(self)
 	return C_CombatLogReplay.GetDamageMeterSessionSource(self:GetDamageMeterType(), ns.now, self.sourceGUID,
-		self.sourceCreatureID);
+		self.sourceCreatureID, self:GetCombatSessionSourceBuffer());
 end
 
 ------------------------------------------------------------------------------

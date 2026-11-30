@@ -25,13 +25,16 @@
 namespace DamageMeter::Tables {
 
 // DamageMeterCombatSession: the view's sources for `type`, in rank order.
-void PushCombatSession(void *L, const View &view, int type);
+// With a table at stack index `bufIdx` (0 = none), refills that table and the
+// tables nested in it instead of making new ones (see Tables.cpp).
+void PushCombatSession(void *L, const View &view, int type, int bufIdx = 0);
 
 // DamageMeterCombatSessionSource: the lines of the source with `sourceGUID`
 // (null or "" for none), else of the one with `sourceCreatureID` (0 for none).
 // An empty one when no source matches, or when neither is given.
+// `bufIdx` as PushCombatSession's.
 void PushCombatSessionSource(void *L, const View &view, int type, const char *sourceGUID,
-                             uint32_t sourceCreatureID);
+                             uint32_t sourceCreatureID, int bufIdx = 0);
 
 // An array of DamageMeterAvailableCombatSession, oldest first.
 void PushAvailableSessions(void *L, const Meter &meter, int64_t nowMs);
