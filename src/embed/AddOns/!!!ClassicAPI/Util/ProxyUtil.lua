@@ -1,8 +1,10 @@
 -- Backport of retail's Blizzard_SharedXMLBase/ProxyUtil.lua.
 --
 -- Implementation differences from the retail source:
---   - Lua 5.0 has no `...` as an expression; the proxy wrappers forward
---     their varargs through unpack(arg).
+--   - ProxyUtil and its CreateProxyMixin are made by the DLL
+--     (src/sharedxml/ProxyUtil.cpp), and this file adds the other functions.
+--     Retail's wrappers forward `...`, which on Lua 5.0 builds an `arg` table
+--     on every call, so each wrapper is a C closure.
 
 --[[ 
 	Any file using ProxyUtil needs to have local references to each function in the event
@@ -19,8 +21,6 @@ local ProxyTags = {};
 setmetatable(ProxyTags, { __mode = 'k' });
 
 local ReportFrequency = 120;
-
-ProxyUtil = {};
 
 function ProxyUtil.SetPrivateReference(proxy, obj)
 	--[[ 
@@ -220,39 +220,5 @@ do
 	]]--
 
 	--function ProxyUtil.CreateProxyMixin(proxyCollection, privateMixin, funcs, convertFuncs)
-	function ProxyUtil.CreateProxyMixin(proxyCollection, privateMixin, funcs)
-		local mixin = {};
-	
-		for index, funcString in ipairs(funcs) do
-			--assert(type(funcString) == "string", "Function expected as a string.");
-	
-			local func = privateMixin[funcString];
-			--assert(type(func) == "function", string.format("Function %s could not be found.", funcString));
-	
-			mixin[funcString] = function(self, ...)
-				return func(proxyCollection:ToPrivate(self), unpack(arg));
-			end;
-		end
-
-		--[[
-		Wrappers for 'convertFuncs' are no longer generated to avoid undesireable perf related to
-		TryConvertArgsToProxy and TryConvertArgsToPrivate. See 'convertFuncs' note above.
-
-		for index, funcString in ipairs(convertFuncs) do
-
-			--assert(type(funcString) == "string", "Function expected as a string.");
-		
-			local func = privateMixin[funcString];
-			--assert(type(func) == "function", string.format("Function %s could not be found.", funcString));
-		
-			mixin[funcString] = function(self, ...)
-				local object = proxyCollection:ToPrivate(self);
-		
-				return TryConvertArgsToProxy(func(object, TryConvertArgsToPrivate(proxyCollection, ...)));
-			end;
-		end
-		]]--
-
-		return mixin;
-	end
+	-- ProxyUtil.CreateProxyMixin(proxyCollection, privateMixin, funcs) is the DLL native.
 end

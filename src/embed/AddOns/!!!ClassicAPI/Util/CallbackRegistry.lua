@@ -5,11 +5,10 @@
 --     callback tables through a forbidden frame's OnAttributeChanged, as a
 --     taint barrier. 1.12 has no taint and no SetForbidden, so
 --     SecureInsertEvent and GetMutableCallbacksByEvent do that work directly.
---   - TriggerEvent calls securecallfunction from its own loops, where retail
---     passes a vararg helper to secureexecuterange. The contract is the same
---     (an error goes to the error handler and the other callbacks still run),
---     but every call to a vararg function builds an `arg` table in Lua 5.0,
---     which would cost a table per callback per event.
+--   - CallbackRegistryMixin and its TriggerEvent are made by the DLL
+--     (src/sharedxml/CallbackRegistry.cpp), and this file adds the other
+--     methods. TriggerEvent forwards `...`, which on Lua 5.0 builds an `arg`
+--     table on every call, so it is a C function with retail's steps.
 --   - wipe is ClassicAPI.wipe, so an addon's own global wipe cannot
 --     replace it.
 
@@ -28,8 +27,6 @@ local CallbackType = EnumUtil.MakeEnum("Closure", "Function");
 -- Callbacks can be registered without an owner as a matter of convenience. Generally this is fine when you never
 -- intend to release the callback.
 local generateOwnerID = CreateCounter();
-
-CallbackRegistryMixin = {};
 
 function CallbackRegistryMixin:OnLoad()
 	local callbackTables = {};
@@ -163,43 +160,6 @@ function CallbackRegistryMixin:CopyDeferredCallbacks(callbackType, event, target
 	end
 
 	secureexecuterange(callbacks, ExecuteAssignCallback);
-end
-
-function CallbackRegistryMixin:TriggerEvent(event, ...)
-	if type(event) ~= "string" then
-		error("CallbackRegistryMixin:TriggerEvent 'event' requires string type.");
-	elseif not self.isUndefinedEventAllowed and not self.Event[event] then
-		error(string.format("CallbackRegistryMixin:TriggerEvent event '%s' doesn't exist.", event));
-	end
-
-	-- TriggerEvent appears to need to support reentrant calls for now.
-	local count = (self.executingEvents[event] or 0) + 1;
-
-	-- Set before invoking any callback so a reentrant call does not
-	-- attempt to call ReconcileDeferredCallbacks.
-	self.executingEvents[event] = count;
-
-	local closures = self:GetCallbacksByEvent(CallbackType.Closure, event);
-	if closures then
-		for owner, closure in pairs(closures) do
-			securecallfunction(closure, ...);
-		end
-	end
-
-	local funcs = self:GetCallbacksByEvent(CallbackType.Function, event);
-	if funcs then
-		for owner, func in pairs(funcs) do
-			securecallfunction(func, owner, ...);
-		end
-	end
-
-	-- The local count is the only value we care about for the purpose
-	-- of flushing the event key and reconciling the deferred callbacks.
-	if count == 1 then
-		self.executingEvents[event] = nil;
-
-		self:ReconcileDeferredCallbacks(event, closures, funcs);
-	end
 end
 
 function CallbackRegistryMixin:UnregisterCallback(event, owner)
