@@ -7765,6 +7765,10 @@ ACTION_USABLE_CHANGED: changes
 | `usable` | boolean | The new first return value of `IsUsableAction(slot)`, as a boolean. |
 | `noMana` | boolean | The new second return value of `IsUsableAction(slot)`, as a boolean. |
 
+The client uses the same `changes` table and the same entry tables again
+for the next event, with new values. To keep a value after the handler
+returns, copy it.
+
 The event fires immediately after `ACTIONBAR_UPDATE_USABLE`, which does
 not change. When the action in a slot changes, the client fires
 `ACTIONBAR_SLOT_CHANGED` for that slot, not this event. Thus, read
@@ -8886,6 +8890,10 @@ UNIT_AURA_DELTA: unitTarget, updateInfo
 | `addedAuraInstanceIDs` | table? | The instance IDs of the auras that the unit got. `nil` when there are none. |
 | `updatedAuraInstanceIDs` | table? | The instance IDs of the auras that stayed on the unit but changed: a new stack count, a refresh, or a new duration. `nil` when there are none. |
 | `removedAuraInstanceIDs` | table? | The instance IDs of the auras that went off the unit. `nil` when there are none. |
+
+The client uses the same `updateInfo` table and the same lists again for the
+next event, with new values. To keep a value after the handler returns, copy
+it.
 
 An instance ID is the `auraInstanceID` field of an
 [`AuraData`](#auradata-table-shape) table. To read an added or updated
