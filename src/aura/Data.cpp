@@ -1416,7 +1416,7 @@ bool PushNthGroupCacheFallback(void *L, uint64_t guid, const uint16_t *arr,
 // (when non-null), of the given kind. Backs the by-ID / by-name group queries.
 bool PushGroupCacheFallbackMatch(void *L, uint64_t guid, const uint16_t *arr,
                                  bool harmful, uint32_t spellID,
-                                 const char *spellName, Match match) {
+                                 const char *spellName, Match match, Emit emit) {
     Aura::Source::CachedAura buf[kFallbackMax];
     const int n = EligibleGroupFallbacks(arr, guid, harmful, buf);
     for (int i = 0; i < n; ++i) {
@@ -1430,7 +1430,7 @@ bool PushGroupCacheFallbackMatch(void *L, uint64_t guid, const uint16_t *arr,
             continue;
         const Attribution a = CachedAttribution(buf[i]);
         PushEnriched(L, guid, buf[i].spellId, !harmful, 1,
-                     false, buf[i].slot, &a);
+                     false, buf[i].slot, &a, emit);
         return true;
     }
     return false;
@@ -1465,7 +1465,7 @@ bool PushNthGroupAura(void *L, uint64_t guid, int oneBasedIndex, Filter filter,
                                      emit);
 }
 
-bool PushGroupAuraBySpellID(void *L, uint64_t guid, uint32_t spellID) {
+bool PushGroupAuraBySpellID(void *L, uint64_t guid, uint32_t spellID, Emit emit) {
     if (guid == 0 || spellID == 0)
         return false;
     const uint16_t *arr = Group::MemberStats::AuraArray(guid);
@@ -1476,16 +1476,16 @@ bool PushGroupAuraBySpellID(void *L, uint64_t guid, uint32_t spellID) {
         if (GroupSpellID(arr, slot) != spellID || !GroupSlotVisible(arr, slot))
             continue;
         PushEnriched(L, guid, spellID, slot < Offsets::UNIT_AURA_BUFF_COUNT, 1,
-                     false, Aura::Source::SLOT_UNBOUND);
+                     false, Aura::Source::SLOT_UNBOUND, nullptr, emit);
         return true;
     }
     // Empty array (server delta-resend gap): supplement from the cache.
-    return PushGroupCacheFallbackMatch(L, guid, arr, false, spellID, nullptr, Match{}) ||
-           PushGroupCacheFallbackMatch(L, guid, arr, true, spellID, nullptr, Match{});
+    return PushGroupCacheFallbackMatch(L, guid, arr, false, spellID, nullptr, Match{}, emit) ||
+           PushGroupCacheFallbackMatch(L, guid, arr, true, spellID, nullptr, Match{}, emit);
 }
 
 bool PushGroupAuraBySpellName(void *L, uint64_t guid, const char *spellName,
-                              const Filter *filter, Match match) {
+                              const Filter *filter, Match match, Emit emit) {
     if (guid == 0 || spellName == nullptr || *spellName == '\0')
         return false;
     const uint16_t *arr = Group::MemberStats::AuraArray(guid);
@@ -1507,16 +1507,16 @@ bool PushGroupAuraBySpellName(void *L, uint64_t guid, const char *spellName,
         if (!GroupSlotMatches(guid, arr, slot, match))
             continue;
         PushEnriched(L, guid, id, slot < Offsets::UNIT_AURA_BUFF_COUNT, 1,
-                     false, Aura::Source::SLOT_UNBOUND);
+                     false, Aura::Source::SLOT_UNBOUND, nullptr, emit);
         return true;
     }
     // Empty array (server delta-resend gap): supplement from the cache.
     const bool both = (filter == nullptr);
     if ((both || *filter == Filter::Helpful) &&
-        PushGroupCacheFallbackMatch(L, guid, arr, false, 0, spellName, match))
+        PushGroupCacheFallbackMatch(L, guid, arr, false, 0, spellName, match, emit))
         return true;
     if ((both || *filter == Filter::Harmful) &&
-        PushGroupCacheFallbackMatch(L, guid, arr, true, 0, spellName, match))
+        PushGroupCacheFallbackMatch(L, guid, arr, true, 0, spellName, match, emit))
         return true;
     return false;
 }
