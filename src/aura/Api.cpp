@@ -80,33 +80,54 @@ const char *ArgOptString(void *L, int idx) {
     return Game::Lua::ToString(L, idx);
 }
 
+// The optional `buf` argument of the AuraData getters (a ClassicAPI
+// extension): with a table at `idx`, pushes it and gives Emit::Fill, so the
+// aura is written into that table, which is returned; else gives Emit::Table.
+// Lua 5.0's collector is stop-the-world, so a scan that reuses one table per
+// aura instead of a new ~22-field table per call keeps it out of the hitches.
+Data::Emit BeginOut(void *L, int idx) {
+    if (Game::Lua::Type(L, idx) != Game::Lua::TYPE_TABLE)
+        return Data::Emit::Table;
+    Game::Lua::PushValue(L, idx);
+    return Data::Emit::Fill;
+}
+
+// The miss result of a getter that called BeginOut: drops the caller's table
+// (left untouched) and returns a single nil.
+int Miss(void *L, Data::Emit emit) {
+    if (emit == Data::Emit::Fill)
+        Game::Lua::SetTop(L, -2);
+    Game::Lua::PushNil(L);
+    return 1;
+}
+
 // Pushes `AuraData` for the n-th aura on `unit` matching `filter`,
 // or nil if no such aura. Used by `GetAuraDataByIndex` and the
 // filter-locked aliases.
 int PushAuraByIndex(void *L, const char *unitToken, int index,
-                    Data::Filter filter, Data::Match match = {}) {
+                    Data::Filter filter, Data::Match match, int bufIdx) {
+    const Data::Emit emit = BeginOut(L, bufIdx);
     const uint8_t *unit = ResolveUnit(unitToken);
     if (unit != nullptr) {
         const int slot = Data::FindNthSlot(unit, index, filter, match);
         if (slot >= 0) {
-            Data::Push(L, unit, slot);
+            Data::Push(L, unit, slot, emit);
             return 1;
         }
         // Descriptor exhausted — an aura the engine dropped from the slot array
         // (rogue stealth, nearby party range fluctuation) may still be live in
         // the Aura::Source cache. Surface it after the descriptor entries.
-        if (Data::PushNthCacheFallback(L, unit, index, filter, match))
+        if (Data::PushNthCacheFallback(L, unit, index, filter, match, emit))
             return 1;
     } else {
         // No live CGUnit — an out-of-range / cross-map groupmate. The server
         // still sends their aura spell IDs via SMSG_PARTY_MEMBER_STATS; read
         // them the same way the built-in UnitBuff/UnitDebuff do.
         if (Data::PushNthGroupAura(L, GuidForOutOfRange(unitToken), index,
-                                   filter, match))
+                                   filter, match, emit))
             return 1;
     }
-    Game::Lua::PushNil(L);
-    return 1;
+    return Miss(L, emit);
 }
 
 // Positional (multi-return) sibling of `PushAuraByIndex` for the
@@ -144,7 +165,7 @@ int __fastcall Script_GetAuraDataByIndex(void *L) {
         return 1;
     }
     const Data::ParsedFilter pf = Data::ParseFilter(filterStr);
-    return PushAuraByIndex(L, unit, index, pf.Range(), pf.match);
+    return PushAuraByIndex(L, unit, index, pf.Range(), pf.match, 4);
 }
 
 // 3.80.2 forces the range (HELPFUL / HARMFUL replaces the other) and keeps the
@@ -157,7 +178,7 @@ int __fastcall Script_GetBuffDataByIndex(void *L) {
         return 1;
     }
     const Data::ParsedFilter pf = Data::ParseFilter(ArgOptString(L, 3));
-    return PushAuraByIndex(L, unit, index, Data::Filter::Helpful, pf.match);
+    return PushAuraByIndex(L, unit, index, Data::Filter::Helpful, pf.match, 4);
 }
 
 int __fastcall Script_GetDebuffDataByIndex(void *L) {
@@ -168,7 +189,7 @@ int __fastcall Script_GetDebuffDataByIndex(void *L) {
         return 1;
     }
     const Data::ParsedFilter pf = Data::ParseFilter(ArgOptString(L, 3));
-    return PushAuraByIndex(L, unit, index, Data::Filter::Harmful, pf.match);
+    return PushAuraByIndex(L, unit, index, Data::Filter::Harmful, pf.match, 4);
 }
 
 // Zero-allocation positional accessors — Classic-Era `UnitAura`/`UnitBuff`/
@@ -224,21 +245,21 @@ int __fastcall Script_GetUnitAuraBySpellID(void *L) {
         Game::Lua::PushNil(L);
         return 1;
     }
+    const Data::Emit emit = BeginOut(L, 3);
     const uint8_t *unit = ResolveUnit(unitToken);
     if (unit != nullptr) {
         const int slot =
             Data::FindSlotBySpellID(unit, static_cast<uint32_t>(spellID), nullptr);
         if (slot >= 0) {
-            Data::Push(L, unit, slot);
+            Data::Push(L, unit, slot, emit);
             return 1;
         }
     } else if (Data::PushGroupAuraBySpellID(L, GuidForOutOfRange(unitToken),
-                                            static_cast<uint32_t>(spellID))) {
+                                            static_cast<uint32_t>(spellID), emit)) {
         // Out-of-range groupmate — read from the group-member aura array.
         return 1;
     }
-    Game::Lua::PushNil(L);
-    return 1;
+    return Miss(L, emit);
 }
 
 int __fastcall Script_GetAuraDataBySpellName(void *L) {
@@ -253,19 +274,19 @@ int __fastcall Script_GetAuraDataBySpellName(void *L) {
     const Data::ParsedFilter pf = Data::ParseFilter(filterStr);
     Data::Filter f = pf.Range();
     const Data::Filter *fp = pf.NamesRange() ? &f : nullptr;
+    const Data::Emit emit = BeginOut(L, 4);
     if (unit != nullptr) {
         const int slot = Data::FindSlotBySpellName(unit, spellName, fp, pf.match);
         if (slot >= 0) {
-            Data::Push(L, unit, slot);
+            Data::Push(L, unit, slot, emit);
             return 1;
         }
     } else if (Data::PushGroupAuraBySpellName(L, GuidForOutOfRange(unitToken),
-                                              spellName, fp, pf.match)) {
+                                              spellName, fp, pf.match, emit)) {
         // Out-of-range groupmate — read from the group-member aura array.
         return 1;
     }
-    Game::Lua::PushNil(L);
-    return 1;
+    return Miss(L, emit);
 }
 
 int __fastcall Script_GetPlayerAuraBySpellID(void *L) {
@@ -280,7 +301,7 @@ int __fastcall Script_GetPlayerAuraBySpellID(void *L) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    Data::Push(L, unit, slot);
+    Data::Push(L, unit, slot, BeginOut(L, 2));
     return 1;
 }
 
@@ -332,19 +353,7 @@ int __fastcall Script_GetAuraSlots(void *L) {
             Game::Lua::PushNumber(L, static_cast<double>(slots[start + i]));
             Game::Lua::RawSet(L, 5);
         }
-        // Clear what a previous, longer fill left past n. The array is dense
-        // by construction, so stop at the first hole.
-        for (int k = n + 1;; ++k) {
-            Game::Lua::PushNumber(L, static_cast<double>(k));
-            Game::Lua::RawGet(L, 5);
-            const bool hole = Game::Lua::Type(L, -1) == Game::Lua::TYPE_NIL;
-            Game::Lua::SetTop(L, -2);
-            if (hole)
-                break;
-            Game::Lua::PushNumber(L, static_cast<double>(k));
-            Game::Lua::PushNil(L);
-            Game::Lua::RawSet(L, 5);
-        }
+        Game::Lua::ClearArrayFrom(L, 5, n + 1);
         Game::Lua::PushString(L, "n");
         Game::Lua::PushNumber(L, static_cast<double>(n));
         Game::Lua::RawSet(L, 5);
@@ -374,10 +383,10 @@ int __fastcall Script_GetAuraSlots(void *L) {
     return 1 + n;
 }
 
-// Shared body of GetAuraDataBySlot (table) / UnitAuraBySlot (positional):
-// pushes the aura an opaque slot id from GetAuraSlots names, or a single nil
-// for an id that no longer names one.
-int PushAuraBySlot(void *L, Data::Emit emit) {
+// Shared body of GetAuraDataBySlot (table, or the `buf` at arg 3) /
+// UnitAuraBySlot (positional): pushes the aura an opaque slot id from
+// GetAuraSlots names, or a single nil for an id that no longer names one.
+int PushAuraBySlot(void *L, bool positional) {
     const char *unitToken = ArgUnit(L, 1);
     if (unitToken == nullptr || !Game::Lua::IsNumber(L, 2)) {
         Game::Lua::PushNil(L);
@@ -386,10 +395,10 @@ int PushAuraBySlot(void *L, Data::Emit emit) {
     const int slot = ArgInt(L, 2);
     const uint8_t *unit = ResolveUnit(unitToken);
     const uint64_t guid = (unit == nullptr) ? GuidForOutOfRange(unitToken) : 0;
+    const Data::Emit emit = positional ? Data::Emit::Positional : BeginOut(L, 3);
     if (Data::PushBySlot(L, unit, guid, slot, emit))
-        return (emit == Data::Emit::Positional) ? Data::kPositionalValues : 1;
-    Game::Lua::PushNil(L);
-    return 1;
+        return positional ? Data::kPositionalValues : 1;
+    return Miss(L, emit);
 }
 
 // C_UnitAuras.GetAuraDataByAuraInstanceID(unit, auraInstanceID [, buf])
@@ -404,19 +413,13 @@ int __fastcall Script_GetAuraDataByAuraInstanceID(void *L) {
         return 1;
     }
     const auto id = static_cast<uint32_t>(Game::Lua::ToNumber(L, 2));
-    const bool fill = Game::Lua::Type(L, 3) == Game::Lua::TYPE_TABLE;
     const uint8_t *unit = ResolveUnit(unitToken);
     const int slot = Aura::Instance::SlotForID(unit, id);
     if (slot < 0) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    if (fill) {
-        Game::Lua::PushValue(L, 3);
-        Data::Push(L, unit, slot, Data::Emit::Fill);
-    } else {
-        Data::Push(L, unit, slot);
-    }
+    Data::Push(L, unit, slot, BeginOut(L, 3));
     return 1;
 }
 
@@ -434,14 +437,14 @@ const Game::Doc::Function kGetAuraDataByAuraInstanceID{
 
 // C_UnitAuras.GetAuraDataBySlot(unit, slot) -> AuraData | nil
 int __fastcall Script_GetAuraDataBySlot(void *L) {
-    return PushAuraBySlot(L, Data::Emit::Table);
+    return PushAuraBySlot(L, false);
 }
 
 // C_UnitAuras.UnitAuraBySlot(unit, slot) -> the positional UnitAura values | nil
 // Zero-allocation sibling of GetAuraDataBySlot, namespaced under C_UnitAuras
 // like C_UnitAuras.UnitAura. What AuraUtil's non-packed iteration reads.
 int __fastcall Script_UnitAuraBySlot(void *L) {
-    return PushAuraBySlot(L, Data::Emit::Positional);
+    return PushAuraBySlot(L, true);
 }
 
 constexpr int kListMax = 2 * Data::OPAQUE_SLOTS_MAX;
@@ -506,6 +509,21 @@ bool CollectListed(void *L, const char *usage, Listed *out) {
     return true;
 }
 
+// The list result of GetUnitAuras / GetUnitAuraInstanceIDs, alone on the
+// stack at index 1: the caller's `buf` at arg 6 (a ClassicAPI extension, so a
+// per-event scan reuses one list), else a new table.
+void BeginList(void *L) {
+    if (Game::Lua::Type(L, 6) == Game::Lua::TYPE_TABLE)
+        Game::Lua::PushValue(L, 6);
+    else
+        Game::Lua::NewTable(L);
+    Game::Lua::Insert(L, 1);
+    Game::Lua::SetTop(L, 1);
+}
+
+// With a `buf`, each entry that already holds a table is refilled in place
+// (Emit::Fill clears the fields an aura lacks), so a scan of unchanged length
+// allocates nothing.
 int __fastcall Script_GetUnitAuras(void *L) {
     Listed listed;
     if (!CollectListed(L,
@@ -513,18 +531,23 @@ int __fastcall Script_GetUnitAuras(void *L) {
                        "maxCount, sortRule, sortDirection])",
                        &listed))
         return 0;
-    Game::Lua::SetTop(L, 0);
-    Game::Lua::NewTable(L);
+    BeginList(L);
     int key = 1;
     for (int i = 0; i < listed.n; ++i) {
         Game::Lua::PushNumber(L, static_cast<double>(key));
-        if (!Data::PushBySlot(L, listed.unit, listed.guid, listed.ids[i], Data::Emit::Table)) {
+        Game::Lua::RawGetI(L, 1, key);
+        const bool reuse = Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE;
+        if (!reuse)
+            Game::Lua::SetTop(L, -2);
+        const Data::Emit emit = reuse ? Data::Emit::Fill : Data::Emit::Table;
+        if (!Data::PushBySlot(L, listed.unit, listed.guid, listed.ids[i], emit)) {
             Game::Lua::SetTop(L, 1);
             continue;
         }
-        Game::Lua::SetTable(L, 1);
+        Game::Lua::RawSet(L, 1);
         ++key;
     }
+    Game::Lua::ClearArrayFrom(L, 1, key);
     return 1;
 }
 
@@ -536,8 +559,7 @@ int __fastcall Script_GetUnitAuraInstanceIDs(void *L) {
                        "unit, filter [, maxCount, sortRule, sortDirection])",
                        &listed))
         return 0;
-    Game::Lua::SetTop(L, 0);
-    Game::Lua::NewTable(L);
+    BeginList(L);
     int key = 1;
     for (int i = 0; i < listed.n; ++i) {
         const uint32_t id = Data::InstanceIDBySlot(listed.unit, listed.ids[i]);
@@ -547,6 +569,7 @@ int __fastcall Script_GetUnitAuraInstanceIDs(void *L) {
         Game::Lua::PushNumber(L, static_cast<double>(id));
         Game::Lua::RawSet(L, 1);
     }
+    Game::Lua::ClearArrayFrom(L, 1, key);
     return 1;
 }
 
@@ -760,8 +783,17 @@ const Game::Doc::Field kByIndexArgs[] = {
     Game::Doc::Opt("filter", "AuraFilters", nullptr,
                    "Tokens such as HELPFUL, HARMFUL, PLAYER, RAID; HELPFUL when no range is given."),
 };
+const Game::Doc::Field kDataByIndexArgs[] = {
+    Game::Doc::Req("unit", "UnitToken"),
+    Game::Doc::Req("index", "luaIndex"),
+    Game::Doc::Opt("filter", "AuraFilters", nullptr,
+                   "Tokens such as HELPFUL, HARMFUL, PLAYER, RAID; HELPFUL when no range is given."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetAuraDataByIndex{
-    "Returns the aura at an index among a unit's auras that match a filter.", kByIndexArgs,
+    "Returns the aura at an index among a unit's auras that match a filter.", kDataByIndexArgs,
     kAuraRets};
 const Game::Doc::Function kUnitAura{
     "Returns the aura at an index as positional values, without making a table.",
@@ -773,10 +805,19 @@ const Game::Doc::Field kLockedFilterArgs[] = {
     Game::Doc::Opt("filter", "AuraFilters", nullptr,
                    "Further tokens such as PLAYER or RAID; the range is fixed."),
 };
+const Game::Doc::Field kDataLockedFilterArgs[] = {
+    Game::Doc::Req("unit", "UnitToken"),
+    Game::Doc::Req("index", "luaIndex"),
+    Game::Doc::Opt("filter", "AuraFilters", nullptr,
+                   "Further tokens such as PLAYER or RAID; the range is fixed."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetBuffDataByIndex{
-    "Returns the buff at an index on a unit.", kLockedFilterArgs, kAuraRets};
+    "Returns the buff at an index on a unit.", kDataLockedFilterArgs, kAuraRets};
 const Game::Doc::Function kGetDebuffDataByIndex{
-    "Returns the debuff at an index on a unit.", kLockedFilterArgs, kAuraRets};
+    "Returns the debuff at an index on a unit.", kDataLockedFilterArgs, kAuraRets};
 const Game::Doc::Function kUnitBuff{
     "Returns the buff at an index as positional values, without making a table.",
     kLockedFilterArgs, kPositionalRets};
@@ -807,8 +848,15 @@ const Game::Doc::Field kBySlotArgs[] = {
     Game::Doc::Req("unit", "UnitToken"),
     Game::Doc::Req("slot", "number", "A slot ID from C_UnitAuras.GetAuraSlots."),
 };
+const Game::Doc::Field kDataBySlotArgs[] = {
+    Game::Doc::Req("unit", "UnitToken"),
+    Game::Doc::Req("slot", "number", "A slot ID from C_UnitAuras.GetAuraSlots."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetAuraDataBySlot{
-    "Returns the aura that a slot ID names.", kBySlotArgs, kAuraRets};
+    "Returns the aura that a slot ID names.", kDataBySlotArgs, kAuraRets};
 const Game::Doc::Function kUnitAuraBySlot{
     "Returns the aura that a slot ID names as positional values, without making a table.",
     kBySlotArgs, kPositionalRets};
@@ -816,6 +864,9 @@ const Game::Doc::Function kUnitAuraBySlot{
 const Game::Doc::Field kBySpellIDArgs[] = {
     Game::Doc::Req("unit", "UnitToken"),
     Game::Doc::Req("spellID", "number"),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
 };
 const Game::Doc::Function kGetUnitAuraBySpellID{
     "Returns the first aura on a unit with a spell ID, buff or debuff.", kBySpellIDArgs,
@@ -823,6 +874,9 @@ const Game::Doc::Function kGetUnitAuraBySpellID{
 
 const Game::Doc::Field kPlayerBySpellIDArgs[] = {
     Game::Doc::Req("spellID", "number"),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
 };
 const Game::Doc::Function kGetPlayerAuraBySpellID{
     "Returns the first aura on the player with a spell ID.", kPlayerBySpellIDArgs, kAuraRets};
@@ -831,6 +885,9 @@ const Game::Doc::Field kBySpellNameArgs[] = {
     Game::Doc::Req("unit", "UnitToken"),
     Game::Doc::Req("spellName", "cstring", "The localized name, matched exactly."),
     Game::Doc::Opt("filter", "AuraFilters", nullptr, "Nil searches buffs, then debuffs."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the aura into and return instead of a new one. A ClassicAPI "
+                   "extension."),
 };
 const Game::Doc::Function kGetAuraDataBySpellName{
     "Returns the first aura on a unit with a spell name; the player's own aura comes first.",
@@ -846,6 +903,10 @@ const Game::Doc::Field kUnitAurasArgs[] = {
                    "Unsorted lists buffs, then debuffs."),
     Game::Doc::Opt("sortDirection", "UnitAuraSortDirection", "Normal",
                    "Reverse reverses the whole list, after sorting."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to fill and return instead of a new one; entries past the new end are "
+                   "cleared, and GetUnitAuras refills the tables already in it. A ClassicAPI "
+                   "extension."),
 };
 const Game::Doc::Field kUnitAurasRets[] = {
     Game::Doc::Req("auras", "table", "An array of AuraData; empty when the unit has none."),

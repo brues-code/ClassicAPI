@@ -1479,20 +1479,20 @@ build instructions.
   - [`SetRaidTarget(unit, index)`](#setraidtargetunit-index)
 
 - [UnitAuras](#unitauras)
-  - [`C_UnitAuras.GetAuraDataByIndex(unit, index [, filter])`](#c_unitaurasgetauradatabyindexunit-index--filter)
-  - [`C_UnitAuras.GetBuffDataByIndex(unit, index [, filter])` / `GetDebuffDataByIndex(unit, index [, filter])`](#c_unitaurasgetbuffdatabyindexunit-index--filter--getdebuffdatabyindexunit-index--filter)
+  - [`C_UnitAuras.GetAuraDataByIndex(unit, index [, filter [, buf]])`](#c_unitaurasgetauradatabyindexunit-index--filter--buf)
+  - [`C_UnitAuras.GetBuffDataByIndex(unit, index [, filter [, buf]])` / `GetDebuffDataByIndex(unit, index [, filter [, buf]])`](#c_unitaurasgetbuffdatabyindexunit-index--filter--buf--getdebuffdatabyindexunit-index--filter--buf)
   - [`C_UnitAuras.UnitAura(unit, index [, filter])`](#c_unitaurasunitauraunit-index--filter)
   - [`C_UnitAuras.UnitBuff(unit, index [, filter])` / `UnitDebuff(unit, index [, filter])`](#c_unitaurasunitbuffunit-index--filter--unitdebuffunit-index--filter)
   - [`C_UnitAuras.GetAuraSlots(unit [, filter [, maxSlots [, continuationToken]]])`](#c_unitaurasgetauraslotsunit--filter--maxslots--continuationtoken)
-  - [`C_UnitAuras.GetAuraDataBySlot(unit, slot)` / `UnitAuraBySlot(unit, slot)`](#c_unitaurasgetauradatabyslotunit-slot--unitaurabyslotunit-slot)
+  - [`C_UnitAuras.GetAuraDataBySlot(unit, slot [, buf])` / `UnitAuraBySlot(unit, slot)`](#c_unitaurasgetauradatabyslotunit-slot--buf--unitaurabyslotunit-slot)
   - [`C_UnitAuras.GetAuraDataByAuraInstanceID(unit, auraInstanceID [, buf])`](#c_unitaurasgetauradatabyaurainstanceidunit-aurainstanceid--buf)
-  - [`C_UnitAuras.GetUnitAuraBySpellID(unit, spellID)`](#c_unitaurasgetunitaurabyspellidunit-spellid)
-  - [`C_UnitAuras.GetPlayerAuraBySpellID(spellID)`](#c_unitaurasgetplayeraurabyspellidspellid)
-  - [`C_UnitAuras.GetAuraDataBySpellName(unit, spellName [, filter])`](#c_unitaurasgetauradatabyspellnameunit-spellname--filter)
+  - [`C_UnitAuras.GetUnitAuraBySpellID(unit, spellID [, buf])`](#c_unitaurasgetunitaurabyspellidunit-spellid--buf)
+  - [`C_UnitAuras.GetPlayerAuraBySpellID(spellID [, buf])`](#c_unitaurasgetplayeraurabyspellidspellid--buf)
+  - [`C_UnitAuras.GetAuraDataBySpellName(unit, spellName [, filter [, buf]])`](#c_unitaurasgetauradatabyspellnameunit-spellname--filter--buf)
   - [`C_UnitAuras.RegisterComboDuration(spellID, baseSeconds, maxSeconds)`](#c_unitaurasregistercombodurationspellid-baseseconds-maxseconds)
   - [`C_UnitAuras.RegisterAuraDurationModifierByTrigger(triggerFamily, triggerSchool, affectedFamily, affectedFamilyFlags, affectedIcon, op [, valueSeconds [, requiredSpellID]])`](#c_unitaurasregisterauradurationmodifierbytriggertriggerfamily-triggerschool-affectedfamily-affectedfamilyflags-affectedicon-op--valueseconds--requiredspellid)
-  - [`C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`](#c_unitaurasgetunitaurasunit--filter--maxcount--sortrule--sortdirection)
-  - [`C_UnitAuras.GetUnitAuraInstanceIDs(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`](#c_unitaurasgetunitaurainstanceidsunit--filter--maxcount--sortrule--sortdirection)
+  - [`C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection [, buf]]]]])`](#c_unitaurasgetunitaurasunit--filter--maxcount--sortrule--sortdirection--buf)
+  - [`C_UnitAuras.GetUnitAuraInstanceIDs(unit [, filter [, maxCount [, sortRule [, sortDirection [, buf]]]]])`](#c_unitaurasgetunitaurainstanceidsunit--filter--maxcount--sortrule--sortdirection--buf)
   - [`C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)`](#c_unitaurasisaurafilteredoutbyinstanceidunit-aurainstanceid-filter)
   - [`C_UnitAuras.GetAuraDispelTypeColor(dispelName)`](#c_unitaurasgetauradispeltypecolordispelname)
 
@@ -3061,7 +3061,7 @@ units each frame.
 truthy value or the auras run out.
 
 - Non-packed (default): `func` receives the 15 positional values of
-  [`C_UnitAuras.UnitAuraBySlot`](#c_unitaurasgetauradatabyslotunit-slot--unitaurabyslotunit-slot).
+  [`C_UnitAuras.UnitAuraBySlot`](#c_unitaurasgetauradatabyslotunit-slot--buf--unitaurabyslotunit-slot).
   No table is built per aura.
 - `usePackedAura` true: `func` receives the `AuraData` table from
   `GetAuraDataBySlot`.
@@ -28419,7 +28419,7 @@ CancelUnitBuff("player", 2, "PLAYER")  -- Cancel the second buff that you cast
 |-----|------|-------------|
 | `unit` | string | A unit token for you, such as `"player"`. For any other unit, the function does nothing. |
 | `index` | number | Which aura to cancel, from 1. The index counts only the auras that `filter` selects. |
-| `filter` | string, optional | Aura filter tokens. The default is `"HELPFUL"`. The tokens are the same as for [`C_UnitAuras.GetAuraDataByIndex`](#c_unitaurasgetauradatabyindexunit-index--filter). |
+| `filter` | string, optional | Aura filter tokens. The default is `"HELPFUL"`. The tokens are the same as for [`C_UnitAuras.GetAuraDataByIndex`](#c_unitaurasgetauradatabyindexunit-index--filter--buf). |
 
 The index counts in the same order as `C_UnitAuras.GetAuraDataByIndex`
 and `C_UnitAuras.UnitBuff` with the same filter. The built-in `UnitBuff`
@@ -32850,7 +32850,7 @@ these functions surface them, exactly as the built-in `UnitBuff` /
 The optional `filter` string is a pipe-separated set of tokens
 (`"HELPFUL"`, `"HARMFUL"`, `"HELPFUL|PLAYER"`, and more). Case is not
 important. The full list of tokens is in
-[`GetAuraDataByIndex`](#c_unitaurasgetauradatabyindexunit-index--filter).
+[`GetAuraDataByIndex`](#c_unitaurasgetauradatabyindexunit-index--filter--buf).
 The range tokens work as follows:
 
 - **`HELPFUL`** (default) / **`HARMFUL`** — pick buffs or debuffs by each
@@ -32927,7 +32927,7 @@ list (rogue stealth, nearby range changes). There the unit still exists
 and the observed cast data is the fallback — see
 [Caster & timing](#caster--timing).
 
-### `C_UnitAuras.GetAuraDataByIndex(unit, index [, filter])`
+### `C_UnitAuras.GetAuraDataByIndex(unit, index [, filter [, buf]])`
 
 Returns the `AuraData` table for the `index`-th aura (1-based)
 matching `filter`, or `nil` if the unit has fewer than `index`
@@ -32940,6 +32940,28 @@ auras. The order puts your own auras first. See
 local d = C_UnitAuras.GetAuraDataByIndex("player", 1, "HELPFUL")
 if d then
     print(d.name, d.spellId, d.dispelName, d.applications)
+end
+```
+
+**Fill a table instead (ClassicAPI extension).** If you give `buf`, the
+function writes the aura into `buf` and returns `buf`. It makes no new
+table. When the aura has no `sourceUnit`, `sourceGUID` or
+`auraInstanceID`, the function sets that field of `buf` to `nil`. The
+other keys of `buf` do not change. When no aura matches, the function
+returns `nil` and does not change `buf`.
+
+Use this form in code that runs on each `UNIT_AURA` or each frame. A new
+table for each aura makes the garbage collector run more often. On this
+client, each collection stops the game for a moment. Do not keep `buf` as a
+record of the aura. The next call with the same `buf` writes over it. The
+other `AuraData` getters that take `buf` work the same way.
+
+```lua
+local buf = {}
+local i = 1
+while C_UnitAuras.GetAuraDataByIndex("target", i, "HARMFUL", buf) do
+    print(buf.name, buf.applications)
+    i = i + 1
 end
 ```
 
@@ -32978,7 +33000,7 @@ rest) are accepted and ignored — there is no data for them. Token
 matching is whole-token, so `RAID_PLAYER_DISPELLABLE` is not read as
 `PLAYER`.
 
-### `C_UnitAuras.GetBuffDataByIndex(unit, index [, filter])` / `GetDebuffDataByIndex(unit, index [, filter])`
+### `C_UnitAuras.GetBuffDataByIndex(unit, index [, filter [, buf]])` / `GetDebuffDataByIndex(unit, index [, filter [, buf]])`
 
 `GetAuraDataByIndex` with the range locked to `HELPFUL` or `HARMFUL`. The
 `filter` still honors all the other tokens, for example `PLAYER` and
@@ -32988,6 +33010,8 @@ matching is whole-token, so `RAID_PLAYER_DISPELLABLE` is not read as
 -- Your second debuff on the target:
 local d = C_UnitAuras.GetDebuffDataByIndex("target", 2, "PLAYER")
 ```
+
+`buf` works as in `GetAuraDataByIndex`.
 
 ### `C_UnitAuras.UnitAura(unit, index [, filter])`
 
@@ -33075,13 +33099,14 @@ for i = 1, n do
 end
 ```
 
-### `C_UnitAuras.GetAuraDataBySlot(unit, slot)` / `UnitAuraBySlot(unit, slot)`
+### `C_UnitAuras.GetAuraDataBySlot(unit, slot [, buf])` / `UnitAuraBySlot(unit, slot)`
 
 `GetAuraDataBySlot` returns the `AuraData` table for the aura that slot id
 `slot` names on `unit`. It returns `nil` when the slot id no longer names an
 aura. `UnitAuraBySlot` returns the same aura as the 16 positional values of
 [`C_UnitAuras.UnitAura`](#c_unitaurasunitauraunit-index--filter), so it
-allocates nothing. Get slot ids from `GetAuraSlots`.
+allocates nothing. Get slot ids from `GetAuraSlots`. `buf` works as in
+`GetAuraDataByIndex`.
 
 ```lua
 local token, slot = C_UnitAuras.GetAuraSlots("player", "HELPFUL", 1)
@@ -33112,7 +33137,7 @@ if d then
 end
 ```
 
-### `C_UnitAuras.GetUnitAuraBySpellID(unit, spellID)`
+### `C_UnitAuras.GetUnitAuraBySpellID(unit, spellID [, buf])`
 
 Searches `unit`'s auras for one whose `spellId` matches and returns
 its `AuraData`, or `nil` if not found. The search includes buffs and
@@ -33125,12 +33150,15 @@ local d = C_UnitAuras.GetUnitAuraBySpellID("player", 25290)
 if d then print("yes, with", d.applications, "stacks") end
 ```
 
-### `C_UnitAuras.GetPlayerAuraBySpellID(spellID)`
+`buf` works as in `GetAuraDataByIndex`.
+
+### `C_UnitAuras.GetPlayerAuraBySpellID(spellID [, buf])`
 
 Shorthand for `GetUnitAuraBySpellID("player", spellID)` — the most
-common consumer pattern (WeakAuras-style aura tracking).
+common consumer pattern (WeakAuras-style aura tracking). `buf` works as in
+`GetAuraDataByIndex`.
 
-### `C_UnitAuras.GetAuraDataBySpellName(unit, spellName [, filter])`
+### `C_UnitAuras.GetAuraDataBySpellName(unit, spellName [, filter [, buf]])`
 
 Searches `unit`'s auras for one whose locale-resolved `name` is
 `spellName`. The name must match exactly, case included: `"inner fire"`
@@ -33153,7 +33181,7 @@ Uses the same `name` field the other `C_UnitAuras.*` functions
 populate (locale-applied `Spell.dbc` name). If the player is on
 a non-English client, pass the localized name — addons that
 hard-code English names should use `GetUnitAuraBySpellID`
-instead for portability.
+instead for portability. `buf` works as in `GetAuraDataByIndex`.
 
 ### `C_UnitAuras.RegisterComboDuration(spellID, baseSeconds, maxSeconds)`
 
@@ -33239,7 +33267,7 @@ slightly.
 C_UnitAuras.RegisterAuraDurationModifierByTrigger(6, 5, 6, tonumber("4000000", 16), 9, "refresh", nil, 15334)
 ```
 
-### `C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`
+### `C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection [, buf]]]]])`
 
 Returns an array of `AuraData` tables for the auras on `unit` that match
 `filter`. Returns an empty array (`{}`) if the unit has no auras or does
@@ -33254,6 +33282,12 @@ not resolve.
   default) or `Reverse`. `Reverse` reverses the whole sorted list.
 - `maxCount` limits the number of auras. The function applies it after it
   sorts the list.
+- `buf` (ClassicAPI extension) is a table to fill and return instead of a
+  new array. When an entry of `buf` is already a table, the function writes
+  the aura into that table, as the `buf` of `GetAuraDataByIndex` does. It
+  sets the entries after the last aura to `nil`. Thus a scan that gives the
+  same `buf` each time makes no new tables while the number of auras stays
+  the same.
 
 | `Enum.UnitAuraSortRule` | Order |
 |---|---|
@@ -33278,12 +33312,14 @@ for _, aura in ipairs(C_UnitAuras.GetUnitAuras("target", "HARMFUL|PLAYER", 5,
 end
 ```
 
-### `C_UnitAuras.GetUnitAuraInstanceIDs(unit [, filter [, maxCount [, sortRule [, sortDirection]]]])`
+### `C_UnitAuras.GetUnitAuraInstanceIDs(unit [, filter [, maxCount [, sortRule [, sortDirection [, buf]]]]])`
 
 Returns an array of the `auraInstanceID` values of the auras that
 `GetUnitAuras` returns with the same arguments, in the same order. Only an
 aura in the unit's aura list has an instance ID. Thus the array is empty
-for a group member that is out of range.
+for a group member that is out of range. With `buf` (ClassicAPI extension),
+the function writes the IDs into `buf`, sets the entries after the last ID
+to `nil`, and returns `buf`.
 
 ### `C_UnitAuras.IsAuraFilteredOutByInstanceID(unit, auraInstanceID, filter)`
 

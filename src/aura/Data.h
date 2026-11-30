@@ -348,15 +348,17 @@ bool PushNthGroupAura(void *L, uint64_t guid, int oneBasedIndex, Filter filter,
                       Match match = {}, Emit emit = Emit::Table);
 
 // Pushes AuraData for the first group-array aura with `spellID` on `guid`, in
-// slot order (then the cache supplement). Returns true on a hit (table pushed),
-// false otherwise (nothing pushed).
-bool PushGroupAuraBySpellID(void *L, uint64_t guid, uint32_t spellID);
+// slot order (then the cache supplement). Returns true on a hit (pushed per
+// `emit`), false otherwise (nothing pushed).
+bool PushGroupAuraBySpellID(void *L, uint64_t guid, uint32_t spellID,
+                            Emit emit = Emit::Table);
 
 // Pushes AuraData for the group-array aura whose locale-resolved spell name
 // equals `spellName` exactly, mirroring `FindSlotBySpellName`; `filter`
 // restricts to one range (nullptr = both, helpful first).
 bool PushGroupAuraBySpellName(void *L, uint64_t guid, const char *spellName,
-                              const Filter *filter, Match match = {});
+                              const Filter *filter, Match match = {},
+                              Emit emit = Emit::Table);
 
 // ── Opaque aura slots (GetAuraSlots / GetAuraDataBySlot) ────────────────────
 //
