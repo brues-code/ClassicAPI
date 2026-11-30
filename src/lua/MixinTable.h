@@ -27,16 +27,18 @@
 //      walk is the path every API call takes);
 //   2. rawgets the mixin by name there; not a table -> luaL_error
 //      "unable to find mixin or metatable (%s)";
-//   3. makes a new table, copies every key of the mixin into it (lua_next +
-//      rawset, 0x140A60290), removes the mixin;
+//   3. makes a new table sized for the mixin's keys plus the data fields
+//      (lua_createtable(sizearray, (1 << lsizenode) + nFields)), copies every
+//      key of the mixin into it (lua_next + rawset, 0x140A60290), removes the
+//      mixin;
 //   4. sets the data fields.
 // The result has no metatable and runs no OnLoad / Init. A mixin changed later
 // does not change tables already built.
 namespace Game::Lua::MixinTable {
 
-// Pushes a new table holding every key of the mixin `name` (steps 1-3). The
-// caller sets the fields on the table on top.
-void Push(void *L, const char *name);
+// Pushes a new table holding every key of the mixin `name` (steps 1-3), with
+// room for the `nFields` data fields the caller then sets on it.
+void Push(void *L, const char *name, int nFields);
 
 // Pushes a ColorMixin of a colour packed b | g << 8 | r << 16 | a << 24, each
 // channel as float(byte) * (1/255.0f), as 0x140AD1900 sets them.

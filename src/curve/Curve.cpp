@@ -208,7 +208,7 @@ namespace {
 // ---- Lua values -------------------------------------------------------------------
 
 void PushPoint(void *L, const ScalarPoint &p) {
-    Lua::MixinTable::Push(L, "Vector2DMixin");
+    Lua::MixinTable::Push(L, "Vector2DMixin", 2);
     Lua::SetFieldNumber(L, "x", p.x);
     Lua::SetFieldNumber(L, "y", p.y);
 }

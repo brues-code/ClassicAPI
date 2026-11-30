@@ -26,7 +26,7 @@ namespace Map {
 // Pushes a `Vector2DMixin` of (x, y), built as 3.80.2 builds every vector2
 // return (lua/MixinTable.h). Leaves exactly one value on the stack.
 inline void PushVector2D(void *L, double x, double y) {
-    Game::Lua::MixinTable::Push(L, "Vector2DMixin");
+    Game::Lua::MixinTable::Push(L, "Vector2DMixin", 2);
     Game::Lua::SetFieldNumber(L, "x", x);
     Game::Lua::SetFieldNumber(L, "y", y);
 }
