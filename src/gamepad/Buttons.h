@@ -16,7 +16,13 @@
 // Gamepad buttons and sticks to frames and key bindings, and the buttons that
 // emulate Shift / Ctrl / Alt, as the 3.80.2 client sends them (its per-frame
 // edge loop 0x14125B710).
+#include <cstdint>
+
 namespace GamePad::Buttons {
+
+// Function codes, 3.80.2's: 1 Alt, 2 Ctrl, 3 Shift, 4 / 5 the cursor's left
+// and right clicks (the codes Cursor::Click takes).
+enum Code : uint8_t { kNoCode = 0, kAlt = 1, kCtrl = 2, kShift = 3, kLeftClick = 4, kRightClick = 5, kCodeCount = 6 };
 
 // One frame's button and stick events for the active device, after the poll
 // has mapped it.

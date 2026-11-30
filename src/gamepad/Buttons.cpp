@@ -296,10 +296,6 @@ void SendButton(uint8_t b, bool down) {
 
 // --- emulated modifiers (0x14125B5F0 / 0x14125BB90 / 0x1412637A0) --------------
 
-// Function codes, 3.80.2's: 1 Alt, 2 Ctrl, 3 Shift, 4 / 5 the cursor's left
-// and right clicks.
-enum Code : uint8_t { kNoCode = 0, kAlt = 1, kCtrl = 2, kShift = 3, kLeftClick = 4, kRightClick = 5, kCodeCount = 6 };
-
 uint8_t g_function[Names::kButtonCount] = {};
 uint32_t g_functionMask = 0; // buttons with a function (0x1468BFFE0)
 uint32_t g_activeCodes = 0;  // functions held down (0x1468BFFE4)

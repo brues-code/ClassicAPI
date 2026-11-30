@@ -93,7 +93,8 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr float kActive = 0.001f;
 constexpr uint32_t kWarpFilterMs = 200;
-constexpr uint8_t kLeftClick = 4;
+using Buttons::kLeftClick;
+using Buttons::kRightClick;
 constexpr uint32_t kLeftButton = Offsets::MOUSE_BUTTON_LEFT, kRightButton = Offsets::MOUSE_BUTTON_RIGHT;
 
 // --- cvars -------------------------------------------------------------------
@@ -591,7 +592,7 @@ void ReleaseClicks() {
     if ((g_heldClicks & kLeftButton) != 0)
         Click(kLeftClick, false);
     if ((g_heldClicks & kRightButton) != 0)
-        Click(kLeftClick + 1, false);
+        Click(kRightClick, false);
 }
 
 void Begin(const State::Mapped &m, bool haveCamera) {

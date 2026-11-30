@@ -33,7 +33,9 @@ function ShowUIPanel(frame, ...)
 	return showUIPanel(frame, ...);
 end
 
-local playSound = PlaySound;
+-- The PlaySound in place when the toggle started, so a hook another addon
+-- installed after this file still runs and stays installed.
+local playSound = nil;
 local function HoldMenuSound(sound, ...)
 	if ( sound == "igMainMenuOpen" ) then
 		heldSound = sound;
@@ -59,10 +61,16 @@ function ToggleGameMenu(clicked, ...)
 		end
 		return;
 	end
+	if ( inGameMenuToggle ) then
+		-- A call from inside the toggle: the sound is already held.
+		return toggleGameMenu(clicked, ...);
+	end
 	inGameMenuToggle = true;
+	playSound = PlaySound;
 	PlaySound = HoldMenuSound;
 	local ok, err = pcall(toggleGameMenu, clicked, ...);
 	PlaySound = playSound;
+	playSound = nil;
 	inGameMenuToggle = false;
 	if ( heldSound ) then
 		local sound = heldSound;

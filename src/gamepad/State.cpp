@@ -146,6 +146,13 @@ void Map(const Device::Raw &raw, const Config::Resolved &cfg, Mapped &m) {
         edge(e.pos, 1.0f);
         edge(e.neg, -1.0f);
     }
+    // A button that was down and is up now was released, edge or not. The
+    // edges above miss it only after a RawReset (the game losing focus, where
+    // Poll resets the device every frame): the raw bits and the axis span
+    // start from rest with no record of the hold. Without the release,
+    // Buttons::Dispatch never sends the up, and an emulated modifier or a
+    // movement binding stays held.
+    m.released |= m.prevButtons & ~m.buttons;
     for (int s = 0; s < Names::kStickCount; ++s)
         Stick(m, cfg, s);
 }

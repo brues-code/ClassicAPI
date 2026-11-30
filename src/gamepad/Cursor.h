@@ -35,7 +35,7 @@ bool TouchMode();
 // freelook.
 bool ClicksWanted();
 
-// A click function's edge: 4 left, 5 right (0x141277010's codes 4 / 5).
+// A click function's edge: Buttons::kLeftClick or kRightClick (0x141277010's codes 4 / 5).
 void Click(uint8_t code, bool down);
 // Releases the clicks the pad holds.
 void ReleaseClicks();

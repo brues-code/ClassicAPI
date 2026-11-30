@@ -369,7 +369,10 @@ bool TurnsWithCamera(void *unit) {
     if (v != 1)
         return true;
     const uint32_t held = Game::Read<uint32_t>(InputControl(), Offsets::OFF_UI_INPUT_FLAGS);
-    return (held & (kMovementBits | 0x1000)) != 0 || ((held & 1) != 0 && (held & 0x302) != 0) ||
+    return (held & (kMovementBits | Offsets::INPUT_FLAG_AUTORUN)) != 0 ||
+           ((held & Offsets::INPUT_FLAG_MOUSELOOK) != 0 &&
+            (held & (Offsets::INPUT_FLAG_FREE_LOOK | Offsets::INPUT_FLAG_TURN_LEFT |
+                     Offsets::INPUT_FLAG_TURN_RIGHT)) != 0) ||
            (UnitFlags(unit) & Offsets::UNIT_FLAG_PET_IN_COMBAT) != 0;
 }
 
@@ -448,16 +451,24 @@ bool g_busRegistered = false;
 // turns cursor mode off); the glue screens have none of it. A /reload runs
 // this too and keeps the camera and the mover, so what we hold on them is
 // released, not just forgotten: HoldFrame leaves a camera that is still the
-// live one and drops one that was rebuilt.
-void ResetWorld() {
-    if (g_owned != 0 && Mover() != nullptr)
-        ReleaseOwned(Time::Clock::NowMs());
+// live one and drops one that was rebuilt. The release needs only the input
+// control (SetCommand), not a mover: under fear, charm or a taxi there is no
+// mover, and the stick's bits can still be pressed (Update skips ApplyBits
+// while there is none). The glue pass only forgets them: there is no world
+// input control to release them on.
+void ForgetWorld() {
     g_owned = 0;
     HoldFrame(false);
     g_freelook = false;
     g_prevLookYaw = g_prevLookPitch = 0.0f;
     g_runModeSent = false;
     Cursor::Reset();
+}
+
+void ResetWorld() {
+    if (g_owned != 0 && InputControl() != nullptr)
+        ReleaseOwned(Time::Clock::NowMs());
+    ForgetWorld();
 }
 
 void RegisterWorld() {
@@ -470,7 +481,7 @@ void RegisterWorld() {
 }
 
 const Game::ModuleAutoRegister _world{&RegisterWorld};
-const Game::GlueModuleAutoRegister _glue{&ResetWorld};
+const Game::GlueModuleAutoRegister _glue{&ForgetWorld};
 
 // --- Lua ----------------------------------------------------------------------------
 
