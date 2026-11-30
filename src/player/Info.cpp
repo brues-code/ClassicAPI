@@ -17,28 +17,25 @@
 // 1.12 has the cache (populated by SMSG_NAME_QUERY_RESPONSE) but
 // doesn't expose it to Lua.
 //
-// Cache lookup path: call `FUN_0055F080` on the cache instance at
-// `VAR_PLAYER_NAME_CACHE` (0x00C0E228) with a NULL callback. The
-// engine returns a pointer to the entry's data block if the GUID is
-// loaded; NULL otherwise (miss, or pending request from prior
-// engine-initiated query). We never call with a non-NULL callback
-// from this read path — that would trigger CMSG_NAME_QUERY (opcode
-// 0x50), which is the right behavior for an explicit
-// `RequestLoadPlayerInfo` API but not for a passive getter that may
-// be called many times per frame from tooltips/raid frames.
+// Cache lookup path: `FUN_PLAYER_INFO_LOOKUP` (0x0055F080) on the cache
+// instance at `VAR_PLAYER_NAME_CACHE` (0x00C0E228). The engine returns
+// a pointer to the entry's data block if the GUID is loaded; NULL
+// otherwise (miss, or a query still pending).
 //
-// Cache coverage: the engine populates entries for any GUID it
-// receives a SMSG_NAME_QUERY_RESPONSE for, which is triggered by
-// chat (whispers, says, etc.), raid/group events, guild updates,
-// and visible-object resolution. So a friend you've never seen in
-// chat won't be in the cache; once they whisper you (or you target
-// them, or they appear in guild login spam), they will be.
+// `GetPlayerInfoByGUID` asks the server on a miss, as 3.80.2's does
+// (see `RequestPlayerInfo`): the call that misses returns nothing and
+// a later call returns the player once SMSG_NAME_QUERY_RESPONSE has
+// filled the record. The pending record keeps per-frame callers
+// (tooltips, raid frames) to one query per GUID. `UnitNameFromGUID`
+// asks the same way; `C_PlayerCache.GetPlayerInfoByName` stays a
+// passive read (a name gives no GUID to ask for).
 
 #include "FullName.h"
 #include "Game.h"
 #include "Info.h"
 #include "NameCache.h"
 #include "Offsets.h"
+#include "cache/Record.h"
 #include "dbc/Names.h"
 #include "friendlist/FriendList.h"
 #include "guid/Guid.h"
@@ -72,6 +69,26 @@ bool ParseGUID(const char *str, uint32_t &outHi, uint32_t &outLo) {
     outHi = static_cast<uint32_t>(value >> 32);
     outLo = static_cast<uint32_t>(value);
     return true;
+}
+
+// The name query's completion callback. Nothing waits on the answer: the
+// caller asks again, as with 3.80.2's GetPlayerInfoByGUID.
+void __stdcall IgnoreNameLoaded(void *, char) {}
+
+// Asks the server for a player the engine's name cache does not hold, as
+// 3.80.2's GetPlayerInfoByGUID (0x140D77540) does: its lookup (0x14136B900)
+// queues a name query for a player GUID with no record and no pending query,
+// whether or not it was given a callback. 1.12's lookup sends one only for a
+// callback, so this passes a no-op one. A miss creates the pending record and
+// sends CMSG_NAME_QUERY once; with `dedup`, later calls find the same
+// (callback, userData) pair on the pending record and add nothing
+// (FUN_PLAYER_INFO_LOOKUP).
+void RequestPlayerInfo(uint64_t guid) {
+    if (guid == 0 || !Guid::IsPlayer(guid))
+        return;
+    const uint64_t none = 0;
+    Cache::Record::GetPlayer(guid, &none, reinterpret_cast<void *>(&IgnoreNameLoaded),
+                             nullptr, true);
 }
 
 // Pushes `(localizedClass, englishClass, localizedRace, englishRace, sex,
@@ -136,7 +153,9 @@ int __fastcall Script_GetPlayerInfoByGUID(void *L) {
     uint32_t hi, lo;
     if (!ParseGUID(Game::Lua::ToString(L, 1), hi, lo))
         return 0;
-    return PushPlayerInfo(L, (static_cast<uint64_t>(hi) << 32) | lo);
+    const uint64_t guid = (static_cast<uint64_t>(hi) << 32) | lo;
+    RequestPlayerInfo(guid);
+    return PushPlayerInfo(L, guid);
 }
 
 // `UnitNameFromGUID(guid)` → `(name, realm)`. Modern WoW backport;
@@ -176,9 +195,13 @@ int __fastcall Script_GetPlayerInfoByGUID(void *L) {
 //     list, not in the engine's name cache, AND not in the persistent
 //     NameCache (never seen this unit).
 //
-// Doesn't trigger a network query on miss — passive read, same as
-// `GetPlayerInfoByGUID`. Use `C_PlayerCache.RememberPlayer` or let
-// the engine populate via normal interaction.
+// A player the engine's name cache does not hold is asked for, as
+// `GetPlayerInfoByGUID` does (`RequestPlayerInfo`): neither 3.80.2 nor
+// 4.3.4 has this function, and retail's code is encrypted, but its
+// callers handle a name that is not loaded yet rather than a nil
+// (Blizzard_CustomAuraButton tests `~= UNKNOWNOBJECT`, CastingBarFrame
+// `#unitName > 0`). `NameFromGuid` itself stays passive for its
+// internal callers.
 int __fastcall Script_UnitNameFromGUID(void *L) {
     if (!Game::Lua::IsString(L, 1)) {
         Game::Lua::Error(L, "Usage: UnitNameFromGUID(\"0x...\")");
@@ -187,9 +210,11 @@ int __fastcall Script_UnitNameFromGUID(void *L) {
     uint32_t hi, lo;
     if (!ParseGUID(Game::Lua::ToString(L, 1), hi, lo))
         return 0;
+    const uint64_t guid = (static_cast<uint64_t>(hi) << 32) | lo;
+    RequestPlayerInfo(guid);
     char name[64];
     const char *realm = "";
-    if (!NameFromGuid((static_cast<uint64_t>(hi) << 32) | lo, name, sizeof name, &realm))
+    if (!NameFromGuid(guid, name, sizeof name, &realm))
         return 0;
     Game::Lua::PushString(L, name);
     Game::Lua::PushString(L, realm);
@@ -236,7 +261,8 @@ const Game::Doc::Field kPlayerInfoRets[] = {
                    "Empty for a player whose name came with no realm."),
 };
 const Game::Doc::Function kGetPlayerInfoByGUID{
-    "Returns the class, race, sex, name and realm of a player the client has seen.",
+    "Returns the class, race, sex, name and realm of a player. When the client does not know "
+    "the player, it asks the server and returns nothing; call again after the answer arrives.",
     kGuidArgs, kPlayerInfoRets, "PlayerGlobals"};
 
 const Game::Doc::Field kUnitNameFromGUIDArgs[] = {
@@ -249,7 +275,8 @@ const Game::Doc::Field kUnitNameFromGUIDRets[] = {
                    "Empty when the name came with no realm or from the friends list."),
 };
 const Game::Doc::Function kUnitNameFromGUID{
-    "Returns the name and realm of a unit the client has seen.",
+    "Returns the name and realm of a unit. When the client does not know the player, it asks "
+    "the server and returns nothing; call again after the answer arrives.",
     kUnitNameFromGUIDArgs, kUnitNameFromGUIDRets, "UnitGlobals"};
 
 const Game::Doc::Field kNameArgs[] = {

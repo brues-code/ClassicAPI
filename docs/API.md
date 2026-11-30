@@ -24704,10 +24704,15 @@ Returns:
 a player's name. Anything the client has already seen
 populates the cache: chat (whispers, says, party chat), raid/group
 events, guild updates, visible objects (target, party, raid in
-zone). Names of offline friends never seen in chat are *not*
-cached — `GetPlayerInfoByGUID` returns `nil` for them until the
-client does something that triggers a name query. This function
-does not send a name query.
+zone).
+
+**Server query**: if the game's cache does not have the player,
+`GetPlayerInfoByGUID` asks the server for the name of the player.
+That call returns `nil`, or the entry from the persistent cache (see
+below). A later call returns the player after the server answers.
+The game sends only one query for each player. Thus, you can call the
+function in each frame. If the server does not know the GUID, the
+function always returns `nil`.
 
 **Persistent fallback**: when
 [`C_PlayerCache.SetEnabled(true)`](#c_playercachesetenabledenabled)
@@ -24748,11 +24753,10 @@ It is `""` when the server sends no realm, and when the name comes
 from your friends list. It is never `nil`, so you can test
 `realm == ""`.
 
-Doesn't trigger a network query on miss. To populate an unknown
-GUID, either let the game get the player's name through normal
-chat/target interaction, or call
-[`C_PlayerCache.RememberPlayer`](#c_playercacherememberplayerguid-name-classtoken)
-explicitly.
+If no source has the player, `UnitNameFromGUID` asks the server for
+the name of the player and returns `nil`. A later call returns the
+name after the server answers. The game sends only one query for each
+player. Thus, you can call the function in each frame.
 
 ### `C_PlayerCache.GetPlayerInfoByName(name)`
 
