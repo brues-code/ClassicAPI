@@ -86,23 +86,20 @@ using PickupVirtualItem_t = void(__fastcall *)(uint32_t entry, uint32_t displayI
                                                uint32_t mode);
 using DisplayError_t = void(__cdecl *)(uint32_t id);
 
-constexpr uint32_t kCursorItem = 1;
-constexpr uint32_t kCursorActionItem = 7;
-
 void ClearCursor() {
     reinterpret_cast<CursorClear_t>(Offsets::FUN_CURSOR_CLEAR)(1, 1);
 }
 
 // GetCursorItemGuid (0x00494C60): the bag item's GUID, only for kind 1.
 uint64_t CursorItemGuid() {
-    if (Game::Read<uint32_t>(Offsets::VAR_CURSOR_TYPE) != kCursorItem)
+    if (Game::Read<uint32_t>(Offsets::VAR_CURSOR_TYPE) != Offsets::CURSOR_TYPE_BAG_ITEM)
         return 0;
     return Game::Read<uint64_t>(Offsets::VAR_CURSOR_ITEM_GUID_LO);
 }
 
 // GetCursorAmmo (0x00495170) gated on kind 7, as both callers gate it.
 uint32_t CursorActionItem() {
-    if (Game::Read<uint32_t>(Offsets::VAR_CURSOR_TYPE) != kCursorActionItem)
+    if (Game::Read<uint32_t>(Offsets::VAR_CURSOR_TYPE) != Offsets::CURSOR_TYPE_ACTION_ITEM)
         return 0;
     return Game::Read<uint32_t>(Offsets::VAR_CURSOR_GENERIC_SLOT);
 }
@@ -134,7 +131,7 @@ bool ToCursor(int slot0, uint32_t word) {
         return false;
     if (const uint32_t itemID = ItemOf(word)) {
         reinterpret_cast<PickupVirtualItem_t>(Offsets::FUN_CURSOR_PICKUP_VIRTUAL_ITEM)(
-            itemID, DisplayOf(itemID), static_cast<uint32_t>(slot0), kCursorActionItem);
+            itemID, DisplayOf(itemID), static_cast<uint32_t>(slot0), Offsets::CURSOR_TYPE_ACTION_ITEM);
         return true;
     }
     if ((word & Offsets::ACTION_TYPE_MASK) == Offsets::ACTION_TYPE_SPELL) {

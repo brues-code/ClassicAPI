@@ -36,11 +36,13 @@
 // The spell's active icon (toggle / stance up) is chosen through the engine's
 // own per-slot test `FUN_ACTION_SPELL_ICON_ACTIVE`, on the first action slot
 // holding the macro — that test reads the slot's spell, which for a macro
-// slot is the very spell `Macro::ShowTooltip` cached. A macro on no bar (the
-// Macro UI drag) uses the base icon.
+// slot is the very spell `Macro::ShowTooltip` cached; for Action::Extended's
+// slots 121..360, its mirror of that test. A macro on no bar (the Macro UI
+// drag) uses the base icon.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "action/Extended.h"
 #include "action/Slot.h"
 #include "macro/ShowTooltip.h"
 #include "macro/Slot.h"
@@ -62,6 +64,18 @@ bool SpellIconActive(uint32_t macroID) {
             continue;
         return reinterpret_cast<IconActive_t>(Offsets::FUN_ACTION_SPELL_ICON_ACTIVE)(
                    static_cast<uint32_t>(slot0)) != 0;
+    }
+    // Action::Extended's slots 121..360: the same test on the slot's spell
+    // (Extended::AuraActive mirrors FUN_ACTION_SPELL_ICON_ACTIVE). Loaded
+    // first: this getter runs inside FUN_MACRO_PICKUP, where no file is read.
+    if (!Action::Extended::Loaded())
+        return false;
+    for (int slot0 = Action::Extended::kFirstSlot0; slot0 < Action::Extended::kEndSlot0; ++slot0) {
+        if (Action::Slot::MacroIDForSlot(slot0) != macroID)
+            continue;
+        uint32_t book = 0;
+        const uint32_t spell = Action::Slot::SpellFor(slot0, &book);
+        return spell != 0 && Action::Extended::AuraActive(spell, book);
     }
     return false;
 }

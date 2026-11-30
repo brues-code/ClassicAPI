@@ -5586,6 +5586,11 @@ enum Offsets {
     // the payload's button (OFF_MOUSE_EVENT_BUTTON 0x04) sits at +0x14 and its
     // held mask at +0x18. 0x0076BF70 ANDs +0x14 with the drag mask.
     OFF_UI_MOUSE_EVENT_BUTTON = 0x14,
+    // Its button bits (the held mask uses the same): 1 left, 4 right — what
+    // Frame::ClickEvents' button-name parser gives "LeftButton" /
+    // "RightButton", and the right-press test of FUN_WORLD_BUTTON_HOOK.
+    MOUSE_BUTTON_LEFT = 0x01,
+    MOUSE_BUTTON_RIGHT = 0x04,
     // How both handlers build that copy (Ghidra, OnMouseDown 0x007662C0 /
     // OnMouseUp 0x00766420): the header {VTBL_UI_MOUSE_EVENT, 0, the event
     // id, 0}, then FUN_UI_COPY_MOUSE_EVENT `void *__thiscall(copy, const
@@ -15718,6 +15723,12 @@ enum Offsets {
     VAR_CURSOR_GENERIC_SLOT = 0x00B4B41C,
     VAR_CURSOR_GENERIC_DISPLAY = 0x00B4D8EC,
     VAR_CURSOR_GENERIC_SOURCE = 0x00B4B420,
+    // The VAR_CURSOR_TYPE values the action-bar place / pickup read (see the
+    // table above): 1 a bag item (GUID at VAR_CURSOR_ITEM_GUID_LO/_HI), 7 an
+    // action-bar item (entry at VAR_CURSOR_GENERIC_SLOT, written by
+    // FUN_CURSOR_PICKUP_VIRTUAL_ITEM with mode 7 from FUN_004E6130).
+    CURSOR_TYPE_BAG_ITEM = 1,
+    CURSOR_TYPE_ACTION_ITEM = 7,
     // Equipment set — 3.3.5's cursor type for it (`FUN_00520dc0` writes
     // 0xD). Free in 1.12 (the engine uses 1..10); the setID lives in
     // `EquipmentSet::Action`, not an engine global. FUN_CURSOR_CLEAR's

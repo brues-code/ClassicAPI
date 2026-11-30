@@ -200,8 +200,11 @@ bool Looking(uint32_t flags) {
 
 // §3.3: the locked target, or null.
 void *LockedTarget(State &s, void *player) {
+    // The combat and PvP tests read the player's own fields.
+    if (player == nullptr)
+        return nullptr;
     bool follow = true;
-    if (Settings::FollowTargetCombat() && player != nullptr) {
+    if (Settings::FollowTargetCombat()) {
         const uint32_t flags = UnitFlags(player);
         follow = (flags & Offsets::UNIT_FLAG_PET_IN_COMBAT) != 0 ||
                  Game::Read<uint64_t>(player, Offsets::OFF_UNIT_ATTACK_TARGET) != 0 ||

@@ -314,7 +314,7 @@ const Game::Doc::Field kActionInfoRets[] = {
                    "Nothing for a slot outside 1 to 360."),
 };
 const Game::Doc::Field kActionInfoArgs[] = {
-    Game::Doc::Req("actionID", "luaIndex", "The action slot, 1 to 120."),
+    Game::Doc::Req("actionID", "luaIndex", "The action slot, 1 to 360."),
     Game::Doc::Opt("buf", "table", nullptr,
                    "A table to write the info into and return instead of a new one. A ClassicAPI "
                    "extension."),

@@ -140,10 +140,12 @@ void NotifySlot(uint32_t slot0, int sendToServer) {
 bool EngineWouldPlace() {
     const uint32_t type = Game::Read<uint32_t>(Offsets::VAR_CURSOR_TYPE);
     return Game::Read<uint32_t>(Offsets::VAR_CURSOR_SPELL_ID) != 0 ||
-           (type == 1 && (Game::Read<uint32_t>(Offsets::VAR_CURSOR_ITEM_GUID_LO) != 0 ||
-                          Game::Read<uint32_t>(Offsets::VAR_CURSOR_ITEM_GUID_HI) != 0)) ||
+           (type == Offsets::CURSOR_TYPE_BAG_ITEM &&
+            (Game::Read<uint32_t>(Offsets::VAR_CURSOR_ITEM_GUID_LO) != 0 ||
+             Game::Read<uint32_t>(Offsets::VAR_CURSOR_ITEM_GUID_HI) != 0)) ||
            Game::Read<uint32_t>(Offsets::VAR_CURSOR_MACRO_ID) != 0 ||
-           (type == 7 && Game::Read<uint32_t>(Offsets::VAR_CURSOR_GENERIC_SLOT) != 0);
+           (type == Offsets::CURSOR_TYPE_ACTION_ITEM &&
+            Game::Read<uint32_t>(Offsets::VAR_CURSOR_GENERIC_SLOT) != 0);
 }
 
 // Drop the cursor's set into `slot0` in FUN_ACTION_PLACE's shape: pick up
@@ -291,9 +293,8 @@ void __fastcall CursorClear_h(int returnItem, int fireMoneyEvent) {
 // FUN_WORLD_BUTTON_HOOK's right-press branch for our cursor type: clear
 // and consume, as it does for every payload it knows.
 uint32_t __fastcall WorldButton_h(void *event, void *edx) {
-    constexpr uint32_t kButtonRight = 4;
     if (CursorSetID() != 0 && Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_ID) == Offsets::UI_MOUSE_EVENT_ID_DOWN &&
-        Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_BUTTON) == kButtonRight) {
+        Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_BUTTON) == Offsets::MOUSE_BUTTON_RIGHT) {
         ::Cursor::Info::Clear();
         return 1;
     }

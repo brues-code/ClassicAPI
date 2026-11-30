@@ -318,8 +318,9 @@ int __fastcall Script_GetActionText(void *L) {
     if (EngineSlot(slot0)) {
         const int top = Game::Lua::GetTop(L);
         Game::Lua::SetTop(L, 1);
-        Game::Lua::CallScript(Offsets::FUN_SCRIPT_GET_ACTION_TEXT, L);
-        if (Game::Lua::Type(L, -1) != Game::Lua::TYPE_STRING) {
+        // No result leaves stack[1] on top, which is a string for "5".
+        const int results = Game::Lua::CallScript(Offsets::FUN_SCRIPT_GET_ACTION_TEXT, L);
+        if (results < 1 || Game::Lua::GetTop(L) < 2 || Game::Lua::Type(L, -1) != Game::Lua::TYPE_STRING) {
             Game::Lua::SetTop(L, top);
             return 0;
         }
