@@ -267,7 +267,9 @@ static int __fastcall Script_C_GetSpellInfo(void *L) {
     if (!ReadSpellInfo(spellID, 0, info))
         return 0; // nil for unknown spellID
 
-    Game::Lua::NewTable(L);
+    // `buf` (arg 2, a ClassicAPI extension). Every field is assigned, nil
+    // included, so a refill leaves nothing from the spell before.
+    Game::Lua::PushOutTable(L, 2);
     SetField(L, "name", info.name);
     // `iconID` deviates from modern's fileID:number — vanilla has no
     // fileID system, so we surface the icon path string instead.
@@ -781,9 +783,15 @@ static const Game::Doc::Structure kSpellInfoStruct{
 static const Game::Doc::Field kCSpellInfoRets[] = {
     Game::Doc::Opt("info", "SpellInfo", nullptr, "Nil for an unknown spell."),
 };
+static const Game::Doc::Field kCSpellInfoArgs[] = {
+    Game::Doc::Req("spell", "SpellIdentifier", "A spell ID, spell link, or spell name."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the info into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 static const Game::Doc::Function kCSpellGetSpellInfo{
     "Returns a table of the spell's name, icon, cast time, range and cost.",
-    kSpellIdArgs, kCSpellInfoRets};
+    kCSpellInfoArgs, kCSpellInfoRets};
 
 static const Game::Doc::Field kSpellNameRets[] = {
     Game::Doc::Opt("name", "string", nullptr,

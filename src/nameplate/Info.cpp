@@ -52,8 +52,11 @@ using NamePlate::Walk::ForEachNamePlatedUnit;
 
 } // namespace
 
+// `buf` (a ClassicAPI extension): a list to refill and return instead of a
+// new one, for a scan that runs every frame. Entries past the new end are
+// cleared.
 static int __fastcall Script_GetNamePlates(void *L) {
-    Game::Lua::NewTable(L);
+    Game::Lua::PushOutTable(L, 2);
     int nextIndex = 1;
     ForEachNamePlatedUnit(
         [L, &nextIndex](const uint8_t *, const uint8_t *nameplate, uint64_t) {
@@ -65,11 +68,12 @@ static int __fastcall Script_GetNamePlates(void *L) {
             PushNamePlateFrame(L, const_cast<uint8_t *>(nameplate));
             Game::Lua::SetTable(L, -3);
         });
+    Game::Lua::ClearArrayFrom(L, -1, nextIndex);
     return 1;
 }
 
 static int __fastcall Script_GetNamePlateGUIDs(void *L) {
-    Game::Lua::NewTable(L);
+    Game::Lua::PushOutTable(L, 1);
     int nextIndex = 1;
     ForEachNamePlatedUnit(
         [L, &nextIndex](const uint8_t *, const uint8_t *, uint64_t guid) {
@@ -79,6 +83,7 @@ static int __fastcall Script_GetNamePlateGUIDs(void *L) {
                 Guid::FormatAsString(guid, buf, sizeof buf));
             Game::Lua::SetTable(L, -3);
         });
+    Game::Lua::ClearArrayFrom(L, -1, nextIndex);
     return 1;
 }
 
@@ -160,6 +165,8 @@ static int __fastcall Script_GetNamePlateForGUID(void *L) {
 
 static const Game::Doc::Field kGetNamePlatesArgs[] = {
     Game::Doc::Opt("includeForbidden", "bool", "false", "Ignored."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A list to fill and return instead of a new one. A ClassicAPI extension."),
 };
 static const Game::Doc::Field kGetNamePlatesRets[] = {
     Game::Doc::Req("nameplates", "table",
@@ -172,9 +179,12 @@ static const Game::Doc::Field kGetNamePlateGUIDsRets[] = {
     Game::Doc::Req("guids", "table",
                    "An array of the GUIDs of every unit with a nameplate, in no set order."),
 };
+static const Game::Doc::Field kGetNamePlateGUIDsArgs[] = {
+    Game::Doc::Opt("buf", "table", nullptr, "A list to fill and return instead of a new one."),
+};
 static const Game::Doc::Function kGetNamePlateGUIDs{
-    "Returns the GUIDs of the units that have a nameplate.", {}, kGetNamePlateGUIDsRets,
-    nullptr, true};
+    "Returns the GUIDs of the units that have a nameplate.", kGetNamePlateGUIDsArgs,
+    kGetNamePlateGUIDsRets, nullptr, true};
 
 static const Game::Doc::Field kGetNamePlateForUnitArgs[] = {
     Game::Doc::Req("unitToken", "UnitToken"),

@@ -895,7 +895,7 @@ build instructions.
   - [`C_Map.GetMapPosFromWorldPos(continentID, worldPosition[, overrideUiMapID])`](#c_mapgetmapposfromworldposcontinentid-worldposition-overrideuimapid)
   - [`C_Map.GetMapRectOnMap(uiMapID, topUiMapID)`](#c_mapgetmaprectonmapuimapid-topuimapid)
   - [`C_Map.GetMapWorldSize([areaID])`](#c_mapgetmapworldsizeareaid)
-  - [`C_Map.GetPlayerMapPosition(uiMapID, unitToken)`](#c_mapgetplayermappositionuimapid-unittoken)
+  - [`C_Map.GetPlayerMapPosition(uiMapID, unitToken [, buf])`](#c_mapgetplayermappositionuimapid-unittoken--buf)
   - [`C_Map.GetUserWaypoint()` / `C_Map.HasUserWaypoint()` / `C_Map.ClearUserWaypoint()`](#c_mapgetuserwaypoint--c_maphasuserwaypoint--c_mapclearuserwaypoint)
   - [`C_Map.GetUserWaypointHyperlink()` / `C_Map.GetUserWaypointFromHyperlink(hyperlink)`](#c_mapgetuserwaypointhyperlink--c_mapgetuserwaypointfromhyperlinkhyperlink)
   - [`C_Map.GetUserWaypointPositionForMap(uiMapID)`](#c_mapgetuserwaypointpositionformapuimapid)
@@ -1106,8 +1106,8 @@ build instructions.
   - [`nameplateNotSelectedAlpha`](#nameplatenotselectedalpha)
   - [`nameplateSelectedAlpha`](#nameplateselectedalpha)
   - [Nameplates by kind of unit](#nameplates-by-kind-of-unit)
-  - [`C_NamePlate.GetNamePlates()`](#c_nameplategetnameplates)
-  - [`C_NamePlate.GetNamePlateGUIDs()`](#c_nameplategetnameplateguids)
+  - [`C_NamePlate.GetNamePlates([includeForbidden [, buf]])`](#c_nameplategetnameplatesincludeforbidden--buf)
+  - [`C_NamePlate.GetNamePlateGUIDs([buf])`](#c_nameplategetnameplateguidsbuf)
   - [`C_NamePlate.SetNamePlateSize(width, height)`](#c_nameplatesetnameplatesizewidth-height)
   - [`C_NamePlate.GetNamePlateSize()`](#c_nameplategetnameplatesize)
   - [`C_NamePlateManager.SetNamePlateHitTestInsets(type, left, right, top, bottom)`](#c_nameplatemanagersetnameplatehittestinsetstype-left-right-top-bottom)
@@ -1214,7 +1214,7 @@ build instructions.
   - [`C_Spell.RequestLoadSpellData(spellIdentifier)`](#c_spellrequestloadspelldataspellidentifier)
   - [`C_Spell.GetSchoolString(schoolMask)`](#c_spellgetschoolstringschoolmask)
   - [`GetSpellInfo(spellID)` / `GetSpellInfo(slot, bookType)`](#getspellinfospellid--getspellinfoslot-booktype)
-  - [`C_Spell.GetSpellInfo(spellID)`](#c_spellgetspellinfospellid)
+  - [`C_Spell.GetSpellInfo(spellID [, buf])`](#c_spellgetspellinfospellid--buf)
   - [`C_Spell.GetSpellName(spellID)`](#c_spellgetspellnamespellid)
   - [`C_Spell.GetSpellTexture(spellID)`](#c_spellgetspelltexturespellid)
   - [`GetSpellLink(spellID)` / `GetSpellLink(slot, bookType)`](#getspelllinkspellid--getspelllinkslot-booktype)
@@ -1241,7 +1241,7 @@ build instructions.
   - [`IsUsableSpell(spell)` / `IsUsableSpell(slot, bookType)`](#isusablespellspell--isusablespellslot-booktype)
   - [`C_Spell.IsSpellUsable(spellID)`](#c_spellisspellusablespellid)
   - [`C_Spell.IsSpellReactiveReady(spell)`](#c_spellisspellreactivereadyspell)
-  - [`C_Spell.GetSpellCooldown(spellIdentifier)`](#c_spellgetspellcooldownspellidentifier)
+  - [`C_Spell.GetSpellCooldown(spellIdentifier [, buf])`](#c_spellgetspellcooldownspellidentifier--buf)
   - [`GetSpellBaseCooldown(spellID)`](#getspellbasecooldownspellid)
   - [`IsAttackSpell(slot, bookType)`](#isattackspellslot-booktype)
   - [`IsAutoRepeatSpell(slot, bookType)`](#isautorepeatspellslot-booktype)
@@ -1285,7 +1285,7 @@ build instructions.
   - [`C_SpellBook.GetSpellBookItemSkillLineIndex(slotIndex, spellBank)`](#c_spellbookgetspellbookitemskilllineindexslotindex-spellbank)
   - [`C_SpellBook.GetSkillLineIndexByID(skillLineID)`](#c_spellbookgetskilllineindexbyidskilllineid)
   - [`C_SpellBook.GetSpellBookItemCastCount(slotIndex, spellBank)`](#c_spellbookgetspellbookitemcastcountslotindex-spellbank)
-  - [`C_SpellBook.GetSpellBookItemLossOfControlCooldownInfo(slotIndex, spellBank)`](#c_spellbookgetspellbookitemlossofcontrolcooldowninfoslotindex-spellbank)
+  - [`C_SpellBook.GetSpellBookItemLossOfControlCooldownInfo(slotIndex, spellBank [, buf])`](#c_spellbookgetspellbookitemlossofcontrolcooldowninfoslotindex-spellbank--buf)
   - [`C_SpellBook.GetSpellBookItemLossOfControlCooldownDuration(slotIndex, spellBank)`](#c_spellbookgetspellbookitemlossofcontrolcooldowndurationslotindex-spellbank)
   - [`C_SpellBook.IsClassTalentSpellBookItem(slotIndex, spellBank)`](#c_spellbookisclasstalentspellbookitemslotindex-spellbank)
   - [`C_SpellBook.ContainsAnyDisenchantSpell()`](#c_spellbookcontainsanydisenchantspell)
@@ -1752,7 +1752,8 @@ The loss-of-control block of the spell in an action slot, in the same forms as
 and `C_Spell.GetSpellLossOfControlCooldownDuration`. The spell of the slot is
 the one that [`C_ActionBar.GetSpell`](#c_actionbargetspellactionid) returns.
 For a slot outside 1 to 120, the functions return nothing. A slot with no
-spell gives a table with no block.
+spell gives a table with no block. `GetActionLossOfControlCooldownInfo` takes
+the same `buf` second argument as the spell form (ClassicAPI extension).
 
 ### `C_ActionBar.GetItemActionOnEquipSpellID(actionID)`
 
@@ -17790,7 +17791,7 @@ local path = C_Item.GetItemIconByID("|cff...|Hitem:6948:0:0:0|h[Hearthstone]|h|r
 > **`iconID`-vs-path deviation.** This value can be a `fileID:number`
 > elsewhere. There is no fileID system here — same situation as
 > [`C_Spell.GetSpellTexture`](#c_spellgetspelltexturespellid) and
-> [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid)'s `iconID` field.
+> [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid--buf)'s `iconID` field.
 > These functions return the path string everywhere for consistency.
 
 Equivalent to the global `GetItemIcon` and the `C_Item.GetItemIcon` /
@@ -21138,7 +21139,7 @@ substitution appears in
 [`C_Map.GetMapOverlays`](#c_mapgetmapoverlaysareaid) for its
 `fileDataIDs`.
 
-### `C_Map.GetPlayerMapPosition(uiMapID, unitToken)`
+### `C_Map.GetPlayerMapPosition(uiMapID, unitToken [, buf])`
 
 Returns a unit's position inside a zone as a `Vector2DMixin`. Call
 `:GetXY()` for the two map-relative coordinates (each `0..1`), or read
@@ -21161,6 +21162,12 @@ Works for the player and any unit whose object is loaded (in range or
 targeted). Other units return `nil`. An unknown unit token raises an
 error, the same as `UnitHealth` and the other unit functions.
 
+If you give `buf` (ClassicAPI extension), a vector from an earlier call,
+the function writes the new `x` and `y` into it and returns it. It makes
+no new table. Use this form for coordinate text that updates on each
+frame. When the unit is not on the map, the function returns `nil` and
+does not change `buf`.
+
 ### `C_Map.GetWorldPosFromMapPos(uiMapID, mapPosition)`
 
 Converts a map-relative position on a zone to absolute world coordinates.
@@ -21174,7 +21181,7 @@ Returns `continentID, worldPosition`:
 `uiMapID` is a zone or continent id (see
 [`C_Map.GetMapInfo`](#c_mapgetmapinfouimapid)). `mapPosition` is any table
 with `.x` / `.y` in `0..1` (a `Vector2DMixin`, or the result of
-[`C_Map.GetPlayerMapPosition`](#c_mapgetplayermappositionuimapid-unittoken)).
+[`C_Map.GetPlayerMapPosition`](#c_mapgetplayermappositionuimapid-unittoken--buf)).
 Returns `nil` when the zone has no world rect. This is the inverse of
 [`C_Map.GetMapPosFromWorldPos`](#c_mapgetmapposfromworldposcontinentid-worldposition-overrideuimapid).
 
@@ -25065,7 +25072,7 @@ color at once. Addons that draw their own plates keep their own colors.
 /dump SetCVar("nameplateUseClassColorForFriendlyPlayerUnitNames", "1")
 ```
 
-### `C_NamePlate.GetNamePlates()`
+### `C_NamePlate.GetNamePlates([includeForbidden [, buf]])`
 
 Returns a 1-based table of nameplate `Frame` objects — one per
 unit that currently has an allocated **Lua-registered** nameplate.
@@ -25079,6 +25086,12 @@ for i, plate in ipairs(plates) do
     print(i, plate:GetName(), plate:GetWidth())
 end
 ```
+
+`includeForbidden` has no effect.
+
+If you give `buf` (ClassicAPI extension), the function writes the list into
+`buf`, sets the entries after the last one to `nil`, and returns `buf`. It
+makes no new table. Use this form in code that reads the list on each frame.
 
 Two kinds of plates can show up. Both give you the same frame object
 that every other path gives you for that plate:
@@ -25161,13 +25174,13 @@ end)
 Returns `nil` if the GUID doesn't parse, doesn't resolve to a
 visible unit, or the unit has no allocated nameplate.
 
-### `C_NamePlate.GetNamePlateGUIDs()`
+### `C_NamePlate.GetNamePlateGUIDs([buf])`
 
 A ClassicAPI extension. Returns a 1-based table of GUID strings
 (`"0xHHHHHHHHHHHHHHHH"` format) — one per unit with an allocated
 nameplate, **regardless** of whether the frame has been registered
 with Lua. Catches default engine nameplates that
-[`GetNamePlates`](#c_nameplategetnameplates) can't surface as
+[`GetNamePlates`](#c_nameplategetnameplatesincludeforbidden--buf) can't surface as
 frames.
 
 ```lua
@@ -25177,6 +25190,10 @@ frames.
 
 The list includes a plate no matter which nameplate system draws it.
 The order is not stable across calls.
+
+If you give `buf` (ClassicAPI extension), the function writes the list into
+`buf`, sets the entries after the last one to `nil`, and returns `buf`. It
+makes no new table. Use this form in code that reads the list on each frame.
 
 ### `C_NamePlate.SetNamePlateSize(width, height)`
 
@@ -27026,7 +27043,7 @@ The same name and link forms work for `GetSpellLink`, `IsPassiveSpell`,
 > returns (so addons that worked against the previous signature still
 > work) and just appended `spellID` at position 10.
 
-### `C_Spell.GetSpellInfo(spellID)`
+### `C_Spell.GetSpellInfo(spellID [, buf])`
 
 Table-style accessor for the same data. Returns a Lua table of
 the spell's metadata, or `nil` if the spell ID is out of range.
@@ -27046,6 +27063,12 @@ Table fields:
 | `cost`       | number  | The cost you pay, with talents and gear; rage in whole points; per second when `isFunnel` — an extra field |
 | `isFunnel`   | boolean | True when the spell costs power every second — an extra field |
 | `powerType`  | number  | 0=mana, 1=rage, 2=focus, 3=energy, 4=happiness — an extra field |
+
+If you give `buf` (ClassicAPI extension), the function writes the info into
+`buf` and returns `buf`. It makes no new table. Use this form in code that
+runs for each button on each update. A new table for each call makes the
+garbage collector run more often. On this client, each collection stops the
+game for a moment. The next call with the same `buf` writes over it.
 
 ```lua
 local info = C_Spell.GetSpellInfo(133)
@@ -27071,7 +27094,7 @@ local info = C_Spell.GetSpellInfo(133)
 
 Returns the localized name of `spellID`, or `nil` if the spell ID is out
 of range or has no name in the current locale. Convenience accessor for
-the `name` field of [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid)
+the `name` field of [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid--buf)
 when that's all you need — single field read, no DBC indirection beyond
 the locale lookup.
 
@@ -27102,7 +27125,7 @@ follow the same rule.
 
 > **Path string, not fileID.** This value can be a `fileID:number`
 > elsewhere. There is no fileID system here — see the same
-> note on [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid)'s
+> note on [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid--buf)'s
 > `iconID` field. Pass directly to `texture:SetTexture(...)`.
 
 ```lua
@@ -27419,7 +27442,7 @@ modifiers of the player, such as talents like Frost Channeling.
 
 > **Effective cost.** This returns the player-modified cost, the same
 > value as the `cost` field of
-> [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid).
+> [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid--buf).
 
 ### `C_Spell.GetSpellReagents(spellID)`
 
@@ -27456,7 +27479,7 @@ reagents. "Carried" means equipped items and bags 0 to 4. Reagents in the
 bank do not count, because a cast cannot use them.
 
 `spellIdentifier` accepts a spellID, a spell name, or a spell link, like
-[`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier).
+[`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier--buf).
 
 ### `C_Spell.GetSpellSubtext(spellIdentifier)`
 
@@ -27677,7 +27700,7 @@ IsUsableSpell(1, "pet")      -- pet spellbook slot 1
 > lockouts. An action button greys for usability and swipes for
 > cooldown as two separate states. This function keeps that split.
 > Read cooldown with
-> [`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier)
+> [`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier--buf)
 > and lockouts with
 > [`C_LossOfControl.GetActiveLossOfControlData`](#c_lossofcontrolgetactivelossofcontroldataindex--c_lossofcontrolgetactivelossofcontroldatabyunitunittoken-index).
 >
@@ -27739,7 +27762,7 @@ if ready and (comboTarget == nil or comboTarget == UnitGUID("target")) then
 end
 ```
 
-### `C_Spell.GetSpellCooldown(spellIdentifier)`
+### `C_Spell.GetSpellCooldown(spellIdentifier [, buf])`
 
 Returns a `SpellCooldownInfo` table for the given spell, or `nil` if
 the identifier doesn't resolve to a `Spell.dbc` row. Table-shape
@@ -27761,6 +27784,12 @@ local info = C_Spell.GetSpellCooldown(1953)   -- Blink
 | `isEnabled` | boolean | `false` when the cooldown is "on hold" (e.g. some channeled abilities). `true` for normal cooldowns. |
 | `modRate` | number | Always `1.0` — there is no haste-on-cooldown mechanic. |
 | `isOnGCD` | boolean | `true` when `startTime` and `duration` are the global cooldown. `false` when they are the spell's own cooldown, or when no cooldown is active. |
+
+If you give `buf` (ClassicAPI extension), the function writes the cooldown into
+`buf` and returns `buf`. It makes no new table. Use this form in code that
+runs for each button on each update. A new table for each call makes the
+garbage collector run more often. On this client, each collection stops the
+game for a moment. The next call with the same `buf` writes over it.
 
 The `activeCategory` and `timeUntilEndOfStartRecovery` fields read as
 `nil` since they have no source here.
@@ -27828,7 +27857,7 @@ not a number or a string raises an error.
 Returns `startTime, duration` for the loss-of-control effect that stops
 the player from casting this spell right now. Both values are seconds on
 the `GetTime()` clock, like
-[`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier).
+[`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier--buf).
 Both are `0` when nothing blocks the spell. Returns `nil` for an unknown
 spell.
 
@@ -27873,6 +27902,10 @@ in other forms:
   | `modRate` | number | Always `1`. |
   | `isActive` | boolean | `true` while an effect with a timer blocks the spell. |
   | `shouldReplaceNormalCooldown` | boolean | `true` when the effect ends after the spell's own cooldown. A button then shows the loss-of-control swipe instead of the normal one. |
+
+  A second argument `buf` (ClassicAPI extension) is a table that the
+  function writes the info into and returns, instead of a new table. Use it
+  in code that runs for each button on each update.
 
 - `GetSpellLossOfControlCooldownDuration` returns a duration object (see
   [`C_DurationUtil.CreateDuration`](#c_durationutilcreateduration)), or `nil` for an unknown spell. The
@@ -28816,7 +28849,7 @@ Returns `nil` for an empty or out-of-range slot.
 
 > **Deviations forced by the data.** `iconID` is a
 > texture path, not a `fileID` (there is no fileID system) — the same
-> deviation as [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid).
+> deviation as [`C_Spell.GetSpellInfo`](#c_spellgetspellinfospellid--buf).
 > `skillLineIndex` is not returned (`nil`) — use
 > [`C_SpellBook.GetSpellBookItemSkillLineIndex`](#c_spellbookgetspellbookitemskilllineindexslotindex-spellbank).
 > `isOffSpec` is always `false` — there are no specializations.
@@ -28885,7 +28918,7 @@ Spellbook-slot variant of
 [`C_Spell.GetSpellCastCount`](#c_spellgetspellcastcountspellidentifier).
 Returns `0` for an empty slot.
 
-### `C_SpellBook.GetSpellBookItemLossOfControlCooldownInfo(slotIndex, spellBank)`
+### `C_SpellBook.GetSpellBookItemLossOfControlCooldownInfo(slotIndex, spellBank [, buf])`
 
 Spellbook-slot variant of
 [`C_Spell.GetSpellLossOfControlCooldown`](#c_spellgetspelllossofcontrolcooldownspellidentifier),
@@ -28898,6 +28931,12 @@ returned as a table. Returns `nil` for an empty slot.
 | `modRate` | number | Always `1`. |
 | `isActive` | boolean | `true` while an effect with a timer blocks the spell. |
 | `shouldReplaceNormalCooldown` | boolean | `true` when the effect outlasts the spell's own cooldown. A button then draws the loss-of-control swipe instead of the normal one. |
+
+If you give `buf` (ClassicAPI extension), the function writes the info into
+`buf` and returns `buf`. It makes no new table. Use this form in code that
+runs for each button on each update. A new table for each call makes the
+garbage collector run more often. On this client, each collection stops the
+game for a moment. The next call with the same `buf` writes over it.
 
 ### `C_SpellBook.GetSpellBookItemLossOfControlCooldownDuration(slotIndex, spellBank)`
 

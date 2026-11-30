@@ -105,9 +105,11 @@ bool OutlastsNormalCooldown(int spellID, const Lockout &lock) {
            Time::Clock::Remaining(now, cdStart + cdDuration);
 }
 
-void PushInfo(void *L, int spellID) {
+// With a table at `bufIdx` (a ClassicAPI extension), refills it: action bars
+// read this per button per cooldown update. Every field is set.
+void PushInfo(void *L, int spellID, int bufIdx) {
     const Lockout lock = ForSpell(spellID);
-    Game::Lua::NewTable(L);
+    Game::Lua::PushOutTable(L, bufIdx);
     Game::Lua::SetFieldNumber(L, "startTime", StartSeconds(lock));
     Game::Lua::SetFieldNumber(L, "duration", DurationSeconds(lock));
     Game::Lua::SetFieldNumber(L, "modRate", 1.0);
@@ -162,7 +164,7 @@ int __fastcall Script_C_Spell_GetSpellLossOfControlCooldownInfo(void *L) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    PushInfo(L, spellID);
+    PushInfo(L, spellID, 2);
     return 1;
 }
 
@@ -183,7 +185,7 @@ int __fastcall Script_GetActionLossOfControlCooldownInfo(void *L) {
                      "C_ActionBar.GetActionLossOfControlCooldownInfo(actionID)",
                      spellID))
         return 0;
-    PushInfo(L, spellID);
+    PushInfo(L, spellID, 2);
     return 1;
 }
 
@@ -242,7 +244,7 @@ int __fastcall Script_GetSpellBookItemLossOfControlCooldownInfo(void *L) {
     const int spellID = Spell::Lookup::SpellbookItemArgsToID(L, 1, 2);
     if (spellID <= 0)
         return 0; // empty / out-of-range slot -> nil
-    PushInfo(L, spellID);
+    PushInfo(L, spellID, 3);
     return 1;
 }
 
@@ -288,8 +290,14 @@ const Game::Doc::Field kSpellInfoRets[] = {
     Game::Doc::Opt("lossOfControlInfo", "SpellLossOfControlInfo", nullptr,
                    "Nil for an unknown spell."),
 };
+const Game::Doc::Field kSpellInfoArgs[] = {
+    Game::Doc::Req("spellIdentifier", "SpellIdentifier"),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the info into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetSpellLossOfControlCooldownInfo{
-    "Returns the loss-of-control effect that blocks a spell, as a cooldown.", kSpellArgs,
+    "Returns the loss-of-control effect that blocks a spell, as a cooldown.", kSpellInfoArgs,
     kSpellInfoRets};
 
 const Game::Doc::Field kSpellDurationRets[] = {
@@ -308,9 +316,15 @@ const Game::Doc::Field kActionInfoRets[] = {
     Game::Doc::Opt("lossOfControlInfo", "SpellLossOfControlInfo", nullptr,
                    "Nothing for a slot outside 1 to 120."),
 };
+const Game::Doc::Field kActionInfoArgs[] = {
+    Game::Doc::Req("actionID", "luaIndex", "The action slot, 1 to 120."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the info into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetActionLossOfControlCooldownInfo{
     "Returns the loss-of-control effect that blocks an action's spell, as a cooldown.",
-    kActionArgs, kActionInfoRets};
+    kActionInfoArgs, kActionInfoRets};
 const Game::Doc::Field kActionDurationRets[] = {
     Game::Doc::Opt("duration", "LuaDurationObject", nullptr,
                    "Nothing for a slot outside 1 to 120."),
@@ -342,10 +356,17 @@ const Game::Doc::Field kInfoRets[] = {
     Game::Doc::Opt("lossOfControlInfo", "SpellLossOfControlInfo", nullptr,
                    "Nil for an empty slot."),
 };
+const Game::Doc::Field kSlotInfoArgs[] = {
+    Game::Doc::Req("spellBookItemSlotIndex", "luaIndex"),
+    Game::Doc::Opt("spellBookItemSpellBank", "SpellBookSpellBank", "0", "Player by default."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the info into and return instead of a new one. A ClassicAPI "
+                   "extension."),
+};
 const Game::Doc::Function kGetSpellBookItemLossOfControlCooldownInfo{
     "Returns the loss-of-control effect that blocks the spell in a spellbook slot, as a "
     "cooldown.",
-    kSlotArgs, kInfoRets};
+    kSlotInfoArgs, kInfoRets};
 
 const Game::Doc::Field kDurationRets[] = {
     Game::Doc::Opt("duration", "number", nullptr,
