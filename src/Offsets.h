@@ -500,6 +500,12 @@ enum Offsets {
     // `Tooltip::SetAction` re-registers the name in front of it for macro
     // slots with a `#showtooltip` directive and tail-calls it otherwise.
     FUN_SCRIPT_GAMETOOLTIP_SET_ACTION = 0x005322A0, // slot 13
+    // Script_GameTooltip_SetPetAction (slot 14, decompiled): for pet slots
+    // 1..10 with a pet, a spell slot with its cooldown running builds
+    // FUN_GAMETOOLTIP_BUILD_SPELL_TOOLTIP(word & 0xFFFF, 0, ms left, 1, 1, 0,
+    // 0) and pushes 1 when that returned nonzero; any other filled slot
+    // builds with cooldown 0 and pushes nil. Pet::ExtendedBar takes 11..18.
+    FUN_SCRIPT_GAMETOOLTIP_SET_PET_ACTION = 0x00532730,
     FUN_SCRIPT_GAMETOOLTIP_SET_INVENTORY_ITEM = 0x00532EE0, // slot 19
     FUN_SCRIPT_GAMETOOLTIP_SET_BAG_ITEM = 0x00534620, // slot 30 — (bag, slot)
     // Macro-slot tooltip: `__thiscall(tooltip, uint macroID)` — clear +
@@ -10071,8 +10077,71 @@ enum Offsets {
     // arm of Script_GetPetActionInfo (0x004BDC50), gated on VAR_PET_GUID.
     PET_ACTION_TYPE_SPELL_FIRST = 1,
     PET_ACTION_TYPE_SPELL_LAST = 5,
+    PET_ACTION_TYPE_REACTION = 6,
     PET_ACTION_TYPE_COMMAND = 7,
     PET_ACTION_COMMAND_ATTACK = 2,
+    // The slot word's autocast bits (ui/petbar "Pet state"; TogglePetSlotAutocast
+    // 0x004BCBB0 tests bit 31 and flips bit 30). Everything else is
+    // PET_ACTION_WORD_MASK: the duplicate scans of SetPetBarSlot 0x004BC9A0
+    // and SendSpellAutocast 0x004BCCB0 compare words under it.
+    PET_ACTION_AUTOCAST_ALLOWED = 0x80000000,
+    PET_ACTION_AUTOCAST_ENABLED = 0x40000000,
+    PET_ACTION_WORD_MASK = 0x3FFFFFFF,
+    // The mode word (stored whole by SMSG_PET_SPELLS / SMSG_PET_MODE): byte 0
+    // the reaction, the rest (`>> 8`, unmasked) the command, bit 27 from the
+    // server. GetPetActionInfo 0x004BDC50 shows a reaction as current when
+    // `(mode & 0x08000000 ? 0 : mode & 0xFF)` is its action, a command when
+    // `mode >> 8` is, or Attack when the attack latch is set (ui/petbar).
+    VAR_PET_MODE = 0x00B71468,
+    PET_MODE_SERVER_BIT = 0x08000000,
+    VAR_PET_ATTACK_LATCH = 0x00B714B0,
+    // The pet's spell list as SMSG_PET_SPELLS sent it: VAR_PET_SPELL_COUNT
+    // words in the array VAR_PET_SPELL_WORDS points to, each in the slot-word
+    // form with its live autocast bits (TogglePetSlotAutocast copies into it,
+    // SendSpellAutocast flips it). FindPetSpell `uint32_t *__fastcall(uint
+    // spellID)` returns the last word whose low 16 bits are the spell, or
+    // null (decompiled).
+    VAR_PET_SPELL_COUNT = 0x00B71428,
+    VAR_PET_SPELL_WORDS = 0x00B7142C,
+    FUN_PET_FIND_SPELL = 0x004BD160,
+    // The reaction and command tokens GetPetActionInfo / SetCursorPetAction
+    // format into PET_MODE_%s / PET_ACTION_%s / PET_%s_TEXTURE: 32-byte
+    // strings indexed by the action (0x004BCE50 `shl 5; add 0x806A30`,
+    // 0x004BCE60 the same from 0x806A90), PASSIVE / DEFENSIVE / AGGRESSIVE and
+    // WAIT / FOLLOW / ATTACK / DISMISS.
+    PET_REACTION_TOKENS = 0x00806A30,
+    PET_COMMAND_TOKENS = 0x00806A90,
+    PET_TOKEN_STRIDE = 32,
+    // `bool __fastcall(uint spellID)`: the spell has an active icon and its
+    // aura is up on the pet — GetPetActionInfo's active-icon test.
+    FUN_PET_SPELL_AURA_ACTIVE = 0x004BCEA0,
+    // `void __fastcall(uint spellID)`: the pet book's autocast toggle. Runs
+    // FUN_CURSOR_EDIT_ALLOWED(2) and FUN_PET_ACTIONS_USABLE, needs the
+    // spell's list word to allow autocast, flips its enabled bit, copies it
+    // into every bar slot holding the spell, sends 0x2F3 (pet GUID, spell,
+    // u8 on) and fires PET_BAR_UPDATE (decompiled).
+    FUN_PET_SEND_SPELL_AUTOCAST = 0x004BCCB0,
+    // PressPetAction `void __fastcall(const uint32_t *word, const uint64_t
+    // *target)`, a zero target meaning the selection (see
+    // SITE_PRESS_PET_ACTION_TARGET_LOAD).
+    FUN_PRESS_PET_ACTION = 0x004BD1D0,
+    // SetCursorPetAction `void __thiscall(const uint32_t *word)`: nothing
+    // without player control or an icon; else clears the cursor, stores the
+    // word in VAR_CURSOR_PETACTION_PACKED, cursor type CURSOR_TYPE_PET_ACTION,
+    // the grab sound, PET_BAR_SHOWGRID (decompiled).
+    FUN_CURSOR_SET_PET_ACTION = 0x00494E20,
+    EVENT_PET_BAR_UPDATE = 0x161,
+    // The pet bar's Lua entries (docs/raw_globals.txt). Each reads `ftol(arg
+    // 1) - 1`: GetPetActionInfo / GetPetActionCooldown answer nothing past
+    // slot 10; PickupPetAction, TogglePetAutocast and CastPetAction raise
+    // "Invalid slot" only past 11, so 11 reaches SetPetBarSlot and writes the
+    // word after the bar. Pet::ExtendedBar re-registers all five and takes
+    // 11..18 before them.
+    FUN_SCRIPT_GET_PET_ACTION_INFO = 0x004BDC50,
+    FUN_SCRIPT_GET_PET_ACTION_COOLDOWN = 0x004BDFA0,
+    FUN_SCRIPT_PICKUP_PET_ACTION = 0x004BE180,
+    FUN_SCRIPT_TOGGLE_PET_AUTOCAST = 0x004BE290,
+    FUN_SCRIPT_CAST_PET_ACTION = 0x004BE330,
     // The open stable master's GUID as a u64, 0 while no stable window is
     // open. Set by MSG_LIST_STABLED_PETS, cleared by the close (0x004CAE10:
     // `or eax,[B72244]` test, then zeroes both halves) and at world entry;
@@ -15728,6 +15797,7 @@ enum Offsets {
     // action-bar item (entry at VAR_CURSOR_GENERIC_SLOT, written by
     // FUN_CURSOR_PICKUP_VIRTUAL_ITEM with mode 7 from FUN_004E6130).
     CURSOR_TYPE_BAG_ITEM = 1,
+    CURSOR_TYPE_PET_ACTION = 4, // word at VAR_CURSOR_PETACTION_PACKED
     CURSOR_TYPE_ACTION_ITEM = 7,
     // Equipment set — 3.3.5's cursor type for it (`FUN_00520dc0` writes
     // 0xD). Free in 1.12 (the engine uses 1..10); the setID lives in

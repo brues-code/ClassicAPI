@@ -35,6 +35,8 @@ namespace Action::Extended {
 // 0-based bounds: slot0 120 is Lua slot 121, slot0 359 is Lua slot 360.
 constexpr int kFirstSlot0 = 120;
 constexpr int kEndSlot0 = 360;
+// The gamepad action storage, slot0 180..359 (Lua 181..360).
+constexpr int kFirstGamepadSlot0 = 180;
 
 // Whether `slot0` is one of ours.
 inline bool Owns(int slot0) { return slot0 >= kFirstSlot0 && slot0 < kEndSlot0; }

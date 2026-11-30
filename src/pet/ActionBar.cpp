@@ -18,10 +18,12 @@
 // IsAttackAction: a pet exists, the index is below 10, and the slot word is
 // command 2. That is 1.12's Script_IsPetAttackActive (0x004BE0E0) without
 // its attack-latch test, so the slot test below is the 1.12 one: type in
-// byte 3 & 0x3F, action in the low 16 bits.
+// byte 3 & 0x3F, action in the low 16 bits. Slots 11..18 are
+// Pet::ExtendedBar's.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "pet/ExtendedBar.h"
 
 #include <cstdint>
 
@@ -30,11 +32,13 @@ namespace Pet::ActionBar {
 namespace {
 
 bool IsAttackAction(uint32_t index) {
-    if (Game::Read<uint64_t>(Offsets::VAR_PET_GUID) == 0 ||
-        index >= Offsets::PET_ACTION_SLOT_COUNT)
+    if (Game::Read<uint64_t>(Offsets::VAR_PET_GUID) == 0)
         return false;
-    const uint32_t word = reinterpret_cast<const uint32_t *>(
-        static_cast<uintptr_t>(Offsets::VAR_PET_ACTION_SLOTS))[index];
+    const uint32_t word =
+        index < Offsets::PET_ACTION_SLOT_COUNT
+            ? reinterpret_cast<const uint32_t *>(
+                  static_cast<uintptr_t>(Offsets::VAR_PET_ACTION_SLOTS))[index]
+            : Pet::ExtendedBar::Word(static_cast<int>(index));
     return ((word >> 24) & 0x3F) == Offsets::PET_ACTION_TYPE_COMMAND &&
            (word & 0xFFFF) == Offsets::PET_ACTION_COMMAND_ATTACK;
 }
@@ -52,7 +56,7 @@ int __fastcall Script_IsPetAttackAction(void *L) {
 // --- Documentation ----------------------------------------------------------
 
 const Game::Doc::Field kArgs[] = {
-    Game::Doc::Req("index", "number", "The pet bar slot, 1 to 10."),
+    Game::Doc::Req("index", "number", "The pet action slot, 1 to 18."),
 };
 const Game::Doc::Field kRets[] = {
     Game::Doc::Req("isAttack", "bool", "True if the slot holds the Attack command."),

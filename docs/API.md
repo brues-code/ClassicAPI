@@ -647,6 +647,7 @@ build instructions.
   - [`C_GamePad.ClearLedColor()`](#c_gamepadclearledcolor)
   - [`C_GamePad.AddSDLMapping(platform, mapping)`](#c_gamepadaddsdlmappingplatform-mapping)
   - [Index and name functions](#index-and-name-functions)
+  - [Gamepad action bar storage](#gamepad-action-bar-storage)
 
 - [GameTooltip](#gametooltip)
   - [`GameTooltip:AddTexture(texture)`](#gametooltipaddtexturetexture)
@@ -14949,6 +14950,56 @@ To keep a mapping, put it in `WTF\gamecontrollerdb.txt`.
 Indices start at 0. An index that is too large returns `nil`. The functions
 use only the lowest 8 bits of an index, so `256` is the same as `0`. A
 negative number or a value that is not a number raises an error.
+
+### Gamepad action bar storage
+
+The gamepad action bars keep their actions in action slots 181 to 360. The
+gamepad possess bar uses pet action slots 11 to 18.
+
+| Function | Returns |
+|----------|---------|
+| `C_GamepadUI.GetFirstGamepadActionStorageSlotIndex()` | `181`. |
+| `C_GamepadUI.IsValidGamepadActionStorageSlotIndex(slot)` | `true` for 181 to 360. |
+| `C_GamepadUI.GetFirstGamepadPetActionStorageSlotIndex()` | `11`. |
+| `C_GamepadUI.IsValidGamepadPossessBarStorageSlotIndex(slot)` | `true` for 11 to 18. |
+
+Pet action slots 11 to 18 are kept in the character's `WTF` folder. Each pet
+has its own 8 slots. These functions accept slots 11 to 18:
+
+- `GetPetActionInfo(index)`
+- `GetPetActionCooldown(index)`
+- `PickupPetAction(index)`
+- `CastPetAction(index)`
+- `TogglePetAutocast(index)`
+- `IsPetAttackAction(index)`
+- `GameTooltip:SetPetAction(index)`
+
+A pet action can be in slots 1 to 10 and in slots 11 to 18 at the same time.
+Autocast is a property of the spell. When you change it in one slot, all
+slots that hold that spell change.
+
+`Enum.GamepadPossessBarOverride`, `Enum.GamepadStanceBarOverride` and
+`Constants.GamepadActionBarConstants` give the bar layout.
+
+Two settings tell which gamepad bar the possess bar and the stance bar
+replace:
+
+| Setting | Default |
+|---|---|
+| `GamepadPossessBarOverride` | `1` (`SpecialPageTopBar`) |
+| `GamepadStanceBarOverride` | `3` (`Page1RightBar`) |
+
+When a setting changes, `GAMEPAD_POSSESS_BAR_OVERRIDE_CHANGED` or
+`GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED` fires with the old value and the new
+value. The event fires one time per frame, after the change.
+
+```lua
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED")
+frame:SetScript("OnEvent", function(self, event, oldOverride, newOverride)
+    print(event, oldOverride, newOverride)
+end)
+```
 
 ## GameTooltip
 
