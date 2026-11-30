@@ -1,4 +1,11 @@
--- Verbatim backport of retail's Blizzard_SharedXML/Shared/Scroll/ScrollBoxTreeView.lua.
+-- Backport of retail's Blizzard_SharedXML/Shared/Scroll/ScrollBoxTreeView.lua.
+-- One difference: IsCollapsed is one shared function that reads the frame's
+-- element data, as ScrollBoxListView.lua's accessors do, instead of a new
+-- closure each time a frame is acquired (Lua 5.0 allocates each closure).
+
+local function ScrollBoxFrame_IsCollapsed(frame)
+	return frame.scrollBoxElementData:IsCollapsed();
+end
 
 ScrollBoxListTreeListViewMixin = CreateFromMixins(ScrollBoxListLinearViewMixin);
 
@@ -127,9 +134,7 @@ end
 function ScrollBoxListTreeListViewMixin:AssignAccessors(frame, elementData)
 	ScrollBoxListViewMixin.AssignAccessors(self, frame, elementData);
 
-	frame.IsCollapsed = function(self)
-		return elementData:IsCollapsed();
-	end;
+	frame.IsCollapsed = ScrollBoxFrame_IsCollapsed;
 end
 
 function ScrollBoxListTreeListViewMixin:UnassignAccessors(frame)

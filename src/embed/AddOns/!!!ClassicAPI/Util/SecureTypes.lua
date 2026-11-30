@@ -6,6 +6,11 @@
 --     forward through unpack(arg) and lengths come from table.getn.
 --   - wipe is ClassicAPI.wipe, so an addon's own global wipe cannot
 --     replace it.
+--   - SecureMap:Enumerate and SecureArray:Enumerate return one shared
+--     iterator with the table as the loop state, where retail makes a new
+--     closure over it per call. Lua 5.0's collector is stop-the-world and
+--     pools enumerate per refresh. The loop sees the same keys and values;
+--     the second return value is the table instead of nil.
 
 local assert = assert;
 local ContainsIf = ContainsIf;
@@ -67,13 +72,12 @@ do
 		securecallfunction(wipe, self.tbl);
 	end
 
-	function SecureMap:Enumerate()
-		local iterator, tbl, index = next, self.tbl, nil;
-		local function Iterator(_, key)
-			return securecallfunction(iterator, tbl, key);
-		end
+	local function SecureNext(tbl, key)
+		return securecallfunction(next, tbl, key);
+	end
 
-		return Iterator, nil, index;
+	function SecureMap:Enumerate()
+		return SecureNext, self.tbl, nil;
 	end
 
 	function SecureMap:ExecuteRange(func, ...)
@@ -170,13 +174,12 @@ do
 		return self:GetSize() > 0;
 	end
 
-	function SecureArray:Enumerate()
-		local iterator, tbl, index = next, self.tbl, nil;
-		local function Iterator(_, index)
-			return securecallfunction(iterator, tbl, index);
-		end
+	local function SecureNext(tbl, index)
+		return securecallfunction(next, tbl, index);
+	end
 
-		return Iterator, nil, index;
+	function SecureArray:Enumerate()
+		return SecureNext, self.tbl, nil;
 	end
 
 	function SecureArray:EnumerateReverse()

@@ -1,4 +1,8 @@
--- Verbatim backport of retail's Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua.
+-- Backport of retail's Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua.
+-- One difference: scrollInternal, the setter the scroll interpolation calls
+-- on every frame, is a one-argument closure instead of a GenerateClosure
+-- pass-through. A pass-through reads `...`, and on Lua 5.0 that builds an
+-- `arg` table per call; Lua 5.0's collector is stop-the-world.
 -- Common event definitions as a work-around for derivation problems with CallbackRegistryMixin.
 BaseScrollBoxEvents =
 {
@@ -36,7 +40,10 @@ function ScrollBoxBaseMixin:OnLoad()
 	CallbackRegistryMixin.OnLoad(self);
 	ScrollControllerMixin.OnLoad(self);
 
-	self.scrollInternal = GenerateClosure(self.SetScrollPercentageInternal, self);
+	local setScrollPercentageInternal = self.SetScrollPercentageInternal;
+	self.scrollInternal = function(scrollPercentage)
+		return setScrollPercentageInternal(self, scrollPercentage);
+	end;
 
 	local scrollTarget = self:GetScrollTarget();
 	if not scrollTarget then
