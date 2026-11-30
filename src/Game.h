@@ -692,6 +692,16 @@ void SetFieldBool(void *L, const char *key, bool value);
 // hold from an earlier fill. Not for fresh tables: Lua 5.0 inserts a node for
 // a missing key even when the value is nil.
 void SetFieldNil(void *L, const char *key);
+// The result table of a getter with a `buf` argument (a caller's table to
+// refill instead of a new one, the ClassicAPI form that keeps per-frame
+// getters out of Lua 5.0's stop-the-world collector): pushes the table at
+// `idx` and returns true when it is a table, else pushes a new table and
+// returns false. On true, SetFieldNil the optional fields the result lacks.
+bool PushOutTable(void *L, int idx);
+// Sets t[first], t[first + 1], ... to nil on the array at stack `idx`, up to
+// its first nil: what a refilled list holds past its new end (a longer
+// earlier fill, or entries a caller appended).
+void ClearArrayFrom(void *L, int idx, int first);
 // `t[key]` of the table at the absolute (positive) stack `index`, when it is
 // a number, else `fallback`. Leaves the stack as it was.
 double GetFieldNumber(void *L, int index, const char *key, double fallback = 0.0);
