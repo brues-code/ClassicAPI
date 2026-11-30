@@ -83,11 +83,20 @@ int __fastcall Script_GetPlayerMapPosition(void *L) {
                       Map::Area::PercentInRow(row, pos[0], pos[1], &px, &py) &&
                       OnMap(px, py);
 
-    Game::Lua::SetTop(L, 0);
     if (!have) {
+        Game::Lua::SetTop(L, 0);
         Game::Lua::PushNil(L);
         return 1;
     }
+    // `buf` (arg 3, a ClassicAPI extension): a vector from an earlier call
+    // takes the new x / y, for coordinate text that polls every frame.
+    if (Game::Lua::Type(L, 3) == Game::Lua::TYPE_TABLE) {
+        Game::Lua::PushValue(L, 3);
+        Game::Lua::SetFieldNumber(L, "x", px);
+        Game::Lua::SetFieldNumber(L, "y", py);
+        return 1;
+    }
+    Game::Lua::SetTop(L, 0);
     PushVector2D(L, px, py);
     return 1;
 }
@@ -215,6 +224,9 @@ int __fastcall Script_GetMapRectOnMap(void *L) {
 const Game::Doc::Field kPlayerMapPositionArgs[] = {
     Game::Doc::Req("uiMapID", "number"),
     Game::Doc::Req("unitToken", "UnitToken"),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A vector from an earlier call to write the position into and return instead "
+                   "of a new one. A ClassicAPI extension."),
 };
 const Game::Doc::Field kPlayerMapPositionRets[] = {
     Game::Doc::Opt("position", "vector2", nullptr,

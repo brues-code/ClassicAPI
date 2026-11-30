@@ -80,7 +80,9 @@ int __fastcall Script_C_Spell_GetSpellCooldown(void *L) {
     if (!Query(spellID, pet, &startMs, &durationMs, &enabled))
         return 0;
 
-    Game::Lua::NewTable(L);
+    // `buf` (arg 2, a ClassicAPI extension): action bars call this per button
+    // per cooldown update. Every field is set, so a refill clears none.
+    Game::Lua::PushOutTable(L, 2);
     // Engine returns ms with the same epoch as `GetTime()` — multiply
     // by 0.001 to match modern's seconds-from-`GetTime` shape, same
     // conversion `Script_GetSpellCooldown` does at the Lua boundary.
@@ -116,6 +118,9 @@ const Game::Doc::Structure kSpellCooldownInfo{
 
 const Game::Doc::Field kGetSpellCooldownArgs[] = {
     Game::Doc::Req("spell", "SpellIdentifier", "A spell ID, spell link, or spell name."),
+    Game::Doc::Opt("buf", "table", nullptr,
+                   "A table to write the cooldown into and return instead of a new one. A "
+                   "ClassicAPI extension."),
 };
 const Game::Doc::Field kGetSpellCooldownRets[] = {
     Game::Doc::Opt("cooldownInfo", "SpellCooldownInfo", nullptr,
