@@ -14,9 +14,10 @@
 #pragma once
 
 // The combat log file — Classic Era's COMBAT_LOG_VERSION 9 lines, written
-// while LoggingCombat is on to a file per logging session named as retail
-// names it (Logs\WoWCombatLog-MMDDYY_HHMMSS.txt). 1.12's own WoWCombatLog.txt
-// keeps its chat-text lines.
+// while LoggingCombat and the classicCombatLogging cvar are on, to a file per
+// logging session named as retail names it
+// (Logs\WoWCombatLog-MMDDYY_HHMMSS.txt). 1.12's own WoWCombatLog.txt keeps its
+// chat-text lines.
 
 #include "combatlog/Entry.h"
 
@@ -41,7 +42,8 @@ uint32_t Session();
 // one, so a reader can pair the two.
 const std::string &FileTime();
 
-// Whether combat logging (LoggingCombat's flag) is on.
+// Whether the file is written: combat logging (LoggingCombat's flag) is on and
+// the classicCombatLogging cvar is on.
 bool Logging();
 
 // Whether advanced logging (the advancedCombatLogging cvar) is on.

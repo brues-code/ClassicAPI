@@ -4258,6 +4258,22 @@ client writes two files in the `Logs` folder:
 - `WoWCombatLog-MMDDYY_HHMMSS.txt` is a new file each time that logging
   starts. The name has the local time of the start.
 
+The `classicCombatLogging` setting controls the second file. It is `1` by
+default. When you set it to `0`, combat logging writes only
+`WoWCombatLog.txt`. When you set it while combat logging is on, the second
+file stops, or a new one starts. This setting is a ClassicAPI extension.
+
+In the Settings window, the Combat Log File menu in the Network category sets
+`classicCombatLogging`, `advancedCombatLogging` and
+`advancedCombatLoggingMovement` together:
+
+| Choice | `classicCombatLogging` | `advancedCombatLogging` | `advancedCombatLoggingMovement` |
+|---|---|---|---|
+| Off | `0` | `0` | `0` |
+| Standard | `1` | `0` | `0` |
+| Advanced Combat Logging | `1` | `1` | `0` |
+| Advanced, with Movement | `1` | `1` | `1` |
+
 The second file has the layout of the Classic Era combat log
 (`COMBAT_LOG_VERSION` 9), so tools that read Era logs can read it. Each line
 has a time stamp and one event, with GUIDs, names, flags and the values of
@@ -4277,8 +4293,7 @@ power and cast lines: the health, the power, the position, the facing and the
 level of a unit. The map ID in this data is the ID of the map that you are
 on, as in the last `MAP_CHANGE` line. It is `0` in an instance with no map of
 its own. It also adds a `SWING_DAMAGE_LANDED` line after each
-`SWING_DAMAGE` line. The setting is `0` by default. In the Settings window, it
-is in the Network category.
+`SWING_DAMAGE` line. The setting is `0` by default.
 
 The health of a player is a percent of 100, and the health of a creature is
 in hit points. The level of a player is the average item level of the
@@ -4339,9 +4354,9 @@ lists only some auras, for example world buffs.
 The `advancedCombatLoggingMovement` setting writes a second file,
 `WoWMovementLog-MMDDYY_HHMMSS.txt`, next to the combat log file. The two
 files have the same name time. The setting has an effect only while
-`advancedCombatLogging` is on. It is `0` by default. In the Settings window,
-it is under the advanced combat logging box. This is a ClassicAPI
-extension.
+`classicCombatLogging` and `advancedCombatLogging` are on. It is `0` by
+default. In the Settings window, the Combat Log File menu sets it. This is a
+ClassicAPI extension.
 
 The file has each movement that the client gets from the server, and each
 movement of your character:
@@ -4372,9 +4387,8 @@ layout.
 
 These functions read a combat log file and its movement file, and give the
 position, the look and the combat events of each unit at any time. The
-replay window (`/replay`) uses them. To record a log for replay, turn on
-`advancedCombatLogging` and `advancedCombatLoggingMovement`, then turn on
-combat logging. These functions are a ClassicAPI extension.
+replay window (`/replay`) uses them. To record a log for replay, set the
+Combat Log File menu to Advanced, with Movement, then turn on combat logging. These functions are a ClassicAPI extension.
 
 The functions read the files on a separate thread, so the game does not
 stop. Two events tell when a read is complete:

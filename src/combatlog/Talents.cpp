@@ -38,7 +38,8 @@
 // asked for: it says the same about the same player.
 //
 // When:
-//   - only while combat logging is on (the lines are written only then), on a
+//   - only while the combat log file is written (File::Logging: the lines go
+//     only there), on a
 //     Turtle-lineage client (Turtle::Detected: elsewhere the request would
 //     reach guild chat as a plain addon message);
 //   - each group member is asked once, then again after each encounter ends

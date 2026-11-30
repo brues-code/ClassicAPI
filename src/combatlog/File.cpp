@@ -24,7 +24,9 @@
 //     LoggingCombat() turn both files on and off, and logging out (the chat
 //     teardown in CGGameUI::ShutdownGame, 0x00498700, clears the flag) stops
 //     both. 1.12's own Logs\WoWCombatLog.txt keeps its chat-text lines, which
-//     1.12 log readers parse;
+//     1.12 log readers parse. The classicCombatLogging cvar (a ClassicAPI
+//     one: no Blizzard client can turn its file off) keeps this file closed
+//     while 1.12's is still written;
 //   - each time the flag turns on, a new file starts, named as retail names
 //     it: Logs\WoWCombatLog-MMDDYY_HHMMSS.txt, the local time logging started;
 //   - the file is written through LogFile, whose stamp is Era's
@@ -154,6 +156,7 @@ std::string g_fileTime; // the open file's MMDDYY_HHMMSS
 // gone at once, an aura removed after a dismiss, UNIT_GONE).
 std::unordered_map<uint64_t, uint32_t> g_templates;
 
+CVar::Factory::Handle g_fileCvar = nullptr;
 CVar::Factory::Handle g_advancedCvar = nullptr;
 // ADVANCED_LOG_ENABLED of the last header written.
 bool g_headerAdvanced = false;
@@ -176,6 +179,12 @@ int __fastcall OnAdvancedChanged(CVar::Factory::Handle, const char *, const char
 }
 
 void RegisterCVars() {
+    // Turning it off closes the file at the next frame (OnFrame); turning it
+    // on while combat logging is on starts a new one.
+    g_fileCvar = CVar::Factory::Register(
+        "classicCombatLogging",
+        "Whether combat logging also writes the Classic combat log file (WoWCombatLog-<time>.txt)",
+        Offsets::CVAR_CATEGORY_GAME, "1");
     g_registering = true;
     g_advancedCvar = CVar::Factory::Register(
         "advancedCombatLogging", "Whether we want advanced combat log data sent from the server",
@@ -669,7 +678,7 @@ std::string Pack(const Entry &e, bool advanced, bool landed) {
 
 namespace {
 
-// The file is open for a line. False while combat logging is off.
+// The file is open for a line. False while it is not written (Logging).
 bool Ready() {
     // A line in the frame logging turned on comes before the frame's check.
     return Logging() && (g_log.IsOpen() || Open());
@@ -697,7 +706,10 @@ uint32_t Session() { return Logging() && g_log.IsOpen() ? g_session : 0; }
 
 const std::string &FileTime() { return g_fileTime; }
 
-bool Logging() { return Game::Read<int>(Offsets::VAR_COMBAT_LOGGING) != 0; }
+bool Logging() {
+    return Game::Read<int>(Offsets::VAR_COMBAT_LOGGING) != 0 &&
+           CVar::Factory::GetInt(g_fileCvar, 1) != 0;
+}
 
 bool Advanced() { return CVar::Factory::GetInt(g_advancedCvar) != 0; }
 

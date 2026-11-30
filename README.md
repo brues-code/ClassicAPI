@@ -238,8 +238,9 @@ its ClassicAPI tab.
 | [Bindings](docs/API.md#actionbuttonusekeydown) | `ActionButtonUseKeyDown` | `0` | `1` uses an action-bar key binding when you press the key. `0` uses it when you release the key. |
 | [Combat](docs/API.md#stopautoattackontargetchange) | `stopAutoAttackOnTargetChange` | `0` | `1` stops melee auto-attack, Auto Shot and wand shots when you change target. |
 | [Combat log](docs/API.md#kept-entries) | `combatLogRetentionTime` | `300` | The number of seconds that the combat log keeps an entry. |
+| | [`classicCombatLogging`](docs/API.md#combat-log-file-advancedcombatlogging) | `1` | `0` stops `/combatlog` from writing the combat log file. `WoWCombatLog.txt` is still written. |
 | | [`advancedCombatLogging`](docs/API.md#combat-log-file-advancedcombatlogging) | `0` | `1` adds the health, power, position and level of units to the combat log file. |
-| | [`advancedCombatLoggingMovement`](docs/API.md#movement-file-advancedcombatloggingmovement) | `0` | `1` writes the movement of all units to a second file while advanced combat logging is on. `/replay` needs this file. |
+| | [`advancedCombatLoggingMovement`](docs/API.md#movement-file-advancedcombatloggingmovement) | `0` | `1` writes the movement of all units to a second file while the combat log file and advanced combat logging are on. `/replay` needs this file. |
 | [Damage meter](docs/API.md#damage-meter-cvars-damagemeterenabled-damagemeterresetonnewinstance) | `damageMeterEnabled` | `0` | `1` turns on the damage meter. While it is `0`, the game counts nothing and the meter window does not load. |
 | | `damageMeterResetOnNewInstance` | `0` | `1` clears the damage meter each time you enter a different instance. |
 | [Stand, dismount and form](docs/API.md#stand-dismount-and-form-settings-autostand-autodismount-autounshift) | `autoStand` | `0` | `1` makes you stand up when you cast, loot or open the flight map while you sit. |

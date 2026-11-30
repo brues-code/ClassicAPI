@@ -458,16 +458,42 @@ end
 -- Network
 -- ---------------------------------------------------------------------------
 
--- Retail's own page (Blizzard_SettingsDefinitions_Shared\Network.lua), with the
--- one control 1.12 can back, and the movement file under it.
+-- Retail's own page (Blizzard_SettingsDefinitions_Shared\Network.lua). Retail
+-- has an Advanced Combat Logging checkbox there; here one dropdown sets the
+-- three cvars the combat log files follow, as each needs the one before it:
+-- classicCombatLogging (the Classic file), advancedCombatLogging (its
+-- advanced data), advancedCombatLoggingMovement (the movement file).
+local COMBAT_LOG_OFF, COMBAT_LOG_STANDARD, COMBAT_LOG_ADVANCED, COMBAT_LOG_MOVEMENT = 0, 1, 2, 3;
+
 local function RegisterNetwork()
 	local category = Settings.RegisterVerticalLayoutCategory(NETWORK_LABEL);
 	Settings.RegisterCategory(category);
 
-	local advanced, advancedInitializer = Settings.SetupCVarCheckbox(category, "advancedCombatLogging", ADVANCED_COMBAT_LOGGING, OPTION_TOOLTIP_ADVANCED_COMBAT_LOGGING);
-	-- The movement file is written only while advanced logging is on.
-	local movement = AddCVarCheckbox(category, "advancedCombatLoggingMovement", CLASSICAPI_LOG_MOVEMENT, CLASSICAPI_LOG_MOVEMENT_TOOLTIP);
-	movement:SetParentInitializer(advancedInitializer, function() return advanced:GetValue(); end);
+	local function GetValue()
+		if ( not C_CVar.GetCVarBool("classicCombatLogging") ) then
+			return COMBAT_LOG_OFF;
+		elseif ( not C_CVar.GetCVarBool("advancedCombatLogging") ) then
+			return COMBAT_LOG_STANDARD;
+		elseif ( not C_CVar.GetCVarBool("advancedCombatLoggingMovement") ) then
+			return COMBAT_LOG_ADVANCED;
+		end
+		return COMBAT_LOG_MOVEMENT;
+	end
+	local function SetValue(value)
+		SetCVar("classicCombatLogging", value >= COMBAT_LOG_STANDARD and "1" or "0");
+		SetCVar("advancedCombatLogging", value >= COMBAT_LOG_ADVANCED and "1" or "0");
+		SetCVar("advancedCombatLoggingMovement", value >= COMBAT_LOG_MOVEMENT and "1" or "0");
+	end
+	local function GetOptions()
+		local container = Settings.CreateControlTextContainer();
+		container:Add(COMBAT_LOG_OFF, CLASSICAPI_CHOICE_OFF, CLASSICAPI_COMBAT_LOG_OFF_TOOLTIP);
+		container:Add(COMBAT_LOG_STANDARD, CLASSICAPI_COMBAT_LOG_STANDARD, CLASSICAPI_COMBAT_LOG_STANDARD_TOOLTIP);
+		container:Add(COMBAT_LOG_ADVANCED, ADVANCED_COMBAT_LOGGING, OPTION_TOOLTIP_ADVANCED_COMBAT_LOGGING);
+		container:Add(COMBAT_LOG_MOVEMENT, CLASSICAPI_COMBAT_LOG_MOVEMENT, CLASSICAPI_LOG_MOVEMENT_TOOLTIP);
+		return container:GetData();
+	end
+	local setting = Settings.RegisterProxySetting(category, "PROXY_CLASSICAPI_COMBAT_LOG_FILE", Settings.VarType.Number, CLASSICAPI_COMBAT_LOG_FILE, COMBAT_LOG_STANDARD, GetValue, SetValue);
+	Settings.CreateDropdown(category, setting, GetOptions, CLASSICAPI_COMBAT_LOG_FILE_TOOLTIP);
 end
 
 -- ---------------------------------------------------------------------------
