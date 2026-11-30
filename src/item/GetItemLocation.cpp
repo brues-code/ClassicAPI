@@ -25,7 +25,7 @@ namespace {
 // 3.80.2 builds an itemLocation return (0x140B3C770 / 0x140A61FA0,
 // lua/MixinTable.h).
 void PushItemLocation(void *L, const Item::Location::ByGUIDResult &found) {
-    Game::Lua::MixinTable::Push(L, "ItemLocationMixin");
+    Game::Lua::MixinTable::Push(L, "ItemLocationMixin", 3);
     if (found.equipmentSlotIndex != 0) {
         Game::Lua::SetFieldNumber(L, "equipmentSlotIndex", found.equipmentSlotIndex);
         return;

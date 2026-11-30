@@ -156,7 +156,7 @@ bool ReadTransmogInfo(void *L, const char *usage, Request &request) {
 }
 
 void PushTransmogInfo(void *L, const Outfit::Appearance &slot, int secondaryAppearanceID) {
-    Game::Lua::MixinTable::Push(L, "ItemTransmogInfoMixin");
+    Game::Lua::MixinTable::Push(L, "ItemTransmogInfoMixin", 3);
     Game::Lua::SetFieldNumber(L, "appearanceID", slot.item);
     Game::Lua::SetFieldNumber(L, "secondaryAppearanceID", secondaryAppearanceID);
     Game::Lua::SetFieldNumber(L, "illusionID", slot.enchant);

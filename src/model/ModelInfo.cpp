@@ -82,7 +82,7 @@ bool IdArg(void *L, const char *usage, bool named, uint32_t &id) {
 // built as 3.80.2 builds its vector3 returns (lua/MixinTable.h).
 void SetFieldVector3D(void *L, const char *key, const Vec3 &v) {
     Game::Lua::PushString(L, key);
-    Game::Lua::MixinTable::Push(L, "Vector3DMixin");
+    Game::Lua::MixinTable::Push(L, "Vector3DMixin", 3);
     Game::Lua::SetFieldNumber(L, "x", v.x);
     Game::Lua::SetFieldNumber(L, "y", v.y);
     Game::Lua::SetFieldNumber(L, "z", v.z);

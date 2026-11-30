@@ -17,6 +17,7 @@
 #include "Offsets.h"
 #include "baselib/Mixin.h"
 #include "lua/Arg.h"
+#include "table/Border.h"
 
 #include <cstdio>
 
@@ -43,7 +44,7 @@ void PushCallerEnvironment(void *L) {
 
 } // namespace
 
-void Push(void *L, const char *name) {
+void Push(void *L, const char *name, int nFields) {
     PushCallerEnvironment(L);
     PushString(L, name);
     RawGet(L, -2);
@@ -57,7 +58,11 @@ void Push(void *L, const char *name) {
         return;
     }
     const int mixin = GetTop(L);
-    NewTable(L);
+    // 3.80.2's lua_createtable(mixin->sizearray, (1 << mixin->lsizenode) +
+    // nFields): the copy and the fields land without a rehash.
+    const void *t = Table::Border::TableAt(L, mixin);
+    CreateTable(L, Read<int>(t, Offsets::OFF_LUA_TABLE_SIZEARRAY),
+                (1 << Read<uint8_t>(t, Offsets::OFF_LUA_TABLE_LSIZENODE)) + nFields);
     BaseLib::Mixin::Into(L, mixin + 1, mixin);
     Remove(L, mixin);
 }
@@ -66,7 +71,7 @@ void PushColor(void *L, uint32_t argb) {
     const auto channel = [argb](int shift) {
         return static_cast<float>((argb >> shift) & 0xFF) * (1.0f / 255.0f);
     };
-    Push(L, "ColorMixin");
+    Push(L, "ColorMixin", 4);
     SetFieldNumber(L, "r", channel(16));
     SetFieldNumber(L, "g", channel(8));
     SetFieldNumber(L, "b", channel(0));
