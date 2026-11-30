@@ -6,17 +6,11 @@
 --     arg[1..arg.n] via getn — this build's unpack ignores explicit i/j
 --     args, so the count must live in the table's `.n`.
 --   - Lua 5.0 has no `#` operator; use table.getn().
---   - 5.0's xpcall is strictly (f, handler) — no trailing args. We wrap
---     the script call in a local closure that captures frame + arg.
 
 function ExecuteFrameScript(frame, scriptName, ...)
 	local script = frame:GetScript(scriptName);
 	if script then
-		local args = arg;
-		local function invoke()
-			return script(frame, unpack(args));
-		end
-		xpcall(invoke, CallErrorHandler);
+		xpcall(script, CallErrorHandler, frame, ...);
 	end
 end
 

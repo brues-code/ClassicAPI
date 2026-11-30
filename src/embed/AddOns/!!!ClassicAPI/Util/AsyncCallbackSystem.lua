@@ -30,9 +30,11 @@ function AsyncCallbackSystemMixin:Init(apiType)
 	self.api = permittedAPI[apiType];
 
 	self:SetScript("OnEvent",
-		function(self, event, ...)
+		-- Named parameters instead of retail's `...`: Lua 5.0 builds an arg
+		-- table per call to a function that reads it, and these events come
+		-- in bursts (bag scans, tooltips).
+		function(self, event, id, success)
 			if event == self.api.event then
-				local id, success = ...;
 				if success or apiType == AsyncCallbackAPIType.ASYNC_ITEM then
 					self:FireCallbacks(id, success);
 				else

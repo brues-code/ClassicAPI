@@ -206,6 +206,12 @@ function SecondsFormatterMixin:FormatMillseconds(millseconds, abbreviation)
 	return self:Format(millseconds/1000, abbreviation);
 end
 
+-- Format's unit counts. Retail makes a new table per call; Lua 5.0's
+-- collector is stop-the-world and timer text formats every frame, so one
+-- table is reused. Format never runs inside itself, and every key is reset
+-- before use.
+local s_intervalUnits = {};
+
 function SecondsFormatterMixin:Format(seconds, abbreviation)
 	if (seconds == nil) then
 		return "";
@@ -242,7 +248,7 @@ function SecondsFormatterMixin:Format(seconds, abbreviation)
 	local desiredCount = self:GetDesiredUnitCount(seconds);
 	local convertToLower = self.convertToLower;
 
-	local intervalUnits = {};
+	local intervalUnits = s_intervalUnits;
 	for interval, value in pairs(SecondsFormatter.Interval) do
 		intervalUnits[value] = 0;
 	end

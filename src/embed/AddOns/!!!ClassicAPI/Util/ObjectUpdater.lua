@@ -1,4 +1,7 @@
 -- Backport of retail's Blizzard_SharedXMLBase/ObjectUpdater.lua.
+-- One difference: the ticker's callback is GenerateFlatClosure, not
+-- GenerateClosure. Advance takes no arguments, and the flat closure reads no
+-- `...`, so it builds no Lua 5.0 `arg` table on each of its 100 fires a second.
 
 local States = EnumUtil.MakeEnum("Ready", "Begin", "Update", "End");
 
@@ -9,7 +12,7 @@ function ObjectUpdaterMixin:Init(data, updateFunc, isCompleteFunc, finishFunc)
 	self:SetIsCompleteFunction(isCompleteFunc);
 	self:SetFinishFunction(finishFunc);
 	self.state = States.Begin;
-	self.ticker = C_Timer.NewTicker(0.01, GenerateClosure(self.Advance, self));
+	self.ticker = C_Timer.NewTicker(0.01, GenerateFlatClosure(self.Advance, self));
 end
 
 function ObjectUpdaterMixin:SetUpdateFunction(updateFunc)

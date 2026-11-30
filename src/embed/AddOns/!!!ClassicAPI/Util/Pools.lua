@@ -6,6 +6,12 @@
 --   - 1.12 has no CreateForbiddenFrame, so a pool asked for forbidden frames
 --     makes normal ones. It has no CreateActor, so an actor pool errors when
 --     it creates an object.
+--   - Lua 5.0 builds an `arg` table for every call to a function that reads
+--     `...`, and its collector is stop-the-world, so the per-call paths
+--     avoid it: Release calls assertsafe only when the object is not active,
+--     the collections' GetOrCreatePool take named arguments and pack
+--     them only to make a pool, and the secure collection's GetNumActive
+--     sums in a loop instead of through a SecureNumber and ExecuteRange.
 
 local SpecializeFrameWithMixins = FrameUtil.SpecializeFrameWithMixins;
 local CreateSecureMap = SecureTypes.CreateSecureMap;
@@ -94,7 +100,7 @@ function ObjectPoolBaseMixin:Release(object, canFailToFindObject)
 	all the pools until it is found. A separate assert in pool collections accounts for
 	the case where the object was not found in any pool.
 	]]--
-	if not canFailToFindObject then
+	if not canFailToFindObject and not active then
 		assertsafe(active, GetObjectIsInvalidMsg, object, self);
 	end
 
@@ -439,16 +445,12 @@ function SecurePoolCollectionMixin:Init(proxy)
 	self.pools = CreateSecureMap();
 end
 
-do
-	local function Accumulate(poolKey, pool, total)
-		total:Add(pool:GetNumActive());
+function SecurePoolCollectionMixin:GetNumActive()
+	local total = 0;
+	for poolKey, pool in self.pools:Enumerate() do
+		total = total + pool:GetNumActive();
 	end
-
-	function SecurePoolCollectionMixin:GetNumActive()
-		local total = CreateSecureNumber();
-		self.pools:ExecuteRange(Accumulate, total);
-		return total:GetValue();
-	end
+	return total;
 end
 
 function SecurePoolCollectionMixin:SetPool(poolKey, pool)
@@ -636,8 +638,12 @@ function FramePoolCollectionConverterMixin:CreatePoolKeyFromPoolArgs(args)
 	return securecallfunction(SecureCreatePoolKeyFromPoolArgs, args);
 end
 
-function FramePoolCollectionConverterMixin:GetOrCreatePool(...)
-	local args = FramePoolCollection_ArgsToTable(...);
+function FramePoolCollectionConverterMixin:GetOrCreatePool(frameType, parent, template, resetFunc, forbidden, specialization, capacity)
+	local pool = self:GetPoolByKey(securecallfunction(GetPoolKey, template, specialization));
+	if pool ~= nil then
+		return pool, false;
+	end
+	local args = FramePoolCollection_ArgsToTable(frameType, parent, template, resetFunc, forbidden, specialization, capacity);
 	return SecurePoolCollectionMixin.GetOrCreatePoolWithArgs(self, args);
 end
 
@@ -707,8 +713,12 @@ local function FontStringPoolCollection_ArgsToTable(parent, layer, subLayer, tem
 	return args;
 end
 
-function SecureFontStringPoolCollectionMixin:GetOrCreatePool(...)
-	local args = FontStringPoolCollection_ArgsToTable(...)
+function SecureFontStringPoolCollectionMixin:GetOrCreatePool(parent, layer, subLayer, template, resetFunc, capacity)
+	local pool = self:GetPoolByKey(template);
+	if pool ~= nil then
+		return pool, false;
+	end
+	local args = FontStringPoolCollection_ArgsToTable(parent, layer, subLayer, template, resetFunc, capacity);
 	return SecurePoolCollectionMixin.GetOrCreatePoolWithArgs(self, args);
 end
 
@@ -778,9 +788,11 @@ do
 		return poolCollection:CreatePool(...):ToProxy();
 	end
 
-	function PoolCollectionProxyMixin:GetOrCreatePool(...)
+	-- Fixed arity instead of `...` (no arg table per call): every collection's
+	-- GetOrCreatePool takes at most seven arguments.
+	function PoolCollectionProxyMixin:GetOrCreatePool(a1, a2, a3, a4, a5, a6, a7)
 		local poolCollection = Proxies:ToPrivate(self);
-		return poolCollection:GetOrCreatePool(...):ToProxy();
+		return poolCollection:GetOrCreatePool(a1, a2, a3, a4, a5, a6, a7):ToProxy();
 	end
 
 	local function CreatePoolCollectionInstance(collectionMixin)

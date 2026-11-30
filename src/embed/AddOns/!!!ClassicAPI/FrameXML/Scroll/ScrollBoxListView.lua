@@ -1,6 +1,11 @@
 -- Backport of retail's Blizzard_SharedXML/Shared/Scroll/ScrollBoxListView.lua.
--- The one difference: wipe is ClassicAPI.wipe, so an addon's own global
--- wipe cannot replace it.
+-- Differences: wipe is ClassicAPI.wipe, so an addon's own global wipe
+-- cannot replace it. Lua 5.0 allocates each closure and its collector is
+-- stop-the-world, so SortFrames' comparator is made once instead of per call,
+-- and AssignAccessors gives a frame shared accessor functions that read its
+-- view, element data and order index from fields (scrollBoxView,
+-- scrollBoxElementData, scrollBoxOrderIndex) instead of six new closures over
+-- them each time a frame is acquired.
 
 local wipe = ClassicAPI.wipe;
 
@@ -72,6 +77,31 @@ function ScrollBoxListViewMixin:GetFirstTemplateInfo()
 	return infos[next(infos)];
 end
 
+-- The accessors AssignAccessors gives a frame (see the top of this file).
+local function ScrollBoxFrame_GetData(frame)
+	return frame.scrollBoxView:TranslateElementDataToUnderlyingData(frame.scrollBoxElementData);
+end
+
+local function ScrollBoxFrame_GetElementData(frame)
+	return frame.scrollBoxElementData;
+end
+
+local function ScrollBoxFrame_GetElementDataIndex(frame)
+	return frame.scrollBoxView:FindElementDataIndex(frame.scrollBoxElementData);
+end
+
+local function ScrollBoxFrame_ElementDataMatches(frame, elementData)
+	return frame:GetElementData() == elementData;
+end
+
+local function ScrollBoxFrame_GetOrderIndex(frame)
+	return frame.scrollBoxOrderIndex;
+end
+
+local function ScrollBoxFrame_SetOrderIndex(frame, orderIndex)
+	frame.scrollBoxOrderIndex = orderIndex;
+end
+
 function ScrollBoxListViewMixin:AssignAccessors(frame, elementData)
 	--[[
 	Provides an accessor to the underlying data. If the elements in your data provider
@@ -82,38 +112,22 @@ function ScrollBoxListViewMixin:AssignAccessors(frame, elementData)
 	since nearly all of these cases pertain to linear view, the return result is the same.
 	]]--
 
-	local view = self;
+	frame.scrollBoxView = self;
+	frame.scrollBoxElementData = elementData;
+	frame.scrollBoxOrderIndex = 1;
 
-	frame.GetData = function(self)
-		return view:TranslateElementDataToUnderlyingData(elementData);
-	end
+	frame.GetData = ScrollBoxFrame_GetData;
 
 	--[[
 	Should always return the data stored in the data provider. Views require this function
 	to relate data provider elements with their frame counterpart. This elementData could be
 	the same as the underlying data, or it could be a tree node.
 	]]--
-	frame.GetElementData = function(self)
-		return elementData;
-	end;
-
-	frame.GetElementDataIndex = function(self)
-		return view:FindElementDataIndex(elementData);
-	end;
-
-	frame.ElementDataMatches = function(self, elementData)
-		return self:GetElementData() == elementData;
-	end;
-
-	local index = 1;
-	frame.GetOrderIndex = function(self)
-		return index;
-	end;
-
-	frame.SetOrderIndex = function(self, orderIndex)
-		index = orderIndex;
-	end;
-
+	frame.GetElementData = ScrollBoxFrame_GetElementData;
+	frame.GetElementDataIndex = ScrollBoxFrame_GetElementDataIndex;
+	frame.ElementDataMatches = ScrollBoxFrame_ElementDataMatches;
+	frame.GetOrderIndex = ScrollBoxFrame_GetOrderIndex;
+	frame.SetOrderIndex = ScrollBoxFrame_SetOrderIndex;
 end
 
 function ScrollBoxListViewMixin:UnassignAccessors(frame)
@@ -123,6 +137,9 @@ function ScrollBoxListViewMixin:UnassignAccessors(frame)
 	frame.ElementDataMatches = nil;
 	frame.GetOrderIndex = nil;
 	frame.SetOrderIndex = nil;
+	frame.scrollBoxView = nil;
+	frame.scrollBoxElementData = nil;
+	frame.scrollBoxOrderIndex = nil;
 end
 
 function ScrollBoxListViewMixin:Flush()
@@ -750,10 +767,12 @@ function ScrollBoxListViewMixin:ValidateDataRange(scrollBox)
 	return false;
 end
 
+local function CompareOrderIndex(lhs, rhs)
+	return lhs:GetOrderIndex() < rhs:GetOrderIndex();
+end
+
 function ScrollBoxListViewMixin:SortFrames()
-	table.sort(self:GetFrames(), function(lhs, rhs)
-		return lhs:GetOrderIndex() < rhs:GetOrderIndex();
-	end);
+	table.sort(self:GetFrames(), CompareOrderIndex);
 end
 
 function ScrollBoxListViewMixin:SetInvalidationReason(invalidationReason)

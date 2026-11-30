@@ -189,15 +189,25 @@ local function SetAura(button, aura, size, time)
 end
 
 local function HideAuras(kind, from)
-	for i = from, #(auraButtons[kind] or {}) do
-		auraButtons[kind][i]:Hide();
+	local buttons = auraButtons[kind];
+	if not buttons then
+		return;
+	end
+	for i = from, #buttons do
+		buttons[i]:Hide();
 	end
 end
+
+-- SetAuras' lists, emptied on each call: it runs for each unit on each frame,
+-- and Lua 5.0's collector is stop-the-world.
+local shownBuffs, shownDebuffs = {}, {};
 
 -- The unit's buffs and debuffs under the frame, in TargetDebuffButton_Update's
 -- rows: the buffs, then the debuffs below them.
 local function SetAuras(u, time, targetShown)
-	local buffs, debuffs = {}, {};
+	local buffs, debuffs = shownBuffs, shownDebuffs;
+	ClassicAPI.wipe(buffs);
+	ClassicAPI.wipe(debuffs);
 	for _, aura in ipairs(C_CombatLogReplay.GetUnitAuras(u.index, time)) do
 		if aura.isHidden then
 			-- Not one UnitBuff or UnitDebuff lists.

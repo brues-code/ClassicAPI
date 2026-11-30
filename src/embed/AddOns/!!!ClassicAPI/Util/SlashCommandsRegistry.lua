@@ -585,6 +585,20 @@ local CastSequenceManager;
 local CastSequenceTable = {};
 local CastSequenceFreeList = {};
 
+-- Parses of sequences the macro display asked about before they ever ran.
+-- The display polls several times a second, and a parse builds about six
+-- tables, which Lua 5.0's stop-the-world collector pays for in hitches. A
+-- parse reads the bags (an action is an item when you carry it), so a bag
+-- or equipment change drops them; execution never reads this table, so a
+-- first cast still parses at the moment it runs.
+local CastSequencePreview = {};
+local castSequencePreviewFrame = CreateFrame("Frame");
+castSequencePreviewFrame:RegisterEvent("BAG_UPDATE");
+castSequencePreviewFrame:RegisterEvent("UNIT_INVENTORY_CHANGED");
+castSequencePreviewFrame:SetScript("OnEvent", function()
+	ClassicAPI.wipe(CastSequencePreview);
+end);
+
 -- Cleared by the command-surrender pass at the bottom of this file if another
 -- addon owns `/castsequence`. Our table only advances while OUR handler runs,
 -- so once the command is theirs every index we hold is frozen at step one --
@@ -846,11 +860,12 @@ function QueryCastSequence(sequence)
 		end
 		item, spell = entry.items[index], entry.spells[index];
 	else
-		entry = CastSequenceFreeList[sequence];
+		entry = CastSequenceFreeList[sequence] or CastSequencePreview[sequence];
 		if ( not entry ) then
 			-- Never used yet: parse it so the icon shows step one instead of
 			-- the question mark, but do not make it live.
 			entry = ParseCastSequence(sequence);
+			CastSequencePreview[sequence] = entry;
 		end
 		item, spell = entry.items[index], entry.spells[index];
 	end

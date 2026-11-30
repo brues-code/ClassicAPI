@@ -14,15 +14,18 @@ TableUtil.Constants =
 	IsIndexTable = true,
 };
 
-function ipairs_reverse(table)
-	local function Enumerator(table, index)
-		index = index - 1;
-		local value = table[index];
-		if value ~= nil then
-			return index, value;
-		end
+-- The enumerator captures nothing, so it is made once rather than per call
+-- (retail's is local to ipairs_reverse; Lua 5.0 allocates each closure).
+local function ReverseEnumerator(table, index)
+	index = index - 1;
+	local value = table[index];
+	if value ~= nil then
+		return index, value;
 	end
-	return Enumerator, table, #table + 1;
+end
+
+function ipairs_reverse(table)
+	return ReverseEnumerator, table, #table + 1;
 end
 
 function CreateTableEnumerator(tbl, minIndex, maxIndex)
