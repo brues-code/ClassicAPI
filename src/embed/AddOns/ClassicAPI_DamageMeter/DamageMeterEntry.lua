@@ -10,6 +10,9 @@
 --     on the icon's frame, with mouse motion on and clicks left to the entry.
 --     The tooltip's owner is that frame too: 1.12's SetOwner takes a frame.
 --   - Camelot\DamageMeterEntryOverrides.lua is not ported (Camelot game type).
+--   - A spell entry makes its icon's scripts once per frame instead of on
+--     every Init: the source window re-inits every frame in combat, and Lua
+--     5.0's collector is stop-the-world.
 
 DamageMeterEntryMixin = {};
 
@@ -646,6 +649,10 @@ function DamageMeterSpellEntryMixin:Init(combatSpell)
 	DamageMeterEntryMixin.Init(self, combatSpell);
 
 	-- ClassicAPI: the scripts are on the icon's frame (see the top of this file).
+	if self.iconScriptsSet then
+		return;
+	end
+	self.iconScriptsSet = true;
 	self.Icon:SetMouseMotionEnabled(true);
 	self.Icon:SetScript("OnEnter", function()
 		if self.spellID then

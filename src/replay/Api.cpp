@@ -685,7 +685,7 @@ DamageMeter::View MeterView(void *L) {
 
 int __fastcall Script_GetDamageMeterSession(void *L) {
     const int type = static_cast<int>(Lua::CheckNumber(L, 1));
-    DamageMeter::Tables::PushCombatSession(L, MeterView(L), type);
+    DamageMeter::Tables::PushCombatSession(L, MeterView(L), type, 3);
     return 1;
 }
 
@@ -694,7 +694,7 @@ int __fastcall Script_GetDamageMeterSessionSource(void *L) {
     const char *guid = Lua::Type(L, 3) == Lua::TYPE_STRING ? Lua::ToString(L, 3) : nullptr;
     const uint32_t creatureID =
         Lua::IsNumber(L, 4) ? static_cast<uint32_t>(Lua::ToNumber(L, 4)) : 0;
-    DamageMeter::Tables::PushCombatSessionSource(L, MeterView(L), type, guid, creatureID);
+    DamageMeter::Tables::PushCombatSessionSource(L, MeterView(L), type, guid, creatureID, 5);
     return 1;
 }
 
@@ -1171,7 +1171,7 @@ const Game::Doc::Function kGetTimeOfDay{
 
 const Game::Doc::Field kMeterSessionArgs[] = {
     Req("type", "DamageMeterType"),
-    Req("time", "number", "Seconds from the replay's start."),
+    Req("time", "number", "Seconds from the replay's start."),    Opt("buf", "table", nullptr, "A table from an earlier call to refill, as C_DamageMeter's buf."),
 };
 const Game::Doc::Field kMeterSessionRets[] = {
     Req("session", "DamageMeterCombatSession"),
@@ -1185,7 +1185,7 @@ const Game::Doc::Field kMeterSourceArgs[] = {
     Req("type", "DamageMeterType"),
     Req("time", "number", "Seconds from the replay's start."),
     Opt("sourceGUID", "WOWGUID", nullptr, "A player's or a pet's GUID, as the session's source gives it."),
-    Opt("sourceCreatureID", "number", nullptr, "A creature's ID, as the session's source gives it."),
+    Opt("sourceCreatureID", "number", nullptr, "A creature's ID, as the session's source gives it."),    Opt("buf", "table", nullptr, "A table from an earlier call to refill, as C_DamageMeter's buf."),
 };
 const Game::Doc::Field kMeterSourceRets[] = {
     Req("sessionSource", "DamageMeterCombatSessionSource"),

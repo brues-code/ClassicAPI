@@ -10,6 +10,14 @@
 --     Numbers and Visibility settings instead (DamageMeterSystem.lua).
 --   - Moving or resizing a window saves its place and size through the owner
 --     (DamageMeterMixin:SaveSessionWindowPosition).
+--   - Lua 5.0's collector is stop-the-world, and in combat the window
+--     refreshes every frame, so a refresh allocates nothing once the window
+--     has drawn: the session is read into one table per window (the
+--     ClassicAPI `buf` argument of C_DamageMeter.GetCombatSession*, which
+--     also refills each source table), a refresh that keeps the source count
+--     updates the shown data provider in place instead of building one to
+--     compare, each entry's OnClick is made once per frame, and the session
+--     timer formats only when its whole second changes.
 
 local DAMAGE_METER_CATEGORIES = {
 	{ name = DAMAGE_METER_CATEGORY_DAMAGE; types = {Enum.DamageMeterType.DamageDone, Enum.DamageMeterType.Dps, Enum.DamageMeterType.DamageTaken, Enum.DamageMeterType.AvoidableDamageTaken, Enum.DamageMeterType.EnemyDamageTaken}; },
@@ -203,9 +211,8 @@ function DamageMeterSessionWindowMixin:OnHide()
 	self:HideSourceWindow();
 end
 
-function DamageMeterSessionWindowMixin:OnEvent(event, ...)
+function DamageMeterSessionWindowMixin:OnEvent(event, type, sessionID)
 	if event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" then
-		local type, sessionID = ...;
 		if self:GetDamageMeterType() == type then
 			-- Two events are always dispatched: one for the overall session (with no sessionID) and one for
 			-- the current session with its sessionID. The window should only ever process one of them to avoid
@@ -336,12 +343,18 @@ end
 function DamageMeterSessionWindowMixin:InitEntry(frame, elementData)
 	frame:Init(elementData);
 
-	frame:SetScript("OnClick", function(button, mouseButtonName)
-		if mouseButtonName == "LeftButton" or mouseButtonName == "RightButton" then
-			local sticky = IsShiftKeyDown();
-			self:ShowSourceWindow(elementData, sticky);
-		end
-	end);
+	-- ClassicAPI: the script is made once per frame (frames stay with their
+	-- window) and reads the entry's data from the frame.
+	frame.sessionWindowElementData = elementData;
+	if not frame.sessionWindowOnClick then
+		frame.sessionWindowOnClick = function(button, mouseButtonName)
+			if mouseButtonName == "LeftButton" or mouseButtonName == "RightButton" then
+				local sticky = IsShiftKeyDown();
+				self:ShowSourceWindow(frame.sessionWindowElementData, sticky);
+			end
+		end;
+	end
+	frame:SetScript("OnClick", frame.sessionWindowOnClick);
 end
 
 function DamageMeterSessionWindowMixin:InitializeScrollBoxPadding(view)
@@ -608,15 +621,24 @@ function DamageMeterSessionWindowMixin:GetCombatSession()
 
 	local sessionType = self:GetSessionType();
 	if sessionType then
-		return C_DamageMeter.GetCombatSessionFromType(sessionType, damageMeterType);
+		return C_DamageMeter.GetCombatSessionFromType(sessionType, damageMeterType, self:GetCombatSessionBuffer());
 	end
 
 	local sessionID = self:GetSessionID();
 	if sessionID then
-		return C_DamageMeter.GetCombatSessionFromID(sessionID, damageMeterType);
+		return C_DamageMeter.GetCombatSessionFromID(sessionID, damageMeterType, self:GetCombatSessionBuffer());
 	end
 
 	return nil;
+end
+
+-- ClassicAPI: the table GetCombatSession reads the session into, refilled
+-- by every read (see the top of this file).
+function DamageMeterSessionWindowMixin:GetCombatSessionBuffer()
+	if not self.combatSessionBuffer then
+		self.combatSessionBuffer = {};
+	end
+	return self.combatSessionBuffer;
 end
 
 -- ClassicAPI: with GetCombatSession, the only places the window reads
@@ -649,12 +671,13 @@ function DamageMeterSessionWindowMixin:SuppressValuePerSecond()
 	return DAMAGE_METER_TYPE_SUPPRESS_VALUE_PER_SECOND[damageMeterType];
 end
 
-function DamageMeterSessionWindowMixin:BuildDataProvider(combatSession)
-	combatSession = combatSession or self:GetCombatSession();
+local NO_COMBAT_SOURCES = {};
 
+-- ClassicAPI: BuildDataProvider's loop, which readies each source for its
+-- entry. Returns the sources, for a new data provider or the shown one.
+function DamageMeterSessionWindowMixin:PrepareCombatSources(combatSession)
 	local sourceWindow = self:GetSourceWindow();
-	local dataProvider = CreateDataProvider();
-	local combatSources = combatSession and combatSession.combatSources or {};
+	local combatSources = combatSession and combatSession.combatSources or NO_COMBAT_SOURCES;
 	local maxAmount = combatSession and combatSession.maxAmount or 0;
 	local sessionTotalAmount = combatSession and combatSession.totalAmount or 0;
 	local hadLocalPlayerIndex = self.localPlayerIndex ~= nil;
@@ -692,15 +715,18 @@ function DamageMeterSessionWindowMixin:BuildDataProvider(combatSession)
 		combatSource.suppressIcon = suppressIcon;
 		combatSource.suppressValuePerSecond = suppressValuePerSecond;
 		combatSource.damageMeterType = damageMeterType;
-
-		dataProvider:Insert(combatSource);
 	end
 
 	if hadLocalPlayerIndex and self.localPlayerIndex == nil then
 		self:HideLocalPlayerEntry();
 	end
 
-	return dataProvider;
+	return combatSources;
+end
+
+function DamageMeterSessionWindowMixin:BuildDataProvider(combatSession)
+	combatSession = combatSession or self:GetCombatSession();
+	return CreateDataProvider(self:PrepareCombatSources(combatSession));
 end
 
 function DamageMeterSessionWindowMixin:ShowLocalPlayerEntry(earlierInList)
@@ -770,13 +796,15 @@ function DamageMeterSessionWindowMixin:OnScrollBoxScroll()
 	self:EnsureLocalPlayerPresent();
 end
 
-function DamageMeterSessionWindowMixin:UpdateExistingDataProvider(dataProvider)
+-- ClassicAPI: takes the readied sources instead of a data provider built
+-- from them, so a refresh that keeps the count builds none.
+function DamageMeterSessionWindowMixin:UpdateExistingDataProvider(combatSources)
 	local currentProvider = self:GetScrollBox():GetDataProvider();
 	if not currentProvider then
 		return false;
 	end
 
-	if currentProvider:GetSize() ~= dataProvider:GetSize() then
+	if currentProvider:GetSize() ~= #combatSources then
 		return false;
 	end
 
@@ -786,29 +814,31 @@ function DamageMeterSessionWindowMixin:UpdateExistingDataProvider(dataProvider)
 	for i = 1, currentProvider:GetSize() do
 		-- Some fields of the new table could be nil that aren't nil in the current table.
 		-- Check for self assignment so the new table isn't wiped. It's possible that the new and old elements
-		-- are pointers to the same element.
-		if currentProvider.collection[i] ~= dataProvider.collection[i] then
+		-- are pointers to the same element (always, with the refilled session table).
+		if currentProvider.collection[i] ~= combatSources[i] then
 			table.wipe(currentProvider.collection[i]);
+			Mixin(currentProvider.collection[i], combatSources[i]);
 		end
-
-		Mixin(currentProvider.collection[i], dataProvider.collection[i]);
 	end
 
-	self:GetScrollBox():ForEachFrame(function(frame, elementData)
-		self:InitEntry(frame, elementData);
-	end);
+	if not self.reinitEntry then
+		self.reinitEntry = function(frame, elementData)
+			self:InitEntry(frame, elementData);
+		end;
+	end
+	self:GetScrollBox():ForEachFrame(self.reinitEntry);
 
 	return true;
 end
 
 function DamageMeterSessionWindowMixin:Refresh(retainScrollPosition)
 	local combatSession = self:GetCombatSession();
-	local dataProvider = self:BuildDataProvider(combatSession);
+	local combatSources = self:PrepareCombatSources(combatSession);
 
 	-- Only completely rebuild the data provider if necessary. Avoid rebuilding it on basic updates
 	-- to the internal data as that results in a lot of unnecessary work.
-	if not retainScrollPosition or not self:UpdateExistingDataProvider(dataProvider) then
-		self:GetScrollBox():SetDataProvider(dataProvider, retainScrollPosition);
+	if not retainScrollPosition or not self:UpdateExistingDataProvider(combatSources) then
+		self:GetScrollBox():SetDataProvider(CreateDataProvider(combatSources), retainScrollPosition);
 	end
 
 	self:EnsureLocalPlayerPresent();
@@ -977,9 +1007,15 @@ end
 
 function DamageMeterSessionWindowMixin:SetSessionDuration(durationSeconds)
 	if durationSeconds and durationSeconds ~= 0 then
+		-- ClassicAPI: the timer runs every frame; format only on a new second.
+		if durationSeconds == self.shownSessionDuration then
+			return;
+		end
+		self.shownSessionDuration = durationSeconds;
 		local timerText = ("[%s] "):format(SecondsToClock(durationSeconds));
 		self:GetSessionTimerFontString():SetText(timerText);
 	else
+		self.shownSessionDuration = nil;
 		self:GetSessionTimerFontString():SetText("");
 	end
 end

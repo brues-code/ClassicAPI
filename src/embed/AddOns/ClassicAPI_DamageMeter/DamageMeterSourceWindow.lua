@@ -1,6 +1,12 @@
--- Backport of retail's Blizzard_DamageMeter/DamageMeterSourceWindow.lua,
--- unchanged. GetCombatSessionSource is the only place the window reads
--- C_DamageMeter's data, so a window that shows other data overrides it.
+-- Backport of retail's Blizzard_DamageMeter/DamageMeterSourceWindow.lua.
+-- GetCombatSessionSource is the only place the window reads C_DamageMeter's
+-- data, so a window that shows other data overrides it.
+--
+-- One difference: Lua 5.0's collector is stop-the-world, and in combat the
+-- window refreshes every frame, so the source is read into one table (the
+-- ClassicAPI `buf` argument, which also refills each spell's table), and a
+-- refresh that keeps the spell count updates the shown data provider in place
+-- instead of building a new one.
 
 DamageMeterSourceWindowMixin = {};
 
@@ -82,7 +88,8 @@ end
 
 function DamageMeterSourceWindowMixin:InitializeScrollBox()
 	local view = CreateScrollBoxListLinearView();
-	view:SetElementInitializer("DamageMeterSpellEntryTemplate", function(frame, elementData)
+	-- ClassicAPI: kept, so an in-place refresh can run it again.
+	self.initEntry = function(frame, elementData)
 		frame:Init(elementData);
 		frame:SetUseClassColor(self:ShouldUseClassColor());
 		frame:SetBarHeight(self:GetBarHeight());
@@ -90,7 +97,8 @@ function DamageMeterSourceWindowMixin:InitializeScrollBox()
 		frame:SetShowBarIcons(self:ShouldShowBarIcons());
 		frame:SetStyle(self:GetStyle());
 		frame:SetBackgroundAlpha(self:GetBackgroundAlpha());
-	end);
+	end;
+	view:SetElementInitializer("DamageMeterSpellEntryTemplate", self.initEntry);
 
 	self:InitializeScrollBoxPadding(view);
 	ScrollUtil.InitScrollBoxListWithScrollBar(self:GetScrollBox(), self:GetScrollBar(), view);
@@ -162,44 +170,80 @@ function DamageMeterSourceWindowMixin:GetCombatSessionSource()
 
 	local sessionType = self:GetSessionType();
 	if sessionType then
-		return C_DamageMeter.GetCombatSessionSourceFromType(sessionType, damageMeterType, self.sourceGUID, self.sourceCreatureID);
+		return C_DamageMeter.GetCombatSessionSourceFromType(sessionType, damageMeterType, self.sourceGUID, self.sourceCreatureID, self:GetCombatSessionSourceBuffer());
 	end
 
 	local sessionID = self:GetSessionID();
 	if sessionID then
-		return C_DamageMeter.GetCombatSessionSourceFromID(sessionID, damageMeterType, self.sourceGUID, self.sourceCreatureID);
+		return C_DamageMeter.GetCombatSessionSourceFromID(sessionID, damageMeterType, self.sourceGUID, self.sourceCreatureID, self:GetCombatSessionSourceBuffer());
 	end
 
 	return nil;
+end
+
+-- ClassicAPI: the table GetCombatSessionSource reads into, refilled by every
+-- read (see the top of this file).
+function DamageMeterSourceWindowMixin:GetCombatSessionSourceBuffer()
+	if not self.combatSessionSourceBuffer then
+		self.combatSessionSourceBuffer = {};
+	end
+	return self.combatSessionSourceBuffer;
 end
 
 function DamageMeterSourceWindowMixin:ShowsValuePerSecondAsPrimary()
 	return self.showsValuePerSecondAsPrimary == true;
 end
 
-function DamageMeterSourceWindowMixin:BuildDataProvider()
+local NO_COMBAT_SPELLS = {};
+
+-- ClassicAPI: BuildDataProvider's loop, which readies each spell for its
+-- entry. Returns the spells, for a new data provider or the shown one.
+function DamageMeterSourceWindowMixin:PrepareCombatSpells()
 	local combatSessionSource = self:GetCombatSessionSource();
-	local combatSpells = combatSessionSource and combatSessionSource.combatSpells or {};
+	local combatSpells = combatSessionSource and combatSessionSource.combatSpells or NO_COMBAT_SPELLS;
 	local maxAmount = combatSessionSource and combatSessionSource.maxAmount or 0;
 	local sessionTotalAmount = combatSessionSource and combatSessionSource.totalAmount or 0;
 	local showsValuePerSecondAsPrimary = self:ShowsValuePerSecondAsPrimary();
 
-	local dataProvider = CreateDataProvider();
 	for i, combatSpell in ipairs(combatSpells) do
 		combatSpell.classFilename = self.classFilename;
 		combatSpell.maxAmount = maxAmount;
 		combatSpell.sessionTotalAmount = sessionTotalAmount;
 		combatSpell.index = i;
 		combatSpell.showsValuePerSecondAsPrimary = showsValuePerSecondAsPrimary;
-
-		dataProvider:Insert(combatSpell);
 	end
 
-	return dataProvider;
+	return combatSpells;
+end
+
+function DamageMeterSourceWindowMixin:BuildDataProvider()
+	return CreateDataProvider(self:PrepareCombatSpells());
+end
+
+-- ClassicAPI: when the shown data provider holds these same spells (the
+-- refilled source table keeps each spell's table at its index), its frames
+-- only need their data again.
+function DamageMeterSourceWindowMixin:UpdateExistingDataProvider(combatSpells)
+	local currentProvider = self:GetScrollBox():GetDataProvider();
+	if not currentProvider or currentProvider:GetSize() ~= #combatSpells then
+		return false;
+	end
+
+	for i = 1, #combatSpells do
+		if currentProvider.collection[i] ~= combatSpells[i] then
+			return false;
+		end
+	end
+
+	self:GetScrollBox():ForEachFrame(self.initEntry);
+	return true;
 end
 
 function DamageMeterSourceWindowMixin:Refresh(retainScrollPosition)
-	self:GetScrollBox():SetDataProvider(self:BuildDataProvider(), retainScrollPosition);
+	local combatSpells = self:PrepareCombatSpells();
+	if not retainScrollPosition or not self:UpdateExistingDataProvider(combatSpells) then
+		self:GetScrollBox():SetDataProvider(CreateDataProvider(combatSpells), retainScrollPosition);
+	end
 end
 
 function DamageMeterSourceWindowMixin:EnumerateEntryFrames()
