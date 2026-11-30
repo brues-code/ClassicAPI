@@ -568,6 +568,29 @@ void SetFieldBool(void *L, const char *key, bool value) {
     SetTable(L, -3);
 }
 
+bool PushOutTable(void *L, int idx) {
+    if (Type(L, idx) == TYPE_TABLE) {
+        PushValue(L, idx);
+        return true;
+    }
+    NewTable(L);
+    return false;
+}
+
+void ClearArrayFrom(void *L, int idx, int first) {
+    if (idx < 0 && idx > REGISTRY_INDEX)
+        idx = GetTop(L) + idx + 1; // absolute, so the pushes below can't skew it
+    for (int k = first;; ++k) {
+        RawGetI(L, idx, k);
+        const bool hole = Type(L, -1) == TYPE_NIL;
+        SetTop(L, -2);
+        if (hole)
+            return;
+        PushNil(L);
+        RawSetI(L, idx, k);
+    }
+}
+
 void SetFieldNil(void *L, const char *key) {
     PushString(L, key);
     PushNil(L);

@@ -95,18 +95,7 @@ void SetList(void *L, const char *key, int &ref, const uint32_t *ids, int count)
         Game::Lua::PushNumber(L, static_cast<double>(ids[i]));
         Game::Lua::RawSet(L, -3);
     }
-    // Clear what lies past the new end: a longer earlier list, or anything a
-    // handler appended.
-    for (int i = count + 1;; ++i) {
-        Game::Lua::RawGetI(L, -1, i);
-        const bool end = Game::Lua::Type(L, -1) == Game::Lua::TYPE_NIL;
-        Game::Lua::SetTop(L, -2);
-        if (end)
-            break;
-        Game::Lua::PushNumber(L, static_cast<double>(i));
-        Game::Lua::PushNil(L);
-        Game::Lua::RawSet(L, -3);
-    }
+    Game::Lua::ClearArrayFrom(L, -1, count + 1);
     Game::Lua::SetN(L, -1, count);
     Game::Lua::SetTable(L, -3);
 }
