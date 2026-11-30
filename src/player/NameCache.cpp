@@ -529,14 +529,16 @@ void OnPacket(uint32_t opcode, Net::CDataStore *packet) {
     }
 
     // Read as HandleNameQueryResponse does (see SMSG_NAME_QUERY_RESPONSE).
-    const char *name = Net::ReadCString(packet, Offsets::PLAYER_INFO_NAME_SIZE);
-    const char *realm = Net::ReadCString(packet, Offsets::PLAYER_INFO_REALM_SIZE);
+    char name[Offsets::PLAYER_INFO_NAME_SIZE];
+    char realm[Offsets::PLAYER_INFO_REALM_SIZE];
+    Net::ReadCString(packet, name, sizeof(name));
+    Net::ReadCString(packet, realm, sizeof(realm));
     const uint32_t raceID = Net::Read<uint32_t>(packet);
     const uint32_t sex = Net::Read<uint32_t>(packet);
     const uint32_t classID = Net::Read<uint32_t>(packet);
     // An empty name refuses the GUID: the engine stores nothing, so ours stays.
     Entry e;
-    if (!MakeEntry(name, realm != nullptr ? realm : "", classID, raceID, sex, e))
+    if (!MakeEntry(name, realm, classID, raceID, sex, e))
         return;
     MaybeFlush();
     HandOver(guid, e);

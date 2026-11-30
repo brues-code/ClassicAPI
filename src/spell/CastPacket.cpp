@@ -75,8 +75,10 @@ Targets ReadTargets(CDataStore *p) {
     if (t.mask & Offsets::SPELL_TARGET_FLAG_DEST_LOCATION)
         for (float &v : t.dst)
             v = Read<float>(p);
-    if (t.mask & Offsets::SPELL_TARGET_FLAG_STRING)
-        Net::ReadCString(p, kTargetStringCapacity);
+    if (t.mask & Offsets::SPELL_TARGET_FLAG_STRING) {
+        char skipped[kTargetStringCapacity];
+        Net::ReadCString(p, skipped, sizeof(skipped));
+    }
     return t;
 }
 

@@ -6441,7 +6441,8 @@ enum Offsets {
     VAR_GUILD_ROSTER_PTR = 0x00B72704,
     VAR_GUILD_ROSTER_TOTAL_COUNT = 0x00B73118,
     // u64 — the roster handler reads the member's GUID straight into the
-    // record (`push [roster+i*4]; call CDataStore::GetInt64` at 0x004D0BFD).
+    // record (`push [roster+i*4]; call CDataStore::GetGuid` 0x004190B0 at
+    // 0x004D0BFD; 1.12 has no other 8-byte getter).
     OFF_GUILD_MEMBER_GUID = 0x00,
     OFF_GUILD_MEMBER_NAME = 0x08,
     // u32 — `presence byte != 0` (`setne` at 0x004D0C1D, stored at
@@ -14871,6 +14872,34 @@ enum Offsets {
     // packet's text (benilla-re ui/chatsend).
     FUN_DATASTORE_PUT_CSTRING = 0x00418430,
     VTABLE_CDATASTORE = 0x007FF9E4,
+
+    // CDataStore readers, the ones every packet handler reads its body with.
+    // Each fixed-width read tests `read + n > size` (unsigned), asks vtable
+    // slot 2 to move the window when the bytes lie outside it, and on either
+    // failure sets `read = size + 1` and leaves its destination UNWRITTEN;
+    // the network store's slot 2 always refuses, so an incoming packet is one
+    // contiguous buffer. Disassembled (GetUInt32 0x00418EB0 whole); benilla-re
+    // net/messages#data-store-reads.
+    // GetUInt8 / GetUInt16 / GetUInt32 / GetGuid — `__thiscall(this, T *out)`,
+    // RET 4. The engine's four dword getters (0x418E30, 0x418EB0, 0x418FB0,
+    // GetFloat 0x419130) are byte-identical; GetGuid is the only 8-byte read.
+    FUN_DATASTORE_GET_U8 = 0x00418CB0,
+    FUN_DATASTORE_GET_U16 = 0x00418DB0,
+    FUN_DATASTORE_GET_U32 = 0x00418EB0,
+    FUN_DATASTORE_GET_GUID = 0x004190B0,
+    // GetCString — `__thiscall(this, char *dest, uint32_t capacity)`, RET 8:
+    // copies up to and including the NUL; no NUL within `capacity` or before
+    // the end poisons the cursor and leaves `dest` as "". Disassembled.
+    FUN_DATASTORE_GET_CSTRING = 0x004191B0,
+    // GetDataInSitu — `__thiscall(this, const uint8_t **dest, uint32_t n)`,
+    // RET 8: stores 0 in `*dest` first, then on success a pointer into the
+    // buffer, and advances `n`; copies nothing. Disassembled.
+    FUN_DATASTORE_GET_DATA_IN_SITU = 0x00419AC0,
+    // GetPackGuid — `__fastcall(CDataStore *, uint64_t *out)`: zeroes `out`,
+    // reads the mask through GetUInt8, then one GetUInt8 per set bit, low bit
+    // first. On a short packet its stack mask/byte locals are never written,
+    // so `out` can hold garbage — test the cursor after. Disassembled.
+    FUN_DATASTORE_GET_PACK_GUID = 0x00642ED0,
     // ClientServices::Send — `__thiscall void(CDataStore *packet)`: sends on
     // the current connection through FUN_NET_SEND when one exists (benilla-re
     // net/connection#sending-a-packet).
