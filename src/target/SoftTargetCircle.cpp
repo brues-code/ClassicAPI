@@ -186,9 +186,21 @@ const Game::HookAutoRegister _circleHook{Offsets::FUN_UNIT_DRAW_SELECTION_CIRCLE
 // scene drew this frame, so a pick from WorldTick (before the scene) found
 // none (probe: softenemy resolved from Lua, the WorldTick cache stayed 0).
 // The circles draw the next scene, as the icons do.
+//
+// A side that is off still holds a unit: SoftTargetMatchLocked makes the
+// locked target the side's soft unit even with the side off (FUN_1405e1410),
+// and between rebuilds it is only dropped, never replaced. While it is the
+// target the gate above skips it, but clearing the target leaves it soft
+// until the next rebuild, so it got a soft circle for that moment (seen with
+// SoftTargetFriend 0: deselecting a friend flashed the circle). The circle
+// follows the side's cvar, so an off side draws none.
+uint64_t CircleUnit(SoftUnit::Side side) {
+    return SoftUnit::Enabled(side) ? SoftUnit::Get(side) : 0;
+}
+
 void OnFrameTick() {
-    g_soft[0] = SoftUnit::Get(SoftUnit::Side::Enemy);
-    g_soft[1] = SoftUnit::Get(SoftUnit::Side::Friend);
+    g_soft[0] = CircleUnit(SoftUnit::Side::Enemy);
+    g_soft[1] = CircleUnit(SoftUnit::Side::Friend);
     const uint64_t interact = SoftInteract::Get();
     g_soft[2] = Object::ByGuid(Offsets::TYPEMASK_UNIT, interact) != nullptr ? interact : 0;
 }
