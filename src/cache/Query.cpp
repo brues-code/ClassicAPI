@@ -29,4 +29,15 @@ void Send(void *cache, uint32_t key) {
     packet.Send();
 }
 
+// The send of FUN_PLAYER_INFO_LOOKUP (DBCache::NameCache::GetRecord,
+// 0x0055F080) for a new node: PutUInt32 [cache+0x30], PutGuid(guid), and
+// PutGuid(owner) when the byte at cache+0x38 is set.
+void SendGuid(void *cache, uint64_t guid) {
+    Net::OutPacket packet(Game::Read<uint32_t>(cache, Offsets::OFF_DBCACHE_QUERY_OPCODE));
+    packet.PutGuid(guid);
+    if (Game::Read<uint8_t>(cache, Offsets::OFF_DBCACHE_OWNER_FLAG) != 0)
+        packet.PutGuid(0);
+    packet.Send();
+}
+
 } // namespace Cache::Query

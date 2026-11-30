@@ -33,4 +33,8 @@ namespace Cache::Query {
 // flag is set.
 void Send(void *cache, uint32_t key);
 
+// The same for the player name cache (DBCache::NameCache), keyed by a GUID:
+// the cache's opcode, the GUID, and a zero GUID when the owner flag is set.
+void SendGuid(void *cache, uint64_t guid);
+
 } // namespace Cache::Query

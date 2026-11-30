@@ -342,6 +342,7 @@ build instructions.
   - [`MAP_EXPLORATION_UPDATED` event](#map_exploration_updated-event)
   - [`MODIFIER_STATE_CHANGED` event](#modifier_state_changed-event)
   - [`NAME_PLATE_CREATED` / `NAME_PLATE_UNIT_ADDED` / `NAME_PLATE_UNIT_REMOVED` events](#name_plate_created--name_plate_unit_added--name_plate_unit_removed-events)
+  - [`PLAYER_DATA_LOAD_RESULT` event](#player_data_load_result-event)
   - [`PLAYER_FOCUS_CHANGED` event](#player_focus_changed-event)
   - [`PLAYER_IN_COMBAT_CHANGED` event](#player_in_combat_changed-event)
   - [`PLAYER_LEVEL_CHANGED` event](#player_level_changed-event)
@@ -1143,6 +1144,8 @@ build instructions.
 - [PlayerInfo](#playerinfo)
   - [`C_PlayerInfo.CanUseItem(itemID)`](#c_playerinfocanuseitemitemid)
   - [`C_PlayerInfo.GUIDIsPlayer(guid)` / `GUIDIsCreature` / `GUIDIsPet` / `GUIDIsGameObject`](#c_playerinfoguidisplayerguid--guidiscreature--guidispet--guidisgameobject)
+  - [`C_PlayerInfo.RequestLoadPlayerDataByGUID(guid)`](#c_playerinforequestloadplayerdatabyguidguid)
+  - [`C_PlayerInfo.IsPlayerDataCachedByGUID(guid)`](#c_playerinfoisplayerdatacachedbyguidguid)
   - [`C_PlayerInfo.GetName / GetClass / GetRace / GetSex / IsConnected(playerLocation)`](#c_playerinfogetname--getclass--getrace--getsex--isconnectedplayerlocation)
   - [`C_PlayerInfo.GetDisplayID()` / `GetNativeDisplayID()` / `IsDisplayRaceNative()`](#c_playerinfogetdisplayid--getnativedisplayid--isdisplayracenative)
 
@@ -8347,6 +8350,29 @@ The game sometimes rebuilds a unit's plate, for example when the unit's
 name arrives. A rebuild fires `NAME_PLATE_UNIT_REMOVED` and then
 `NAME_PLATE_UNIT_ADDED`, also when the unit gets the same frame back.
 The unit can get a different token number.
+
+### `PLAYER_DATA_LOAD_RESULT` event
+
+Fires when the server answers a
+[`C_PlayerInfo.RequestLoadPlayerDataByGUID`](#c_playerinforequestloadplayerdatabyguidguid)
+request. The payload is `guid, success`. `guid` is the GUID string of
+the player. `success` is `true` when the game's cache has the player,
+and `false` when the server did not send the player.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_DATA_LOAD_RESULT")
+f:SetScript("OnEvent", function(self, event, guid, success)
+    if success then
+        print(UnitNameFromGUID(guid))
+    end
+end)
+```
+
+The event fires one time for each request. If the player is already
+in the cache, it fires during the request call. The queries that
+`GetPlayerInfoByGUID` and `UnitNameFromGUID` send do not fire this
+event.
 
 ### `PLAYER_FOCUS_CHANGED` event
 
@@ -25705,6 +25731,53 @@ Accepts either the 16-digit `"0xHHHHHHHHLLLLLLLL"` form or the
 8-digit `"0xLLLLLLLL"` shortcut (high dword implicitly zero).
 Malformed input returns `false` rather than raising — tolerant of
 stale GUIDs from addon-side caches.
+
+### `C_PlayerInfo.RequestLoadPlayerDataByGUID(guid)`
+
+Asks the server for the name, class, race, and sex of a player that is
+not in the game's cache. When the server answers, the game fires
+[**`PLAYER_DATA_LOAD_RESULT(guid, success)`**](#player_data_load_result-event).
+After this event,
+[`GetPlayerInfoByGUID`](#getplayerinfobyguidguid) and
+[`UnitNameFromGUID`](#unitnamefromguidguid) return the player.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_DATA_LOAD_RESULT")
+f:SetScript("OnEvent", function()
+    -- event args arrive as globals: arg1 = guid, arg2 = success
+    if arg2 then
+        local _, class, _, _, _, name = GetPlayerInfoByGUID(arg1)
+        print(name .. " is a " .. class)
+    end
+end)
+
+C_PlayerInfo.RequestLoadPlayerDataByGUID("0x0000000000000777")
+```
+
+The function returns `true` when it accepts the request. It returns
+`false` when `guid` is not the GUID of a player.
+
+If the player is already in the cache, the event fires immediately,
+during the call, with `success = true`. Each call fires one event. If
+the server does not answer, the game sends the query two more times.
+Then the event fires with `success = false`.
+
+The game does not send queries during a loading screen. If you request
+many players, the game sends the queries over time, not all at the same
+time.
+
+### `C_PlayerInfo.IsPlayerDataCachedByGUID(guid)`
+
+Returns `true` when the game's cache has the player's name, class,
+race, and sex. It returns `false` for a GUID that is not the GUID of a
+player. This function does not send a query to the server.
+
+```lua
+if not C_PlayerInfo.IsPlayerDataCachedByGUID(guid) then
+    C_PlayerInfo.RequestLoadPlayerDataByGUID(guid)
+end
+```
 
 ### `C_PlayerInfo.GetName / GetClass / GetRace / GetSex / IsConnected(playerLocation)`
 

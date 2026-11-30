@@ -15,9 +15,11 @@
 
 #include <cstdint>
 
-// Loading records into the client query caches: the item, creature and game
-// object caches. Every query goes out through one queue, so the same rules
-// hold for all three.
+// Loading records into the client query caches: the item, creature, game
+// object and player name caches. Every query goes out through one queue, so
+// the same rules hold for all four. The name cache is keyed by a player GUID;
+// its id here is the GUID's low dword (a 1.12 player GUID's high dword is 0,
+// HIGHGUID_PLAYER).
 //
 // - World gate. The server drops a *_QUERY opcode (STATUS_LOGGEDIN) while
 //   the player is not in the world: before login completes and behind every
@@ -44,7 +46,7 @@
 //   addon's login item scan, took a laptop from 60 FPS to 4).
 namespace Cache::QueryLoad {
 
-enum Kind { KIND_ITEM, KIND_CREATURE, KIND_GAMEOBJECT, KIND_COUNT };
+enum Kind { KIND_ITEM, KIND_CREATURE, KIND_GAMEOBJECT, KIND_PLAYER, KIND_COUNT };
 
 // A tracked id resolved: `success` when the cache holds its record, else
 // the server refused it or every send went unanswered. `requests` is the

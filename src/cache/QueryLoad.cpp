@@ -103,6 +103,7 @@ Callbacks g_callbacks[KIND_COUNT];
 struct Slot {
     uintptr_t cache;
     uintptr_t getRecord;
+    bool guidKey; // the name cache: GetRecord and its query take a GUID
     const Callbacks *callbacks;
     ankerl::unordered_dense::map<uint32_t, Pending> pending;
     std::deque<uint32_t> lanes[LANE_COUNT];
@@ -111,12 +112,14 @@ struct Slot {
 };
 
 Slot g_slots[KIND_COUNT] = {
-    {Offsets::VAR_ITEMDB_CACHE, Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD,
+    {Offsets::VAR_ITEMDB_CACHE, Offsets::FUN_DBCACHE_ITEMSTATS_GET_RECORD, false,
      &g_callbacks[KIND_ITEM]},
-    {Offsets::VAR_CREATURE_CACHE, Offsets::FUN_CREATURE_GET_RECORD,
+    {Offsets::VAR_CREATURE_CACHE, Offsets::FUN_CREATURE_GET_RECORD, false,
      &g_callbacks[KIND_CREATURE]},
-    {Offsets::VAR_GAMEOBJECT_CACHE, Offsets::FUN_GAMEOBJECT_GET_RECORD,
+    {Offsets::VAR_GAMEOBJECT_CACHE, Offsets::FUN_GAMEOBJECT_GET_RECORD, false,
      &g_callbacks[KIND_GAMEOBJECT]},
+    {Offsets::VAR_PLAYER_NAME_CACHE, Offsets::FUN_PLAYER_INFO_LOOKUP, true,
+     &g_callbacks[KIND_PLAYER]},
 };
 
 // Queries may go out: in the world, and settled since the last entry.
@@ -132,8 +135,18 @@ bool InWorld() {
                static_cast<uintptr_t>(Offsets::VAR_IN_WORLD)) != 0;
 }
 
+// The cache's GetRecord for `id`. A null callback only looks; a non-null one
+// goes on the entry (dedup), and a miss creates the entry and sends the query.
+const uint8_t *Lookup(const Slot &s, uint32_t id, void *callback, void *userData) {
+    const uint64_t none = 0;
+    const bool dedup = callback != nullptr;
+    if (s.guidKey)
+        return Cache::Record::GetPlayer(id, &none, callback, userData, dedup);
+    return Cache::Record::Get(s.getRecord, s.cache, id, &none, callback, userData, dedup);
+}
+
 bool Loaded(const Slot &s, uint32_t id) {
-    return Cache::Record::Peek(s.getRecord, s.cache, id) != nullptr;
+    return Lookup(s, id, nullptr, nullptr) != nullptr;
 }
 
 Lane LaneFor(const Slot &s, uint32_t id, const Pending &p) {
@@ -178,9 +191,11 @@ void Complete(Slot &s, uint32_t id, bool success) {
 
 // The callback our first query puts on the engine's cache entry, one per kind.
 // Every response parser (item 0x0055BDB0, creature 0x00556E20, game object
-// 0x005588E0) runs an entry's callbacks for each record it reads: with
-// success 1 after filling the entry and setting its valid byte, with 0 on a
-// refusal (the id with its high bit set) before deleting the entry. The
+// 0x005588E0, name HandleNameQueryResponse 0x005551A0) runs an entry's
+// callbacks for each record it reads: with success 1 after filling the entry
+// and setting its valid byte (the name cache's NameCacheStore 0x0055F310), with
+// 0 on a refusal (the id with its high bit set; an empty name for the name
+// cache) before deleting the entry. The
 // answer is only queued here, inside the engine's callback walk and the
 // packet handler; the world tick reports it at the end of the frame
 // (`ReportAnswers`), so no parser needs a hook of ours.
@@ -195,7 +210,8 @@ template <int K> void __stdcall OnEntryAnswer(void *userData, int success) {
 
 using EntryCallbackFn = void(__stdcall *)(void *, int);
 const EntryCallbackFn kEntryCallback[KIND_COUNT] = {
-    &OnEntryAnswer<KIND_ITEM>, &OnEntryAnswer<KIND_CREATURE>, &OnEntryAnswer<KIND_GAMEOBJECT>};
+    &OnEntryAnswer<KIND_ITEM>, &OnEntryAnswer<KIND_CREATURE>, &OnEntryAnswer<KIND_GAMEOBJECT>,
+    &OnEntryAnswer<KIND_PLAYER>};
 
 void Send(int kind, uint32_t id, uint32_t now) {
     Slot &s = g_slots[kind];
@@ -204,14 +220,15 @@ void Send(int kind, uint32_t id, uint32_t now) {
         return;
     Pending &p = it->second;
     if (p.sentOnce) {
-        Cache::Query::Send(reinterpret_cast<void *>(s.cache), id);
+        if (s.guidKey)
+            Cache::Query::SendGuid(reinterpret_cast<void *>(s.cache), id);
+        else
+            Cache::Query::Send(reinterpret_cast<void *>(s.cache), id);
     } else {
         // A new entry sends the query; an entry someone else created gets our
         // callback and no packet. With dedup, a repeat does not queue it twice.
-        const uint64_t none = 0;
-        Cache::Record::Get(s.getRecord, s.cache, id, &none,
-                           reinterpret_cast<void *>(kEntryCallback[kind]),
-                           reinterpret_cast<void *>(static_cast<uintptr_t>(id)), true);
+        Lookup(s, id, reinterpret_cast<void *>(kEntryCallback[kind]),
+               reinterpret_cast<void *>(static_cast<uintptr_t>(id)));
     }
     p.issued = true;
     p.sentOnce = true;
