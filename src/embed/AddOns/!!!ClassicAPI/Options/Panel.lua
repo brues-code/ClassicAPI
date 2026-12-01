@@ -244,6 +244,209 @@ local function RegisterCombat()
 end
 
 -- ---------------------------------------------------------------------------
+-- Gamepad
+-- ---------------------------------------------------------------------------
+
+-- Retail's own Gamepad page (Blizzard_SettingsDefinitions_Shared\Gamepad.lua)
+-- for the gamepad interface first, under the enable box, as its toggle
+-- reloads the interface; then every gamepad cvar the engine side reads, in
+-- sections. Retail rows keep retail's strings, ranges and order;
+-- its rows whose cvar this client does not have (invert axes, backpedal
+-- threshold, face movement mounted/swimming/gliding, focus glow, possess and
+-- stance bar overrides) are left out. The gamepad interface rows only show
+-- when Blizzard_Gamepad is installed, as nothing else reads their cvars.
+
+-- Retail's formatter for the gamepad sliders.
+local function FormatGamepadSlider(value)
+	return RoundToSignificantDigits(value, 5);
+end
+
+local function FormatPercent(value)
+	return FormatPercentage(value, true);
+end
+
+-- The five button cvars: "none" or a gamepad key (PADLTRIGGER and the like),
+-- shown as its glyph and key.
+local function AddButtonDropdown(category, cvar, name, tooltip)
+	local function GetOptions()
+		local container = Settings.CreateControlTextContainer();
+		container:Add("none", NONE);
+		for index = 0, 31 do
+			local binding = C_GamePad.ButtonIndexToBinding(index);
+			if ( binding ) then
+				container:Add(binding, GetBindingText(binding, "KEY_", true) .. " " .. binding);
+			end
+		end
+		return container:GetData();
+	end
+	local _, initializer = Settings.SetupCVarDropdown(category, cvar, Settings.VarType.String, GetOptions, name, tooltip);
+	return initializer;
+end
+
+local TURN_WITH_CAMERA_CHOICES = {
+	{ 0, GAMEPAD_TURN_WITH_CAMERA_OPTION_MOVING },
+	{ 1, GAMEPAD_TURN_WITH_CAMERA_OPTION_MOVING_COMBAT },
+	{ 2, GAMEPAD_TURN_WITH_CAMERA_OPTION_ALWAYS },
+};
+
+local CURSOR_STICK_RELEASE_CHOICES = {
+	{ 0, CLASSICAPI_CHOICE_OFF },
+	{ 1, CLASSICAPI_GAMEPAD_MOVEMENT_STICK },
+	{ 2, CLASSICAPI_GAMEPAD_ANY_STICK },
+};
+
+local function RegisterGamepad()
+	local category, layout = Settings.RegisterVerticalLayoutCategory(CLASSICAPI_GAMEPAD);
+	Settings.RegisterCategory(category);
+
+	AddCVarCheckbox(category, "GamePadEnable", CLASSICAPI_ENABLE_GAMEPAD, CLASSICAPI_ENABLE_GAMEPAD_TOOLTIP);
+
+	-- Retail's Gamepad UI toggle and the rows under it.
+	AddHeader(layout, CLASSICAPI_GAMEPAD_INTERFACE);
+	do
+		local function GetValue()
+			return InputUtil.IsGamepadUIEnabled();
+		end
+		local function SetValue(value)
+			local toSet = Enum.InputDeviceInterfaceType.Mkb;
+			if ( value ) then
+				toSet = Enum.InputDeviceInterfaceType.Gamepad;
+			end
+			SetCVar("InputDeviceInterfaceStyle", toSet);
+		end
+		local setting = Settings.RegisterProxySetting(category, "GAMEPAD_INTERFACE_TOGGLE",
+			Settings.VarType.Boolean, ENABLE_GAMEPAD_UI, false, GetValue, SetValue);
+		Settings.CreateCheckbox(category, setting, OPTION_TOOLTIP_ENABLE_GAMEPAD_UI);
+	end
+
+	if ( C_AddOns.DoesAddOnExist("Blizzard_Gamepad") ) then
+		AddCVarCheckbox(category, "GamepadShowPersistentInputLegend", GAMEPAD_SHOW_LEGEND, OPTION_TOOLTIP_GAMEPAD_SHOW_LEGEND);
+		AddCVarCheckbox(category, "GamepadEnableReticleSwingTimer", CLASSICAPI_GAMEPAD_RETICLE_SWING_TIMER, CLASSICAPI_GAMEPAD_RETICLE_SWING_TIMER_TOOLTIP);
+		AddNumberBox(category, "SmartNavigationScrollSpeed", CLASSICAPI_GAMEPAD_SCROLL_SPEED, CLASSICAPI_GAMEPAD_SCROLL_SPEED_TOOLTIP);
+
+		AddHeader(layout, GAMEPAD_MODIFIER_LABEL);
+		AddCVarCheckbox(category, "GamepadHudModifierUsesToggle", GAMEPAD_MODIFIER_TOGGLE, OPTIONS_TOOLTIP_GAMEPAD_MODIFIER_TOGGLE);
+
+		AddHeader(layout, TARGETING_HEADER);
+		AddCVarCheckbox(category, "GamepadUsePartyTargeting", GAMEPAD_PARTY_TARGETING_TOGGLE, GAMEPAD_PARTY_TARGETING_TOGGLE_TOOLTIP);
+		AddCVarCheckbox(category, "GamepadSwapTargetModifiers", GAMEPAD_SWAP_TARGET_MODIFIERS, GAMEPAD_SWAP_TARGET_MODIFIERS_TOOLTIP);
+		AddCVarCheckbox(category, "GamepadSwapFriendlyTargetActions", GAMEPAD_SWAP_FRIENDLY_TARGET_ACTIONS, GAMEPAD_SWAP_FRIENDLY_TARGET_ACTIONS_TOOLTIP);
+		AddCVarCheckbox(category, "GamepadSwapHostileTargetActions", GAMEPAD_SWAP_HOSTILE_TARGET_ACTIONS, GAMEPAD_SWAP_HOSTILE_TARGET_ACTIONS_TOOLTIP);
+		AddCVarCheckbox(category, "GamepadTabHostileTargetAction", CLASSICAPI_GAMEPAD_TAB_HOSTILE, CLASSICAPI_GAMEPAD_TAB_HOSTILE_TOOLTIP);
+		AddCVarCheckbox(category, "GamepadTabFriendlyTargetAction", CLASSICAPI_GAMEPAD_TAB_FRIENDLY, CLASSICAPI_GAMEPAD_TAB_FRIENDLY_TOOLTIP);
+		AddNumberBox(category, "GamepadTargetingModifierVisualDelay", CLASSICAPI_GAMEPAD_TARGETING_DELAY, CLASSICAPI_GAMEPAD_TARGETING_DELAY_TOOLTIP);
+
+		AddHeader(layout, RAID_TARGETING_OPTIONS);
+		AddCVarCheckbox(category, "GamepadRaidTargetingHoverMode", RAID_TARGETING_OPTIONS_HOVER_MODE, OPTIONS_TOOLTIP_RAID_TARGETING_OPTIONS_HOVER_MODE);
+	end
+
+	AddHeader(layout, CLASSICAPI_GAMEPAD_DEVICE);
+	-- 0 combines every gamepad; any other value is one device's ID.
+	AddDropdown(category, "GamePadSingleActiveID", CLASSICAPI_GAMEPAD_ACTIVE_DEVICE, CLASSICAPI_GAMEPAD_ACTIVE_DEVICE_TOOLTIP, function()
+		local choices = { { 0, CLASSICAPI_GAMEPAD_ALL_DEVICES } };
+		local current = tonumber(GetCVar("GamePadSingleActiveID")) or 0;
+		local combinedID = C_GamePad.GetCombinedDeviceID();
+		for _, deviceID in ipairs(C_GamePad.GetAllDeviceIDs()) do
+			if ( deviceID ~= combinedID ) then
+				local state = C_GamePad.GetDeviceRawState(deviceID);
+				table.insert(choices, { deviceID, state and state.name or CLASSICAPI_GAMEPAD_DEVICE_ID:format(deviceID) });
+				if ( deviceID == current ) then
+					current = 0;
+				end
+			end
+		end
+		-- A saved gamepad that is not connected now.
+		if ( current ~= 0 ) then
+			table.insert(choices, { current, CLASSICAPI_GAMEPAD_DEVICE_ID:format(current) });
+		end
+		return choices;
+	end);
+	AddSlider(category, "GamePadVibrationStrength", CLASSICAPI_GAMEPAD_VIBRATION, CLASSICAPI_GAMEPAD_VIBRATION_TOOLTIP, 0, 1, 0.05, FormatPercent);
+	AddCVarCheckbox(category, "GamePadFactionColor", CLASSICAPI_GAMEPAD_FACTION_COLOR, CLASSICAPI_GAMEPAD_FACTION_COLOR_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadStickAxisButtons", CLASSICAPI_GAMEPAD_STICK_BUTTONS, CLASSICAPI_GAMEPAD_STICK_BUTTONS_TOOLTIP);
+	AddNumberBox(category, "GamePadOverlapMouseMs", CLASSICAPI_GAMEPAD_MOUSE_OVERLAP, CLASSICAPI_GAMEPAD_MOUSE_OVERLAP_TOOLTIP);
+
+	AddHeader(layout, CLASSICAPI_GAMEPAD_MODIFIERS);
+	AddButtonDropdown(category, "GamePadEmulateShift", CLASSICAPI_GAMEPAD_EMULATE_SHIFT, CLASSICAPI_GAMEPAD_EMULATE_TOOLTIP);
+	AddButtonDropdown(category, "GamePadEmulateCtrl", CLASSICAPI_GAMEPAD_EMULATE_CTRL, CLASSICAPI_GAMEPAD_EMULATE_TOOLTIP);
+	AddButtonDropdown(category, "GamePadEmulateAlt", CLASSICAPI_GAMEPAD_EMULATE_ALT, CLASSICAPI_GAMEPAD_EMULATE_TOOLTIP);
+	AddNumberBox(category, "GamePadEmulateTapWindowMs", CLASSICAPI_GAMEPAD_TAP_WINDOW, CLASSICAPI_GAMEPAD_TAP_WINDOW_TOOLTIP);
+
+	AddHeader(layout, CLASSICAPI_GAMEPAD_MOVEMENT);
+	local analog, analogInitializer = Settings.SetupCVarCheckbox(category, "GamePadAnalogMovement", CLASSICAPI_GAMEPAD_ANALOG_MOVEMENT, CLASSICAPI_GAMEPAD_ANALOG_MOVEMENT_TOOLTIP);
+	-- The face angles only apply to analog movement.
+	local function IsAnalog() return analog:GetValue(); end
+	AddSlider(category, "GamePadFaceMovementMaxAngle", GAMEPAD_MOVEMENT_FACE_ANGLE, OPTION_TOOLTIP_GAMEPAD_MOVEMENT_FACE_ANGLE, 0, 180, 1, FormatGamepadSlider):SetParentInitializer(analogInitializer, IsAnalog);
+	AddSlider(category, "GamePadFaceMovementMaxAngleCombat", GAMEPAD_MOVEMENT_FACE_ANGLE_COMBAT, OPTION_TOOLTIP_GAMEPAD_MOVEMENT_FACE_ANGLE_COMBAT, 0, 180, 1, FormatGamepadSlider):SetParentInitializer(analogInitializer, IsAnalog);
+	AddSlider(category, "GamePadRunThreshold", GAMEPAD_RUN_THRESHOLD, OPTION_TOOLTIP_GAMEPAD_RUN_THRESHOLD, 0, 1, 0.1, FormatGamepadSlider);
+	AddDropdown(category, "GamePadTurnWithCamera", GAMEPAD_TURN_WITH_CAMERA, nil, TURN_WITH_CAMERA_CHOICES);
+	AddNumberBox(category, "GamePadTankTurnSpeed", CLASSICAPI_GAMEPAD_TANK_TURN, CLASSICAPI_GAMEPAD_TANK_TURN_TOOLTIP);
+
+	AddHeader(layout, CAMERA_LABEL);
+	AddSlider(category, "GamePadCameraYawSpeed", GAMEPAD_YAW_SPEED, GAMEPAD_YAW_SPEED_TOOLTIP, 0.5, 5, 0.1, FormatGamepadSlider);
+	AddSlider(category, "GamePadCameraPitchSpeed", GAMEPAD_PITCH_SPEED, GAMEPAD_PITCH_SPEED_TOOLTIP, 0.5, 5, 0.1, FormatGamepadSlider);
+	AddNumberBox(category, "GamePadCameraLookMaxYaw", CLASSICAPI_GAMEPAD_LOOK_MAX_YAW, CLASSICAPI_GAMEPAD_LOOK_MAX_YAW_TOOLTIP);
+	AddNumberBox(category, "GamePadCameraLookMaxPitch", CLASSICAPI_GAMEPAD_LOOK_MAX_PITCH, CLASSICAPI_GAMEPAD_LOOK_MAX_PITCH_TOOLTIP);
+	do
+		-- Either follow mode turns the follow camera on; the tuning rows apply to both.
+		local onStick, onStickInitializer = Settings.SetupCVarCheckbox(category, "CameraFollowOnStick", GAMEPAD_FOLLOW_CAMERA, OPTION_TOOLTIP_GAMEPAD_FOLLOW_CAMERA);
+		local followTarget, followTargetInitializer = Settings.SetupCVarCheckbox(category, "CameraFollowTarget", CLASSICAPI_FOLLOW_TARGET, CLASSICAPI_FOLLOW_TARGET_TOOLTIP);
+		local function IsFollowingTarget() return followTarget:GetValue(); end
+		AddCVarCheckbox(category, "CameraFollowTargetCombat", CLASSICAPI_FOLLOW_TARGET_COMBAT, CLASSICAPI_FOLLOW_TARGET_COMBAT_TOOLTIP):SetParentInitializer(followTargetInitializer, IsFollowingTarget);
+		AddCVarCheckbox(category, "CameraFollowTargetPvp", CLASSICAPI_FOLLOW_TARGET_PVP, CLASSICAPI_FOLLOW_TARGET_PVP_TOOLTIP):SetParentInitializer(followTargetInitializer, IsFollowingTarget);
+
+		local function IsFollowing() return onStick:GetValue() or followTarget:GetValue(); end
+		local tuning = {
+			AddSlider(category, "CameraFollowPitchOffset", GAMEPAD_FOLLOW_CAMERA_PITCH_OFFSET, OPTION_TOOLTIP_GAMEPAD_FOLLOW_CAMERA_PITCH_OFFSET, 0, 45, 1, FormatGamepadSlider),
+			AddNumberBox(category, "CameraFollowYawSpeed", CLASSICAPI_FOLLOW_YAW_SPEED, CLASSICAPI_FOLLOW_YAW_SPEED_TOOLTIP),
+			AddNumberBox(category, "CameraFollowPitchSpeed", CLASSICAPI_FOLLOW_PITCH_SPEED, CLASSICAPI_FOLLOW_PITCH_SPEED_TOOLTIP),
+			AddSlider(category, "CameraFollowPitchStrength", CLASSICAPI_FOLLOW_PITCH_STRENGTH, CLASSICAPI_FOLLOW_PITCH_STRENGTH_TOOLTIP, 0, 1, 0.05, FormatPercent),
+			AddNumberBox(category, "CameraFollowPitchDeadZone", CLASSICAPI_FOLLOW_PITCH_DEAD_ZONE, CLASSICAPI_FOLLOW_PITCH_DEAD_ZONE_TOOLTIP),
+			AddNumberBox(category, "CameraFollowSnapCharacterAngle", CLASSICAPI_FOLLOW_SNAP_ANGLE, CLASSICAPI_FOLLOW_SNAP_ANGLE_TOOLTIP),
+			AddNumberBox(category, "CameraFollowGamepadAdjustDelay", CLASSICAPI_FOLLOW_ADJUST_DELAY, CLASSICAPI_FOLLOW_ADJUST_DELAY_TOOLTIP),
+			AddNumberBox(category, "CameraFollowGamepadAdjustEaseIn", CLASSICAPI_FOLLOW_ADJUST_EASE_IN, CLASSICAPI_FOLLOW_ADJUST_EASE_IN_TOOLTIP),
+		};
+		-- A row has one parent: the follow-camera box gives the indent, and
+		-- the Follow Target box re-evaluates the row too.
+		for _, initializer in ipairs(tuning) do
+			initializer:SetParentInitializer(onStickInitializer, IsFollowing);
+			initializer:AddEvaluateStateCVar("CameraFollowTarget");
+		end
+	end
+
+	AddHeader(layout, CLASSICAPI_CURSOR);
+	AddButtonDropdown(category, "GamePadCursorLeftClick", CLASSICAPI_GAMEPAD_LEFT_CLICK, CLASSICAPI_GAMEPAD_CLICK_TOOLTIP);
+	AddButtonDropdown(category, "GamePadCursorRightClick", CLASSICAPI_GAMEPAD_RIGHT_CLICK, CLASSICAPI_GAMEPAD_CLICK_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadCursorAutoEnable", CLASSICAPI_GAMEPAD_CURSOR_AUTO_ENABLE, CLASSICAPI_GAMEPAD_CURSOR_AUTO_ENABLE_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadCursorOnLogin", CLASSICAPI_GAMEPAD_CURSOR_ON_LOGIN, CLASSICAPI_GAMEPAD_CURSOR_ON_LOGIN_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadCursorForTargeting", CLASSICAPI_GAMEPAD_CURSOR_FOR_TARGETING, CLASSICAPI_GAMEPAD_CURSOR_FOR_TARGETING_TOOLTIP);
+	AddDropdown(category, "GamePadCursorAutoDisableSticks", CLASSICAPI_GAMEPAD_CURSOR_STICK_RELEASE, CLASSICAPI_GAMEPAD_CURSOR_STICK_RELEASE_TOOLTIP, CURSOR_STICK_RELEASE_CHOICES);
+	AddCVarCheckbox(category, "GamePadCursorAutoDisableJump", CLASSICAPI_GAMEPAD_CURSOR_JUMP_RELEASE, CLASSICAPI_GAMEPAD_CURSOR_JUMP_RELEASE_TOOLTIP);
+	AddNumberBox(category, "GamePadCursorSpeedStart", CLASSICAPI_GAMEPAD_CURSOR_SPEED_START, CLASSICAPI_GAMEPAD_CURSOR_SPEED_START_TOOLTIP);
+	AddNumberBox(category, "GamePadCursorSpeedAccel", CLASSICAPI_GAMEPAD_CURSOR_SPEED_ACCEL, CLASSICAPI_GAMEPAD_CURSOR_SPEED_ACCEL_TOOLTIP);
+	AddNumberBox(category, "GamePadCursorSpeedMax", CLASSICAPI_GAMEPAD_CURSOR_SPEED_MAX, CLASSICAPI_GAMEPAD_CURSOR_SPEED_MAX_TOOLTIP);
+	AddNumberBox(category, "GamePadCursorPushCamera", CLASSICAPI_GAMEPAD_CURSOR_PUSH_CAMERA, CLASSICAPI_GAMEPAD_CURSOR_PUSH_CAMERA_TOOLTIP);
+	do
+		local centering, centeringInitializer = Settings.SetupCVarCheckbox(category, "GamePadCursorCentering", CLASSICAPI_GAMEPAD_CURSOR_CENTERING, CLASSICAPI_GAMEPAD_CURSOR_CENTERING_TOOLTIP);
+		AddCVarCheckbox(category, "GamePadCursorCenteredEmulation", CLASSICAPI_GAMEPAD_CURSOR_CENTERED_CLICKS, CLASSICAPI_GAMEPAD_CURSOR_CENTERED_CLICKS_TOOLTIP):SetParentInitializer(centeringInitializer, function() return centering:GetValue(); end);
+	end
+	AddSlider(category, "CursorCenteredYPos", CLASSICAPI_GAMEPAD_CURSOR_CENTERED_HEIGHT, CLASSICAPI_GAMEPAD_CURSOR_CENTERED_HEIGHT_TOOLTIP, 0, 1, 0.05, FormatPercent);
+
+	AddHeader(layout, CLASSICAPI_GAMEPAD_TOUCHPAD);
+	do
+		local touchCursor, touchCursorInitializer = Settings.SetupCVarCheckbox(category, "GamePadTouchCursorEnable", CLASSICAPI_GAMEPAD_TOUCH_CURSOR, CLASSICAPI_GAMEPAD_TOUCH_CURSOR_TOOLTIP);
+		local function IsTouchCursor() return touchCursor:GetValue(); end
+		AddNumberBox(category, "GamePadTouchCursorSpeed", CLASSICAPI_GAMEPAD_TOUCH_SPEED, CLASSICAPI_GAMEPAD_TOUCH_SPEED_TOOLTIP):SetParentInitializer(touchCursorInitializer, IsTouchCursor);
+		AddNumberBox(category, "GamePadTouchCursorAccel", CLASSICAPI_GAMEPAD_TOUCH_ACCEL, CLASSICAPI_GAMEPAD_TOUCH_ACCEL_TOOLTIP):SetParentInitializer(touchCursorInitializer, IsTouchCursor);
+		AddNumberBox(category, "GamePadTouchCursorMoveThreshold", CLASSICAPI_GAMEPAD_TOUCH_MOVE_THRESHOLD, CLASSICAPI_GAMEPAD_TOUCH_MOVE_THRESHOLD_TOOLTIP):SetParentInitializer(touchCursorInitializer, IsTouchCursor);
+	end
+	AddNumberBox(category, "GamePadTouchTapMaxMs", CLASSICAPI_GAMEPAD_TOUCH_TAP_TIME, CLASSICAPI_GAMEPAD_TOUCH_TAP_TIME_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadTouchTapOnlyClick", CLASSICAPI_GAMEPAD_TOUCH_TAP_ONLY_CLICK, CLASSICAPI_GAMEPAD_TOUCH_TAP_ONLY_CLICK_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadTouchTapRightClick", CLASSICAPI_GAMEPAD_TOUCH_TAP_RIGHT_CLICK, CLASSICAPI_GAMEPAD_TOUCH_TAP_RIGHT_CLICK_TOOLTIP);
+	AddCVarCheckbox(category, "GamePadTouchTapButtons", CLASSICAPI_GAMEPAD_TOUCH_TAP_BUTTONS, CLASSICAPI_GAMEPAD_TOUCH_TAP_BUTTONS_TOOLTIP);
+end
+
+-- ---------------------------------------------------------------------------
 -- Bags and Items
 -- ---------------------------------------------------------------------------
 
@@ -591,6 +794,7 @@ SettingsRegistrar:AddRegistrant(function()
 	RegisterInteractKey();
 	RegisterActionTargeting();
 	RegisterCombat();
+	RegisterGamepad();
 	RegisterBags();
 	RegisterInterface();
 	RegisterSocial();
