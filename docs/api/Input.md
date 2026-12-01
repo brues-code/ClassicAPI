@@ -141,3 +141,66 @@ f:SetScript("OnUpdate", function(self)
     self.yaw = self.yaw + dx / self:GetEffectiveScale() * 0.01
 end)
 ```
+
+## `IsKeyDown(keyOrMouseName [, excludeBindingState])`
+
+Returns `true` while the key or button is held, and `false` while it is
+not. If the name is not a key or a button, it returns nil.
+
+| Name | Key |
+|------|-----|
+| One character, for example `"A"`, `"1"` or `";"` | That key. Letters are upper case, so `"a"` is never held. |
+| `"SPACE"`, `"ESCAPE"`, `"ENTER"`, `"BACKSPACE"`, `"TAB"`, `"LEFT"`, `"UP"`, `"RIGHT"`, `"DOWN"`, `"INSERT"`, `"DELETE"`, `"HOME"`, `"END"`, `"PAGEUP"`, `"PAGEDOWN"`, `"CAPSLOCK"`, `"NUMLOCK"`, `"PRINTSCREEN"` | That key. |
+| `"NUMPAD0"` to `"NUMPAD9"`, `"NUMPADPLUS"`, `"NUMPADMINUS"`, `"NUMPADMULTIPLY"`, `"NUMPADDIVIDE"`, `"NUMPADDECIMAL"`, `"NUMPADEQUALS"` | The numpad key. |
+| `"F1"` to `"F19"` | The function key. |
+| `"LSHIFT"`, `"RSHIFT"`, `"LCTRL"`, `"RCTRL"`, `"LALT"`, `"RALT"` | One side of a modifier key. |
+| `"LMETA"`, `"RMETA"`, `"OEMCOMMA"`, `"OEMPERIOD"`, `"OEM1"` to `"OEM8"` | Always `false`. |
+| `"LeftButton"`, `"RightButton"`, `"MiddleButton"`, `"Button4"`, `"Button5"` | The mouse button. |
+| `"PAD1"`, `"PADLSHOULDER"` and the other gamepad button keys | The button on the active gamepad. |
+
+- The names ignore case, but not a one-character name or the `F` of a
+  function key.
+- `"SHIFT"`, `"CTRL"` and `"ALT"` return nil. Use the names with a side.
+- A key with modifiers, for example `"SHIFT-A"`, returns nil.
+- While a key binding runs, the modifiers that the binding was pressed
+  with read as up (see
+  [Modifier keys during a binding](Bindings.md#modifier-keys-during-a-binding)). With
+  `excludeBindingState` `true`, they read as held.
+- An argument that is not a string gives the error
+  `Usage: IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`.
+
+```lua
+if IsKeyDown("PADLSHOULDER") then
+    flyout:Show()
+end
+print(IsKeyDown("LSHIFT"), IsKeyDown("LeftButton"))
+```
+
+## `ToggleSit()`
+
+Sits down or stands up, the same as `SitOrStand()`.
+
+## `JumpOrAscendStart()` / `AscendStop()` / `SitStandOrDescendStart()` / `DescendStop()`
+
+Swim up or down while a key is held.
+
+- `JumpOrAscendStart()` jumps. Under water, it swims up until
+  `AscendStop()`. At the surface, you jump out of the water.
+- `SitStandOrDescendStart()` sits down or stands up. Under water, it swims
+  down until `DescendStop()`.
+- If you hold both, you do not move up or down.
+- With no movement key, you move straight up or down. With the forward
+  key, you move forward and up or down at 45 degrees. With the backward
+  key, you move back and up or down at 45 degrees.
+- When you release the key, or leave the water, your swimming pitch comes
+  back.
+
+The movement key bindings `JUMPORASCEND` and `SITSTANDORDESCEND` call the
+functions. The binding calls the start function when the key goes down,
+and the stop function when the key goes up. The `JUMP` and `SITORSTAND`
+bindings do not change.
+
+```lua
+-- Bind a gamepad button to swim up
+SetBinding("PAD1", "JUMPORASCEND")
+```

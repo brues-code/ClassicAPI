@@ -439,6 +439,38 @@ Behavior notes:
 - Clicks during a loading screen or a screen fade do not fire the
   events. Clicks that the open console takes also do not fire them.
 
+## `GLOBAL_REGION_MOUSE_DOWN` / `GLOBAL_REGION_MOUSE_UP` events
+
+```
+GLOBAL_REGION_MOUSE_DOWN: region, button
+GLOBAL_REGION_MOUSE_UP: region, button
+```
+
+`GLOBAL_REGION_MOUSE_DOWN` fires when you press a mouse button, and
+`GLOBAL_REGION_MOUSE_UP` fires when you release one. `region` is the
+frame, texture or font string that gets the press or the release. When the
+click goes to the world, or to nothing, `region` is nil. `button` is the
+name of the button, the same as for `GLOBAL_MOUSE_DOWN`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("GLOBAL_REGION_MOUSE_DOWN")
+f:SetScript("OnEvent", function(self, event, region, button)
+    if region then
+        print(region:GetName(), button)
+    else
+        print("world", button)
+    end
+end)
+```
+
+Behavior notes:
+
+- The events fire before `region` gets its `OnMouseDown` or `OnMouseUp`.
+- When you press a second button while you hold the first, the second
+  press goes to the same `region`.
+- A press that moves or sizes a frame does not fire the events.
+
 ## `ACTION_RANGE_CHECK_UPDATE` event
 
 Fires when an action-bar slot that has

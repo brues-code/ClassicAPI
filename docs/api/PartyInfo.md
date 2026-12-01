@@ -55,3 +55,19 @@ PromoteToLeader("Allianceman", true)  -- Promote only "Allianceman"
 
 If `name` is not a string, the function raises the error
 `Usage: PromoteToLeader(name)`.
+
+## `UnitInAnyGroup([unit [, partyIndex]])`
+
+Returns `true` if the unit is in your party or your raid. You are in the
+group while you are in a party or a raid. If `unit` is nil, it returns
+`false`.
+
+- `partyIndex` `1` is your home group. `2` is the instance group. There is
+  no instance group, so `2` always returns `false`.
+- Without `partyIndex`, it tests both groups.
+
+```lua
+if UnitInAnyGroup("target") then
+    print(UnitName("target"), "is in your group")
+end
+```

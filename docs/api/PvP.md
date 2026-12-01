@@ -43,3 +43,7 @@ player turns the preference on, or at logout.
 
 When the timer starts or stops, the game sends
 [`PVP_TIMER_UPDATE`](Events.md#pvp_timer_update-event).
+
+## `C_PvP.TogglePVP()`
+
+Turns your PvP flag on or off, the same as `TogglePVP()`.

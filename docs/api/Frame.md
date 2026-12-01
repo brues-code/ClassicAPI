@@ -1456,6 +1456,50 @@ How the edges and the center of a sliced texture fill their space.
 | `Stretched` | 0 |
 | `Tiled` | 1 |
 
+## Radial progress bars
+
+A radial progress bar shows only a wedge of the texture. The wedge starts
+at a ray from the center and turns around the center until it covers part
+of the texture. Use it for a ring that fills, such as a hold timer.
+
+| Method | What it does |
+|---|---|
+| `SetRadialProgressBarPercent(percent)` / `GetRadialProgressBarPercent()` | How much of the wedge is filled, from 0 to 1. The default is 1. |
+| `SetRadialProgressBarStartOffset(offset)` / `GetRadialProgressBarStartOffset()` | Where the wedge starts, as a part of a turn from 0 to 1. 0 is the bottom. The default is 0. |
+| `SetRadialProgressBarEndOffset(offset)` / `GetRadialProgressBarEndOffset()` | How much of the turn a full wedge leaves out, from 0 to 1. The default is 0. |
+| `SetRadialProgressBarReverse(reverse)` / `GetRadialProgressBarReverse()` | `true` fills counterclockwise. The default is `false`, which fills clockwise. |
+| `SetRadialProgressBarFeather(feather)` / `GetRadialProgressBarFeather()` | How much of the filled wedge fades out at its leading edge, from 0 to 1. The default is 0. |
+| `ClearRadialProgressBar()` | Turns the radial progress bar off and puts back the default values. |
+
+- Each setter turns the radial progress bar on. Then the texture shows only
+  the wedge.
+- The wedge covers `percent × (1 - endOffset)` of a turn. For example, a
+  percent of 0.5 with an end offset of 0.5 covers a quarter turn.
+- The start offset turns the start clockwise from the bottom, also when
+  `reverse` is `true`.
+- The wedge is cut from the texture's rectangle, not from a circle. It turns
+  with the texture when `SetRotation` turns it. A cropped `SetTexCoord` does
+  not move it.
+- A value below 0 becomes 0, and a value above 1 becomes 1. The getters
+  return the default values when no setter has run.
+- A texture with a radial progress bar is not sliced.
+
+In XML, `<RadialProgressBar>` inside a `<Texture>` turns the radial progress
+bar on. Its attributes are `barFillPercent`, `startOffset`, `endOffset`,
+`reverse` and `feather`:
+
+```xml
+<Texture parentKey="LoadBar" atlas="my-ring" setAllPoints="true">
+    <RadialProgressBar startOffset="0.5"/>
+</Texture>
+```
+
+```lua
+-- A ring that fills clockwise from the top.
+ring:SetRadialProgressBarStartOffset(0.5)
+ring:SetRadialProgressBarPercent(0.25)
+```
+
 ## `texture:SetDesaturation(amount)`
 
 Removes some or all of the color from a texture. `amount` is a number from `0`
@@ -3461,4 +3505,97 @@ frame.
 
 ```lua
 GetClickFrame("MyButton")     -- the frame named "MyButton", or nil
+```
+
+## `region:FocusEnter([fromMouseMotion])` / `region:FocusExit([fromMouseMotion])`
+
+Do what the cursor does when it enters or leaves the object. The methods
+work on frames, textures and font strings.
+
+- For a frame, `FocusEnter` runs `OnEnter`. A button also shows its
+  highlight and its highlight font.
+- For a frame, `FocusExit` runs `OnLeave`. A button also hides its
+  highlight, unless the highlight is locked.
+- A disabled button does nothing, unless you set
+  `button:SetMotionScriptsWhileDisabled(true)`.
+- For a texture or a font string, the methods run its `OnEnter` or
+  `OnLeave` script.
+
+`fromMouseMotion` is the `motion` argument that `OnEnter` and `OnLeave`
+get. The default is `true`. The methods do not change `GetMouseFoci()`.
+
+```lua
+button:SetHighlightLocked(true)
+button:FocusEnter()   -- OnEnter shows the tooltip
+-- later
+button:SetHighlightLocked(false)
+button:FocusExit()
+```
+
+## `region:MouseDown([button])` / `region:MouseUp([button])`
+
+Press or release a mouse button on the object, as a click at its center
+does. The methods work on frames, textures and font strings. `button` is a
+mouse button name, for example `"RightButton"`. The default is
+`"LeftButton"`.
+
+- A frame runs `OnMouseDown(self, button)` or `OnMouseUp(self, button)`.
+  A button that gets `MouseDown` and then `MouseUp` also clicks, for the
+  clicks that `RegisterForClicks` allows.
+- A texture or a font string runs `OnMouseDown(self, button)`, or
+  `OnMouseUp(self, button, true)`.
+- The methods do not change which frame holds a mouse press.
+  `GLOBAL_MOUSE_DOWN` and `GLOBAL_REGION_MOUSE_DOWN` do not fire.
+
+```lua
+-- A tab that opens from OnMouseDown
+tab:MouseDown()
+tab:MouseUp()
+```
+
+## `frame:SetHighlightLocked(locked)` / `frame:IsHighlightLocked()` / `frame:LockHighlight()` / `frame:UnlockHighlight()`
+
+A locked highlight keeps the `HIGHLIGHT` layer of the frame shown, also
+when the cursor is not over the frame. The methods work on all frames. On a
+button, the lock also shows the highlight font.
+
+- `SetHighlightLocked(locked)` locks (`true`) or unlocks (`false`) the
+  highlight. The argument is necessary.
+- `LockHighlight()` and `UnlockHighlight()` are the same as
+  `SetHighlightLocked(true)` and `SetHighlightLocked(false)`.
+- `IsHighlightLocked()` returns `true` or `false`.
+- After an unlock, the highlight stays shown while the cursor is over the
+  frame.
+- `frame:SetToDefaults()` unlocks the highlight.
+
+```lua
+local f = CreateFrame("Frame", nil, UIParent)
+local glow = f:CreateTexture(nil, "HIGHLIGHT")
+glow:SetAllPoints()
+glow:SetTexture(1, 1, 1, 0.3)
+f:SetHighlightLocked(true)
+print(f:IsHighlightLocked())   -- true
+```
+
+## `region:SetIgnoreParentAlpha(ignore)` / `region:IsIgnoringParentAlpha()`
+
+When `ignore` is `true`, the object shows at its own alpha. Its own alpha
+is not multiplied by the alpha of its parent frame. The methods work on
+frames, textures and font strings.
+
+- The child frames of an ignoring frame multiply their alpha by the alpha
+  of the ignoring frame, as usual.
+- `IsIgnoringParentAlpha()` returns `true` or `false`.
+- The XML attribute `ignoreParentAlpha="true"` does the same on a frame, a
+  texture or a font string.
+- `SetToDefaults()` sets the value back to `false`.
+- Default nameplates, and the frames under them, do not use the value.
+
+```lua
+PlayerFrame:SetAlpha(0.3)
+PlayerName:SetIgnoreParentAlpha(true)   -- the name stays opaque
+```
+
+```xml
+<FontString name="$parentLabel" inherits="GameFontNormal" ignoreParentAlpha="true"/>
 ```

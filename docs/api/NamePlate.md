@@ -51,6 +51,7 @@ turns off gets no plate, and no `NAME_PLATE_UNIT_ADDED` fires for it.
 | `nameplateShowFriendlyPlayerMinions` | `1` | Sets the three friendly player cvars above when it changes. |
 | `SoftTargetNameplateFriend` | `0` | `1` keeps the plate of `"softfriend"` when its friendly cvar is off. |
 | `SoftTargetNameplateInteract` | `0` | `1` keeps the plate of `"softinteract"` when its friendly cvar is off. |
+| `SoftTargetNameplateEnemy` | `1` | `1` shows the plate of `"softenemy"` when enemy nameplates are off. |
 
 A unit that a player owns is a totem, a pet or a guardian:
 
@@ -368,6 +369,36 @@ end)
 A unit that you mark while it is out of range fires its events when it
 comes into range. A marker on something that is not a unit fires no
 events.
+
+## `GetNextAvailableRaidTargetMarkerIndex(startIndex [, reverseSearch [, wrapSearch [, treatDeadNonFriendlyAsAvailable]]])`
+
+Returns the first raid target marker, from `startIndex` on, that no unit
+has. The markers are `1` (star) to `8` (skull). If no marker is available,
+it returns `0`.
+
+- `reverseSearch` `true` searches down, to `1`. Otherwise it searches up,
+  to `8`.
+- `wrapSearch` `true` continues at the other end, one time around all
+  eight markers.
+- `treatDeadNonFriendlyAsAvailable` `true` also counts a marker as
+  available when its unit is dead and not friendly.
+- A marker on a unit that is not loaded is not available.
+
+```lua
+local mark = GetNextAvailableRaidTargetMarkerIndex(1, false, true)
+if mark > 0 then
+    SetRaidTarget("target", mark)
+end
+```
+
+## `Constants.RaidMarkerConsts`
+
+| Field | Value |
+|---|---|
+| `MAX_RAID_TARGETS_USER` | 8 |
+| `MAX_RAID_TARGETS_RESTRICTED` | 8 |
+| `MAX_VALID_RAID_TARGETS` | 0 |
+| `MAX_RAID_MARKERS` | 8 |
 
 ## Unit tokens (`totemN`)
 

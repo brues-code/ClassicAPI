@@ -60,6 +60,21 @@ enum Offsets {
     // layer rather than temporarily mutating the character/account binding
     // table. The normal dispatcher is called unchanged when no override wins.
     FUN_BINDING_KEY_DISPATCH = 0x004B7990,
+    // AppendModifierPrefixes — `int __fastcall(uint32_t mask /*ecx*/, char
+    // **cursor /*edx*/, int *remaining)`, ret 4: writes "ALT-", "CTRL-",
+    // "SHIFT-" (in that order, from the table 0x00846BD4 walked backwards) for
+    // the bits 4 / 2 / 1 of `mask`, advancing the cursor; 0 when one does not
+    // fit. BuildKeyChord (0x004B66B0) calls it and then appends the key name
+    // (disassembled).
+    FUN_APPEND_MODIFIER_PREFIXES = 0x004B6630,
+    // IsValidBindingKey — `int __fastcall(const char *key)`, plain ret: strips
+    // any "SHIFT-" / "CTRL-" / "ALT-" (table 0x00846BEC, case-sensitive,
+    // any order), then accepts one character, F / NUMPAD / BUTTON + digits
+    // (0x00846C04) or one of 26 names (0x00846C20). Its only caller is
+    // SetKeyBinding 0x004B7490, which serves Lua SetBinding, the
+    // bindings-cache.wtf loader 0x004B6140 and the console `bind` 0x004B60B0
+    // (disassembled; benilla-re ui/keybindings).
+    FUN_IS_VALID_BINDING_KEY = 0x004B7890,
 
     // Executes a resolved binding command:
     //   int __thiscall(manager, command, isDown)
@@ -141,6 +156,34 @@ enum Offsets {
     // pushes "" for null) is its only Lua caller.
     FUN_BINDINGS_GET_COMMAND_ACTION = 0x004B7DA0,
     FUN_SCRIPT_GET_BINDING_ACTION = 0x004B8120,
+    // CGUIBindings::SetKeyBinding — `int __thiscall(mgr, int set, const char
+    // *key, const char *command)`, `ret 0xC`: the one writer of a set's keys
+    // (Lua SetBinding 0x004B8000 with set 3, the binding-file loader
+    // FUN_BINDINGS_LOAD_SET at 0x004B6221, console `bind` 0x004B60B0). Replaces
+    // the whole-string aliases STR_KEY_ALIAS_* (case-insensitive, 0x0064A4C0)
+    // by one character, then FUN_IS_VALID_BINDING_KEY; a null or empty command
+    // unbinds. 1 on success (disassembled; benilla-re ui/keybindings).
+    FUN_BINDINGS_SET_KEY = 0x004B7490,
+    // The i-th key of a command in the live set — `const char *__thiscall(mgr,
+    // const char *command, int i)`, `ret 8`: walks the key list at mgr+0xB4 for
+    // the node whose command (+0x1C, case-insensitive) matches and whose
+    // per-command index (+0x18) is i; null past the last. Its only callers are
+    // Lua GetBinding 0x004B7F60 and GetBindingKey 0x004B80A0, which loop i
+    // from 0 until null (xrefs checked).
+    FUN_BINDINGS_GET_COMMAND_KEY = 0x004B7D20,
+    // The key names FUN_BINDINGS_SET_KEY replaces, each by one character (read
+    // from its inline compares; the strings checked in .data).
+    STR_KEY_ALIAS_LEFTBRACKET = 0x0084705C,  // '['
+    STR_KEY_ALIAS_RIGHTBRACKET = 0x0084704C, // ']'
+    STR_KEY_ALIAS_SLASH = 0x00847044,        // '/'
+    STR_KEY_ALIAS_BACKSLASH = 0x00847038,    // '\\'
+    STR_KEY_ALIAS_SEMICOLON = 0x0084702C,    // ';'
+    STR_KEY_ALIAS_APOSTROPHE = 0x00847020,   // '\''
+    STR_KEY_ALIAS_COMMA = 0x00847018,        // ','
+    STR_KEY_ALIAS_PERIOD = 0x00847010,       // '.'
+    STR_KEY_ALIAS_TILDE = 0x00847008,        // '`'
+    STR_KEY_ALIAS_PLUS = 0x008422B0,         // '='
+    STR_KEY_ALIAS_MINUS = 0x008422A8,        // '-'
     // The manager's command table (4.3.4's m_commands), a Storm
     // TSHashTable<_, HASHKEY_STRI> keyed by command name, filled from
     // Bindings.xml. The engine inlines its lookup (FUN_BINDING_COMMAND_EXECUTE):
@@ -178,6 +221,112 @@ enum Offsets {
     // 4.3.4's version answers from the binding manager's held-modifier mask
     // while a key binding runs; `Input::Modifier` co-hooks it to do the same.
     FUN_GAMEUI_IS_KEY_DOWN = 0x0041F8F0,
+    // EnqueueInputEvent — `void __fastcall(uint32_t kind /*ecx*/, uint32_t a
+    // /*edx*/, uint32_t b, uint32_t c, uint32_t unused)`, ret 0xC: appends
+    // {kind, a, b, c, clock} to the window input ring (16 slots at 0x00884CC0,
+    // keeps 15 and drops the oldest when full, no lock). The tick's input
+    // drain (0x00423920 at 0x00420D23) dispatches each record as the window
+    // procedure's own: kind INPUT_RECORD_KEY_DOWN / _UP with a = key code and
+    // b = repeat count goes to PostKeyDownEvent / PostKeyUpEvent
+    // (0x00423D00 / 0x00423D50), which keep the merged modifier mask
+    // VAR_MODIFIER_KEYS for codes 0..2 and the held-key list, then the key
+    // walk and the bindings. The engine queues a synthetic Shift release this
+    // way itself (0x0042D40E, on WM_IME_NOTIFY). Disassembled.
+    FUN_ENQUEUE_INPUT_EVENT = 0x0042D780,
+    INPUT_RECORD_KEY_DOWN = 7,
+    INPUT_RECORD_KEY_UP = 8,
+    // Kind 0xA {0, client x, client y}: an absolute cursor move, what the
+    // window procedure's WM_MOUSEMOVE arm queues (0x0042D2xx) before it saves
+    // the point; the drain posts EVENT_ID_MOUSEMOVE (PostMouseMoveEvent
+    // 0x00423FE0). Disassembled.
+    INPUT_RECORD_MOUSE_MOVE = 0xA,
+    // The window procedure's mouse-button arms, `int __fastcall(HWND hwnd,
+    // UINT msg, WPARAM wParam, LRESULT *out)`, ret 8: the button from the
+    // message (0x0042DC00: left 1, middle 2, right 4, X1 8, X2 0x10), the
+    // window capture (SetCapture on the first held button,
+    // VAR_CAPTURED_MOUSE_BUTTONS; ReleaseCapture when the last goes up), then
+    // EnqueueMouseButtonRecord 0x0042DD00, which queues ring kind 9 (down) or
+    // 0xD (up) at the live OS cursor (GetCursorPos + ScreenToClient, the saved
+    // point in relative mode). The drain turns them into EVENT_ID_MOUSEDOWN /
+    // _UP exactly as for a real click. Disassembled.
+    FUN_WINDOW_MOUSE_BUTTON_DOWN = 0x0042DB90,
+    FUN_WINDOW_MOUSE_BUTTON_UP = 0x0042DD90,
+    VAR_CAPTURED_MOUSE_BUTTONS = 0x00884E1C,
+    // OsInputGetCursorPos — `void __fastcall(int *x, int *y)`: the live OS
+    // cursor in client pixels (GetCursorPos + ScreenToClient), also saved as
+    // the last cursor point 0x00884E44. Disassembled.
+    FUN_OS_INPUT_GET_CURSOR_POS = 0x0042CDE0,
+    // SetCursorClientPos — `void __fastcall(int x, int y)`, plain ret: saves
+    // the point as the last cursor point, then ClientToScreen + SetCursorPos.
+    // The engine's own "put the OS cursor at this client pixel" (its other
+    // users are mouselook's restore). Disassembled.
+    FUN_OS_INPUT_SET_CURSOR_POS = 0x0042CE50,
+    // The cached client rectangle {left, top, right, bottom} in client pixels
+    // (left and top 0), filled by GetClientRectCached 0x0042CEA0 and rewritten
+    // by the pump on a resize. ClientPointToFractions 0x00423E20 divides by
+    // its width and height. Disassembled.
+    VAR_CLIENT_RECT = 0x00884E20,
+    // s_relativeMouse: 1 while mouselook holds the cursor (OsInputSetMouseMode
+    // 0x0042CC90). Every WM_MOUSEMOVE then becomes a ring delta and the cursor
+    // is warped back, so a SetCursorPos in that mode turns the camera.
+    // (Octo's patched CenterMouse 0x0042CCD0 holds it at the last point, not
+    // the centre.) Disassembled.
+    VAR_RELATIVE_MOUSE = 0x00884E5C,
+    // SetCursorShown — `void __fastcall(int shown)`, plain ret: device slot
+    // +0xEC on [VAR_GX_DEVICE], which stores OFF_GXDEV_CURSOR_SHOWN (the last
+    // call wins, no count; the D3D device also calls
+    // IDirect3DDevice9::ShowCursor). Mouselook (CameraEnterFreelook 0x0050FE30
+    // / CameraLeaveFreelook), cinematics and the glue Show/HideCursor call it.
+    // Disassembled.
+    FUN_SET_CURSOR_SHOWN = 0x0058B590,
+    OFF_GXDEV_CURSOR_SHOWN = 0x2880,
+    // Script_Jump — `int __fastcall(lua_State *)`, plain ret, returns 0: the
+    // Lua `Jump` the JUMP binding runs (its only reference is the input
+    // control's script table, 0x008500BC). Cancels a cast or channel the
+    // spell allows, then CGUnit_C::Jump 0x0060DEA0 when the gates pass.
+    // Disassembled.
+    FUN_SCRIPT_JUMP = 0x00513BD0,
+    // Script_SitOrStand — the Lua `SitOrStand()` (docs/raw_globals.txt): sit
+    // when standing, else stand, through the stand-state setter 0x005ED430,
+    // which refuses a mover that moves or swims (benilla-re
+    // objectlayer/standstate).
+    FUN_SCRIPT_SIT_OR_STAND = 0x0048B920,
+    // CGUnit_C::SetPitch — `void __thiscall(unit, uint32_t time, float
+    // pitch)`, ret 8: queues the pitch for the mover's next step, which
+    // stores it (0x007C6F70, in or out of water) and sends MSG_MOVE_SET_PITCH
+    // only while swimming. HandOffPitch (FUN_INPUT_HAND_OFF_PITCH) sets the
+    // body pitch through it.
+    FUN_UNIT_SET_PITCH = 0x0060DE70,
+    // CGUnit_C::Jump — `void __thiscall(unit, uint32_t time)`, ret 4: queues
+    // a jump (a swimmer at the surface leaves the water this way), or plays
+    // MountSpecial for a mounted unit standing still (benilla-re
+    // objectlayer/unitmovement).
+    FUN_UNIT_JUMP = 0x0060DEA0,
+    // CGUnit_C::IsLootable — `int __thiscall(unit, uint32_t nowMs)`, ret 4:
+    // health 0 or less, the death time (+0xCB4) passed or unset, and the
+    // lootable dynamic flag (descriptor +0x224 bit 0). The hover cursor
+    // (0x004824F2), the hit test (0x00480CDE) and LootUnit (0x005DF2D6) ask
+    // it (disassembled).
+    FUN_UNIT_IS_LOOTABLE = 0x006003A0,
+    // The unit's collision height h (its CMovement + 0xB4): the swim
+    // decision (0x006030C0) and IsInDeepLiquid (0x00605650) read it here.
+    OFF_UNIT_COLLISION_HEIGHT = 0xA5C,
+    // The swim decision's depth factor, float 0.75 (`fmul [0x008012CC]` at
+    // 0x006030E6): a unit swims above depth 0.75h. The liquid sweep scales a
+    // swimmer's volume by it too (0x00632C6F), so a rising swimmer comes to
+    // rest at depth 0.75h (within VAR_MOVER_SKIN; VanillaSwimAscend's
+    // surface jump confirms it in game).
+    VAR_SWIM_DEPTH_FACTOR = 0x008012CC,
+    // CWorld::GetEntityLight — `int __fastcall(entity, uint32_t *liquidType,
+    // float *surface, float out[3], uint32_t *flag)`, ret 0xC: an entity's
+    // cached liquid (+0x90 bit 5 set): the surface height (+0x98), the liquid
+    // type (+0xF0); 0 without liquid. The camera's water band takes depth =
+    // surface - feet z from it for its target (0x00511B39..0x00511B5E).
+    FUN_WORLD_GET_ENTITY_LIQUID = 0x00670630,
+    // s_modifierKeys: bit 0 shift, 1 ctrl, 2 alt, set and cleared by the key
+    // records of codes 0..2 before their dispatch and copied into every key
+    // and mouse event payload, which the chord builder reads (disassembled).
+    VAR_MODIFIER_KEYS = 0x00883F34,
     // OsWriteFile — `int __fastcall(HANDLE /*ecx*/, const void *buffer /*edx*/,
     // uint32_t size, uint32_t *written)`, `ret 8`.
     FUN_OS_WRITE_FILE = 0x0042A5D0,
@@ -351,11 +500,28 @@ enum Offsets {
     // `Tooltip::SetAction` re-registers the name in front of it for macro
     // slots with a `#showtooltip` directive and tail-calls it otherwise.
     FUN_SCRIPT_GAMETOOLTIP_SET_ACTION = 0x005322A0, // slot 13
+    // Script_GameTooltip_SetPetAction (slot 14, decompiled): for pet slots
+    // 1..10 with a pet, a spell slot with its cooldown running builds
+    // FUN_GAMETOOLTIP_BUILD_SPELL_TOOLTIP(word & 0xFFFF, 0, ms left, 1, 1, 0,
+    // 0) and pushes 1 when that returned nonzero; any other filled slot
+    // builds with cooldown 0 and pushes nil. Pet::ExtendedBar takes 11..18.
+    FUN_SCRIPT_GAMETOOLTIP_SET_PET_ACTION = 0x00532730,
     FUN_SCRIPT_GAMETOOLTIP_SET_INVENTORY_ITEM = 0x00532EE0, // slot 19
     FUN_SCRIPT_GAMETOOLTIP_SET_BAG_ITEM = 0x00534620, // slot 30 — (bag, slot)
     // Macro-slot tooltip: `__thiscall(tooltip, uint macroID)` — clear +
     // SetText(entry+OFF_MACRO_NAME) + Show. Internal, not a script entry.
     FUN_GAMETOOLTIP_SET_MACRO = 0x0052B040,
+    // The item fields SetAction's carried-item branch sets before
+    // FUN_GAMETOOLTIP_BUILD_ITEM (disassembled 0x005324A0..0x00532558):
+    // `__thiscall(fields)` clears the block at tooltip + OFF_GAMETOOLTIP_ITEM_
+    // FIELDS, then the block's +0x38 gets the cooldown ms left (0 unless the
+    // slot cooldown is enabled with a start and a duration) and, for a template
+    // whose charges are neither 0 nor -1, its +0x58 the
+    // FUN_INVMGR_COUNT_CHARGES_BY_ID total.
+    FUN_GAMETOOLTIP_CLEAR_ITEM_FIELDS = 0x005326E0,
+    OFF_GAMETOOLTIP_ITEM_FIELDS = 0x3D0,
+    OFF_GAMETOOLTIP_ITEM_COOLDOWN_MS = 0x408, // ITEM_FIELDS + 0x38, uint32
+    OFF_GAMETOOLTIP_ITEM_CHARGES = 0x428,     // ITEM_FIELDS + 0x58, int32
     // `Script_GameTooltip_SetUnit` (slot 31): self typecheck, lua_isstring(2),
     // FUN_TOKEN_TO_GUID (raises on an unknown token), then — only for a
     // non-zero GUID — FUN_GAMETOOLTIP_BUILD_UNIT. Always pushes nil (the
@@ -2195,6 +2361,28 @@ enum Offsets {
     // an aura-334 gate and skips the target for creatures with type flag
     // 0x20000000; 1.12 has neither. nampower detours it (its offsets.hpp).
     FUN_ON_SPRITE_RIGHT_CLICK = 0x00492820,
+    // 1.12's two auto-loot decisions, both `xor ecx,ecx; call
+    // FUN_GAMEUI_IS_KEY_DOWN` (Shift held, 0/1): the right-click's argument
+    // to the object's interact (E8 at 0x00492879, `push eax` after it) and
+    // OpenItem's (0x005EDC80) argument to CGPlayer_C::SetAutoLoot (E8 at
+    // 0x005EDCA7, the result tested `== 1`). Every other SetAutoLoot caller
+    // (unit/corpse/gameobject interact, the gathering cast) passes on the
+    // right-click's value. 3.80.2 asks one function at its decision sites
+    // (0x14169F330: autoLootDefault XOR IsModifiedClick("AUTOLOOTTOGGLE")).
+    CALL_SPRITE_RIGHT_CLICK_AUTOLOOT_KEY = 0x00492879,
+    CALL_OPEN_ITEM_AUTOLOOT_KEY = 0x005EDCA7,
+    // The readers of that byte (CGPlayer_C +0x1D30) where a loot window
+    // opens and at its last item record: `test cl,cl; jz` past the sweep
+    // (0x004C1FA0), so a set byte sweeps. vanilla-tweaks' "quickloot
+    // reverse" (src/main.rs, file offsets 0xC1ECF / 0xC2B25) writes 0x75
+    // over both jz opcodes, and Turtle's own WoW.exe ships that way: a
+    // CLEAR byte sweeps. JCC_OPCODE_JNZ at the first one marks a flipped exe.
+    // SuperWoW (SuperWoWhook.dll) ORs its SetAutoloot flag into the byte in
+    // a detour of OpenLootWindow (0x0048F3A0, loot types 2 and 4), after
+    // the decision and before these reads.
+    SITE_LOOT_OPEN_AUTOLOOT_JCC = 0x004C1ECF,
+    SITE_LOOT_LAST_ITEM_AUTOLOOT_JCC = 0x004C2B25,
+    JCC_OPCODE_JNZ = 0x75,
     // Current target-selection GUID (lo/hi), written by
     // `FUN_SET_SELECTION_BY_GUID` — 4.3.4's CGGameUI::m_lockedTarget. The tab
     // cycle compares it with its cursor entry; TargetDirection starts from it.
@@ -2585,6 +2773,18 @@ enum Offsets {
     // and a `{rtN}` prefix on both names (Chat::ChatTokens).
     // Prologue 53 8B DC 83 EC 08.
     FUN_CHAT_PARSE_TEXT = 0x005083A0,
+    // Script_SendChatMessage — the Lua `SendChatMessage(text [, chatType [,
+    // language [, target]]])` (docs/raw_globals.txt, chat batch slot 0). Its
+    // language argument is a localized Languages.dbc name, matched by
+    // ResolveLanguageName 0x0049F8A0 (SStrCmpI against the row's name for
+    // the client locale); an unmatched one raises "Unknown language".
+    FUN_SCRIPT_SEND_CHAT_MESSAGE = 0x0049F1E0,
+    // Languages.dbc (class 0x00C0DB40, docs/DBCs.md): records and largest id;
+    // a row is the id (+0x00), the localized name (+0x04 + locale * 4) and
+    // a flags column, 0x28 bytes (ResolveLanguageName reads the name there).
+    VAR_LANGUAGES_RECORDS = 0x00C0DB48,
+    VAR_LANGUAGES_COUNT = 0x00C0DB4C,
+    OFF_LANGUAGES_RECORD_NAME = 0x04,
     // FrameScript_GetText — `const char *__fastcall(const char *name, int
     // edx /*-1*/, int gender /*stack, 0*/)`, RET 4. With (-1, 0) it returns
     // the global string `name`, or "" when unset.
@@ -3248,6 +3448,13 @@ enum Offsets {
     // UNIT_FIELD_SUMMONEDBY and UNIT_FIELD_FLAGS bit 9 (0x0060F70B..2D).
     FUN_NAMEPLATE_GATE = 0x0060F600,
     CALL_NAMEPLATE_GATE_CREATURE_TYPE = 0x0060F752,
+    // The plate switches (u8): bit 0x1 enemy plates on, 0x8 friendly plates
+    // on (SetShowEnemyNamePlates 0x006054F0 / SetShowFriendNamePlates
+    // 0x00605510), 0x2 resort, 0x4 refresh. Bits 0x1 / 0x8 are read only by
+    // the gate (0x0060F6F3); UpdateNamePlate tests 0x4 and 0x2 (0x0060875F,
+    // 0x0060878E). Every reference xref'd in C:\WoW\Octo\WoW.exe.
+    VAR_NAMEPLATE_FLAGS = 0x00C4DA34,
+    NAMEPLATE_FLAG_ENEMY = 0x1,
     // CGNamePlateFrame::Initialize, the bind — `void __thiscall(plate,
     // CGUnit_C *)`, RET 4 (called from UpdateNamePlate at 0x00608707). It
     // sets the plate's size from VAR_NAMEPLATE_WIDTH / VAR_NAMEPLATE_HEIGHT
@@ -4566,6 +4773,10 @@ enum Offsets {
     VTBL_BUTTON_CLICK = 0x94,
     VTBL_BUTTON_DOUBLE_CLICK = 0x98,
     VTBL_BUTTON_SET_STATE = 0x9C,
+    // 1 while CSimpleButton::OnMouseDown / OnMouseUp click (0x00779275..,
+    // 0x00779352..). Read only by IsButtonClickRunning 0x00779890, one of
+    // the three input-event tests of FUN_CURSOR_EDIT_ALLOWED (with the edit
+    // box Enter flag 0x00CF4DC4 and OFF_BINDING_MANAGER_EXECUTING).
     VAR_BUTTON_IN_CLICK = 0x00CF4DA0,
     // The click vmethod's callers that know 3.3.5's `down`, each a 6-byte
     // `FF 92 94 00 00 00` (call [edx+VTBL_BUTTON_CLICK]) with ECX = the button
@@ -5090,6 +5301,10 @@ enum Offsets {
     // error. TryOnItem shows 0x13 (ERR_NOT_EQUIPPABLE) at 0x00504B2F.
     FUN_GAMEUI_DISPLAY_ERROR = 0x00496720,
     GAME_ERROR_NOT_EQUIPPABLE = 0x13,
+    // ERR_PASSIVE_ABILITY (message 158, benilla-re tables/messages.tsv): the
+    // refusal FUN_ACTION_PLACE shows for a passive spell (`push 0x9e` at
+    // 0x004E63AD after `test [rec+0x18],0x40`).
+    GAME_ERROR_PASSIVE_ABILITY = 0x9E,
     // Script_InviteByName shows 0x3B (ERR_INVITE_SELF) at 0x0048A485 when
     // the name is the player's own.
     GAME_ERROR_INVITE_SELF = 0x3B,
@@ -5377,6 +5592,24 @@ enum Offsets {
     // the payload's button (OFF_MOUSE_EVENT_BUTTON 0x04) sits at +0x14 and its
     // held mask at +0x18. 0x0076BF70 ANDs +0x14 with the drag mask.
     OFF_UI_MOUSE_EVENT_BUTTON = 0x14,
+    // Its button bits (the held mask uses the same): 1 left, 4 right — what
+    // Frame::ClickEvents' button-name parser gives "LeftButton" /
+    // "RightButton", and the right-press test of FUN_WORLD_BUTTON_HOOK.
+    MOUSE_BUTTON_LEFT = 0x01,
+    MOUSE_BUTTON_RIGHT = 0x04,
+    // How both handlers build that copy (Ghidra, OnMouseDown 0x007662C0 /
+    // OnMouseUp 0x00766420): the header {VTBL_UI_MOUSE_EVENT, 0, the event
+    // id, 0}, then FUN_UI_COPY_MOUSE_EVENT `void *__thiscall(copy, const
+    // payload *)`, ret 4, which copies the payload's dwords to +0x10..+0x30
+    // and scales its NDC cursor (payload +0x14 / +0x18) to +0x24 / +0x28. The
+    // id is 0x400500C8 in the press, 0x400500C9 in the release (the world's
+    // button hook FUN_WORLD_BUTTON_HOOK tests it). 0x34 bytes in all.
+    VTBL_UI_MOUSE_EVENT = 0x008013DC,
+    FUN_UI_COPY_MOUSE_EVENT = 0x00766F70,
+    UI_MOUSE_EVENT_ID_DOWN = 0x400500C8,
+    UI_MOUSE_EVENT_ID_UP = 0x400500C9,
+    OFF_UI_MOUSE_EVENT_ID = 0x08,
+    UI_MOUSE_EVENT_SIZE = 0x34,
     // The cursor in the same copy, in the units of OFF_REGION_RECT, y up:
     // CSimpleSlider::OnMouseMove reads x at +0x24 (0x00789BFE) and y at +0x28
     // (0x00789C2D) against the slider's rect.
@@ -5631,6 +5864,15 @@ enum Offsets {
     OFF_FRAME_CHILD_LIST = 0x300,
     VTBL_FRAME_SET_FRAME_ALPHA = 0x28,
     VTBL_REGION_RECOLOR = 0x20,
+    // CScriptRegion::UpdateFrameAlpha — `void __thiscall(region, char
+    // changed)`, ret 4: folds the owner frame's drawn alpha
+    // ([OFF_REGION_PARENT]+OFF_FRAME_ALPHA) into the region's vertex colour
+    // alphas, dropping the colour arrays for an opaque white region when that
+    // byte is 0xFE or more, and runs the layer-changed notify when `changed`
+    // or the arrays came or went (Ghidra). The texture's VTBL_REGION_RECOLOR
+    // (VTBL_SIMPLETEXTURE + 0x20 = 0x0081C738 holds it) and the font string's
+    // (0x00772180 calls it at 0x0077218D) both run it.
+    FUN_REGION_UPDATE_FRAME_ALPHA = 0x0077FAC0,
     // Region vtable+0x28 — `void __thiscall Emit(batch)`, ret 4: the region's
     // append to its layer batch. The frame's layer walk (0x0076B3A0) calls
     // this slot on every registered region of an enabled layer (0x0076B3E1);
@@ -5758,6 +6000,8 @@ enum Offsets {
     // HitRectOf), the layout rect less the hit-rect insets. CSimpleFrame::GetHitRect (0x0076B220) copies it when
     // the layout is valid; FUN_FRAME_HIT_TEST and the ScrollFrame's draw read it.
     OFF_FRAME_HIT_RECT = 0xD8,
+    // The highlight lock, an int: VTBL_FRAME_SET_HIGHLIGHT_LOCKED's store.
+    OFF_FRAME_HIGHLIGHT_LOCKED = 0xF8,
     // Frame::ClipChildren's own bit: the frame clips its child frames. No
     // engine code writes it (see FUN_FRAME_SET_FRAME_FLAG's callers).
     FRAME_FLAG_CLIPS_CHILDREN = 0x800000,
@@ -7230,6 +7474,13 @@ enum Offsets {
     VAR_ITEMDISPLAYINFO_RECORDS = 0x00C0DC10,
     VAR_ITEMDISPLAYINFO_COUNT = 0x00C0DC14,
     OFF_ITEMDISPLAYINFO_ICON = 0x14,
+    // That helper — `const char *__fastcall(uint displayId)`: the row's icon
+    // name (its alternate file name when the texture type asks, cached per
+    // display id), or "INV_Misc_QuestionMark" for a missing row or empty name
+    // (decompiled; benilla-re objectlayer/items#inventory-icons). The action
+    // texture resolver formats it behind `Interface\Icons\` (0x004E6B4B), so
+    // an uncached item (display 0) shows the question mark, never nil.
+    FUN_ITEM_DISPLAY_INVENTORY_ICON = 0x005D88B0,
     // ItemVisuals ID (column 22). Read by AttachItemModel (0x0047A200) and
     // GetItemDescVisual (0x0062EC93); 365 stock rows set it.
     OFF_ITEMDISPLAYINFO_ITEM_VISUAL = 0x58,
@@ -9327,6 +9578,55 @@ enum Offsets {
     // `Script_GetActionText(slot)` — `__fastcall(L)`. Pushes the macro name
     // for a macro slot, nil otherwise.
     FUN_SCRIPT_GET_ACTION_TEXT = 0x004E7050,
+    // The registered `PlaceAction(slot)` / `PickupAction(slot)` — `__fastcall(L)`,
+    // plain RET. Each reads `ftol(arg 1) - 1` and calls FUN_ACTION_PLACE /
+    // FUN_ACTION_PICKUP, pushing nothing; a non-number arg 1 is the usage
+    // error (docs/raw_globals.txt batch entries 7 and 8, disassembled
+    // 0x004E71D0..0x004E727F). `Action::ExtendedApi` re-registers both and
+    // tail-calls these for every slot the engine holds.
+    FUN_SCRIPT_PICKUP_ACTION = 0x004E71D0,
+    FUN_SCRIPT_PLACE_ACTION = 0x004E7240,
+    // `bool __fastcall(uint slot0)` behind `HasAction` (0x004E70D0, which
+    // pushes 1 or nil): the slot word is nonzero, and a 0x40000000 word also
+    // needs FUN_ACTION_IS_MACRO. NO bounds check of its own, and HasAction
+    // passes `ftol(arg 1) - 1` unchecked (disassembled 0x004E70D0..0x004E711E),
+    // so callers bound the slot to ACTION_TABLE_MAX_SLOTS first.
+    FUN_ACTION_SLOT_HAS_CONTENT = 0x004E6DD0,
+    // The per-slot tests behind IsCurrentAction / IsAutoRepeatAction /
+    // IsAttackAction / IsConsumableAction / IsEquippedAction / ActionHasRange —
+    // each `bool __fastcall(uint slot0)`, false outside 0..0x77 (decompiled;
+    // benilla-re ui/actionbar#checked-state, #repeat-and-attack-tests,
+    // #cooldown-and-flags, #range):
+    //   IS_CURRENT     item: the in-flight cast item's entry (VAR_CAST_ITEM_GUID);
+    //                  attack: OFF_UNIT_ATTACK_TARGET set; else a book-0 spell
+    //                  that is VAR_CURRENT_CAST_SPELL or FUN_TARGETING_SPELL_ID,
+    //                  a trade-skill spell (Effect[0] 47) whose window is open,
+    //                  or the first SPELL_AURA_MOD_SHAPESHIFT effect whose misc
+    //                  value is the form byte (descriptor +0x212).
+    //   IS_AUTO_REPEAT the slot's book-0 spell is VAR_ACTIVE_AUTO_REPEAT_SPELL.
+    //   IS_ATTACK      the slot's spell has Effect[0] == SPELL_EFFECT_ATTACK.
+    //   IS_CONSUMABLE  an item word whose template is INVTYPE_AMMO / _THROWN or
+    //                  has an on-use spell with negative charges (passive
+    //                  GetRecord: an uncached item is not consumable).
+    //   IS_EQUIPPED    an item word FUN_INVMGR_FIND_ITEM_BY_ID finds with
+    //                  INVMGR_SEARCH_EQUIPMENT.
+    //   HAS_RANGE      a book-0 spell whose FUN_GET_MIN_MAX_RANGE min or max is
+    //                  at least 2^-22 in magnitude.
+    FUN_ACTION_SLOT_IS_CURRENT = 0x004E53A0,
+    FUN_ACTION_SLOT_IS_AUTO_REPEAT = 0x004E55B0,
+    FUN_ACTION_SLOT_IS_ATTACK = 0x004E59B0,
+    FUN_ACTION_SLOT_IS_CONSUMABLE = 0x004E5250,
+    FUN_ACTION_SLOT_IS_EQUIPPED = 0x004E5310,
+    FUN_ACTION_SLOT_HAS_RANGE = 0x004E5810,
+    // RecountItemActionSlots — `void __fastcall(uint itemID)`: FUN_ACTION_ITEM_COUNT
+    // for the item, stored into VAR_ACTION_ITEM_COUNTS for every item word of
+    // that entry, each then FUN_ACTION_SLOT_CHANGED_NOTIFY(slot0, 0, 0)
+    // (decompiled). Sixteen direct callers (benilla-re ui/actionbar#item-
+    // records-arriving): the item-record callback 0x004E5B80 that
+    // FUN_ACTION_ITEM_COUNT hands GetRecord, the container slot handlers,
+    // CGItem_C::ApplyRecord / Deactivate and the active player's item field
+    // watchers. `Action::ExtendedState` co-hooks it for slots 121..360.
+    FUN_ACTION_RECOUNT_ITEM_SLOTS = 0x004E5C70,
     // SMSG_ACTION_BUTTONS leaf — `__stdcall(?, CDataStore *)`, RET 8 (stack
     // args at [ebp+8] / [ebp+0xC]; ECX/EDX unused). Reads 120 u32 into
     // `VAR_ACTION_BUTTONS_PENDING`; the local-player enter-world init
@@ -9346,6 +9646,36 @@ enum Offsets {
     // `Macro::ShowTooltip` co-hooks this to keep its DISPLAY resolution out of
     // the comparison.
     FUN_ACTION_BAR_PRUNE_SPELL = 0x004E5E20,
+    // The prune's one call, in FUN_005E9FE0 (`mov ecx,ebx` = the spellID just
+    // passed to FUN_UNLEARN_SPELL at 0x005EA24C). Action::ExtendedUpkeep
+    // redirects it.
+    CALL_UNLEARN_PRUNE_SPELL = 0x005EA253,
+    // The supercede replace — `__fastcall(uint oldSpell, uint newSpell)`.
+    // Each of the 120 slots whose FUN_ACTION_SLOT_TO_SPELL answer is
+    // `oldSpell`: a spell word is cleared (0x004E5DB0) and set to
+    // `newSpell` (0x004E5D60, send 1 / quiet 0); a macro word gets
+    // `newSpell` in its record's OFF_MACRO_PRIMARY_SPELL (0x004E5EC4); any
+    // other word is left. Read from its disassembly.
+    FUN_ACTION_BAR_REPLACE_SPELL = 0x004E5E60,
+    // Its one call, in the SMSG_SUPERCEDED_SPELL handler 0x005E6330 (ECX /
+    // EDX = the packet's old / new u16), before the handler's unlearn-old /
+    // learn-new (0x004B2F50). Action::ExtendedUpkeep redirects it.
+    CALL_SUPERCEDED_SPELL_REPLACE = 0x005E6356,
+    // The macro-delete clear — `__fastcall(uint macroID)`. Clears
+    // (0x004E5DB0, which sends a 0 word) every slot whose word is
+    // `macroID | ACTION_TYPE_BAG_OR_MACRO`; a 0 id does nothing.
+    FUN_ACTION_BAR_CLEAR_MACRO = 0x004E5D10,
+    // Its one call, at the end of the delete worker 0x004F1340 (ECX = the
+    // macroID, after the record is unlinked). Action::ExtendedUpkeep
+    // redirects it.
+    CALL_DELETE_MACRO_CLEAR_SLOTS = 0x004F1449,
+    // CGPlayer's learn — `__thiscall(player, uint spellID, int16, int, int)`,
+    // RET 0x10 (0x005E9C50 / 0x005E9FD8), which calls FUN_LEARN_SPELL at
+    // 0x005E9C62 and then files the spell in its tab and skill line. The
+    // SMSG_LEARNED_SPELL handler 0x005E61C0 calls it with (spell, i16, 1, 1)
+    // at the site below; Action::ExtendedUpkeep redirects that call.
+    FUN_PLAYER_LEARN_SPELL = 0x005E9C20,
+    CALL_LEARNED_SPELL_LEARN = 0x005E620D,
     // Count of `itemID` the player carries, as `UseAction` caches per
     // item-by-ID slot into VAR_ACTION_ITEM_COUNTS — `uint __fastcall(uint
     // itemID)`. Charged items (ItemStats `SPELL_CHARGES[0]` not 0 / -1) sum
@@ -9367,6 +9697,17 @@ enum Offsets {
     FUN_INVMGR_FIND_ITEM_BY_ID = 0x00622270,     // → CGItem *, first match
     FUN_INVMGR_COUNT_STACKS_BY_ID = 0x00622130,  // → summed ITEM_FIELD_STACK_COUNT (3.3.5 GetItemTypeCount)
     FUN_INVMGR_COUNT_CHARGES_BY_ID = 0x00622180, // → summed abs(SPELL_CHARGES[0]) (3.3.5 GetItemTypeCharges)
+    // The search with the hit's position — `CGItem *__thiscall(invMgr, uint
+    // itemID, uint64 *outContainerGuid, uint *outSlot, uint flags)`, RET 0x10:
+    // the first match plus the GUID of the list holding it and its slot there.
+    // UseActionSlot calls it with flags 0 and hands both to
+    // FUN_PLAYER_AUTO_EQUIP_ITEM_IN_SLOT (0x004E5FF9..0x004E602A).
+    FUN_INVMGR_FIND_ITEM_SLOT_BY_ID = 0x006222B0,
+    // `void __thiscall(CGPlayer *player, uint containerGuidLo, uint
+    // containerGuidHi, uint slot, int flag)`, RET 0x10: picks the slot's item
+    // up and auto-equips it (one CMSG_AUTOEQUIP_ITEM), refusing an item in
+    // trade (benilla-re objectlayer/inventory). UseActionSlot passes flag 0.
+    FUN_PLAYER_AUTO_EQUIP_ITEM_IN_SLOT = 0x005E1840,
     // The walk with a caller callback — `CGItem *__thiscall(invMgr,
     // int (__fastcall *cb)(CGItem *item, void *ctx), void *ctx, uint flags)`,
     // returning the first item `cb` answered nonzero for (null = none).
@@ -9397,6 +9738,10 @@ enum Offsets {
     FUN_SCRIPT_GET_ACTION_COUNT = 0x004E6E70,
     FUN_SCRIPT_IS_CONSUMABLE_ACTION = 0x004E7470,
     EVENT_ACTIONBAR_SLOT_CHANGED = 0xD5, // fmt "%d", 1-based slot
+    // ACTIONBAR_UPDATE_USABLE, no arguments: FUN_ACTION_UPDATE_USABLE's
+    // `mov ecx, 0xD7` before CALL_UPDATE_USABLE_FIRE (benilla-re ui/actionbar
+    // event table, 215).
+    EVENT_ACTIONBAR_UPDATE_USABLE = 0xD7,
 
     // Per-character macro-slot map (uint[36]). Entry N holds the macroID
     // of the macro in slot N (0 = empty slot). The same memory is used
@@ -9738,13 +10083,85 @@ enum Offsets {
     // arm of Script_GetPetActionInfo (0x004BDC50), gated on VAR_PET_GUID.
     PET_ACTION_TYPE_SPELL_FIRST = 1,
     PET_ACTION_TYPE_SPELL_LAST = 5,
+    PET_ACTION_TYPE_REACTION = 6,
     PET_ACTION_TYPE_COMMAND = 7,
     PET_ACTION_COMMAND_ATTACK = 2,
+    // The slot word's autocast bits (ui/petbar "Pet state"; TogglePetSlotAutocast
+    // 0x004BCBB0 tests bit 31 and flips bit 30). Everything else is
+    // PET_ACTION_WORD_MASK: the duplicate scans of SetPetBarSlot 0x004BC9A0
+    // and SendSpellAutocast 0x004BCCB0 compare words under it.
+    PET_ACTION_AUTOCAST_ALLOWED = 0x80000000,
+    PET_ACTION_AUTOCAST_ENABLED = 0x40000000,
+    PET_ACTION_WORD_MASK = 0x3FFFFFFF,
+    // The mode word (stored whole by SMSG_PET_SPELLS / SMSG_PET_MODE): byte 0
+    // the reaction, the rest (`>> 8`, unmasked) the command, bit 27 from the
+    // server. GetPetActionInfo 0x004BDC50 shows a reaction as current when
+    // `(mode & 0x08000000 ? 0 : mode & 0xFF)` is its action, a command when
+    // `mode >> 8` is, or Attack when the attack latch is set (ui/petbar).
+    VAR_PET_MODE = 0x00B71468,
+    PET_MODE_SERVER_BIT = 0x08000000,
+    VAR_PET_ATTACK_LATCH = 0x00B714B0,
+    // The pet's spell list as SMSG_PET_SPELLS sent it: VAR_PET_SPELL_COUNT
+    // words in the array VAR_PET_SPELL_WORDS points to, each in the slot-word
+    // form with its live autocast bits (TogglePetSlotAutocast copies into it,
+    // SendSpellAutocast flips it). FindPetSpell `uint32_t *__fastcall(uint
+    // spellID)` returns the last word whose low 16 bits are the spell, or
+    // null (decompiled).
+    VAR_PET_SPELL_COUNT = 0x00B71428,
+    VAR_PET_SPELL_WORDS = 0x00B7142C,
+    FUN_PET_FIND_SPELL = 0x004BD160,
+    // The reaction and command tokens GetPetActionInfo / SetCursorPetAction
+    // format into PET_MODE_%s / PET_ACTION_%s / PET_%s_TEXTURE: 32-byte
+    // strings indexed by the action (0x004BCE50 `shl 5; add 0x806A30`,
+    // 0x004BCE60 the same from 0x806A90), PASSIVE / DEFENSIVE / AGGRESSIVE and
+    // WAIT / FOLLOW / ATTACK / DISMISS.
+    PET_REACTION_TOKENS = 0x00806A30,
+    PET_COMMAND_TOKENS = 0x00806A90,
+    PET_TOKEN_STRIDE = 32,
+    // `bool __fastcall(uint spellID)`: the spell has an active icon and its
+    // aura is up on the pet — GetPetActionInfo's active-icon test.
+    FUN_PET_SPELL_AURA_ACTIVE = 0x004BCEA0,
+    // `void __fastcall(uint spellID)`: the pet book's autocast toggle. Runs
+    // FUN_CURSOR_EDIT_ALLOWED(2) and FUN_PET_ACTIONS_USABLE, needs the
+    // spell's list word to allow autocast, flips its enabled bit, copies it
+    // into every bar slot holding the spell, sends 0x2F3 (pet GUID, spell,
+    // u8 on) and fires PET_BAR_UPDATE (decompiled).
+    FUN_PET_SEND_SPELL_AUTOCAST = 0x004BCCB0,
+    // PressPetAction `void __fastcall(const uint32_t *word, const uint64_t
+    // *target)`, a zero target meaning the selection (see
+    // SITE_PRESS_PET_ACTION_TARGET_LOAD).
+    FUN_PRESS_PET_ACTION = 0x004BD1D0,
+    // SetCursorPetAction `void __thiscall(const uint32_t *word)`: nothing
+    // without player control or an icon; else clears the cursor, stores the
+    // word in VAR_CURSOR_PETACTION_PACKED, cursor type CURSOR_TYPE_PET_ACTION,
+    // the grab sound, PET_BAR_SHOWGRID (decompiled).
+    FUN_CURSOR_SET_PET_ACTION = 0x00494E20,
+    EVENT_PET_BAR_UPDATE = 0x161,
+    // The pet bar's Lua entries (docs/raw_globals.txt). Each reads `ftol(arg
+    // 1) - 1`: GetPetActionInfo / GetPetActionCooldown answer nothing past
+    // slot 10; PickupPetAction, TogglePetAutocast and CastPetAction raise
+    // "Invalid slot" only past 11, so 11 reaches SetPetBarSlot and writes the
+    // word after the bar. Pet::ExtendedBar re-registers all five and takes
+    // 11..18 before them.
+    FUN_SCRIPT_GET_PET_ACTION_INFO = 0x004BDC50,
+    FUN_SCRIPT_GET_PET_ACTION_COOLDOWN = 0x004BDFA0,
+    FUN_SCRIPT_PICKUP_PET_ACTION = 0x004BE180,
+    FUN_SCRIPT_TOGGLE_PET_AUTOCAST = 0x004BE290,
+    FUN_SCRIPT_CAST_PET_ACTION = 0x004BE330,
     // The open stable master's GUID as a u64, 0 while no stable window is
     // open. Set by MSG_LIST_STABLED_PETS, cleared by the close (0x004CAE10:
     // `or eax,[B72244]` test, then zeroes both halves) and at world entry;
     // StablePet (0x004CAE50) gates on it the same way.
     VAR_STABLE_MASTER_GUID = 0x00B72240,
+    // Script_GetStablePetInfo — the Lua `GetStablePetInfo(index)`
+    // (docs/raw_globals.txt): index 0 or less is the summoned pet, 1..N a
+    // stabled one; pushes the family's icon path, the name, the level, the
+    // family name and the loyalty name, or nil, nil, 0, nil, nil for an empty
+    // slot or a creature not cached yet (benilla-re ui/stable). This client
+    // keeps the stabled records 0x34 bytes apart (0x004CB290 `imul eax,eax,
+    // 0x34`, the list handler's 0x004CAC3C step; stock 1.12 has 0x64), so
+    // the record layout is left to this function.
+    FUN_SCRIPT_GET_STABLE_PET_INFO = 0x004CB230,
     // "The pet can act" — the core of `Script_GetPetActionsUsable`
     // (0x004BE0B0), `int()` with no args. True when the player isn't
     // charmed, the CGPlayer pet field matches VAR_PET_GUID, the pet
@@ -9997,6 +10414,17 @@ enum Offsets {
     // instead. nampower hooks the higher Spell_C_CastSpell, not this inner
     // writer, so contention is low.
     FUN_CAST_START_SET = 0x006E4AD0,
+    // The spell awaiting a target — `uint __cdecl()`, plain RET:
+    // `[VAR_PENDING_CAST_SPELL]` while the 16-bit `VAR_SPELL_TARGETING_FLAGS`
+    // is nonzero, else 0 (disassembled 0x006E48E0..0x006E48F3). UseActionSlot
+    // compares the slot's spell with it before CALL_USE_ACTION_STOP_PLACEMENT.
+    FUN_TARGETING_SPELL_ID = 0x006E48E0,
+    // The action-bar cast — `uint8 __fastcall(uint spellID, CGItem *item,
+    // uint64 target)`, RET 8 (the target GUID is the two stack dwords): resolves
+    // the active player and runs the cast attempt (TryCastSpell 0x006E4B60,
+    // which nampower detours). UseActionSlot passes item 0 and the active
+    // player's GUID as target when onSelf, else 0 (0x004E6103..0x004E6119).
+    FUN_CAST_SPELL_AS_ACTIVE_PLAYER = 0x006E5A90,
     // Previous / queued cast — holds the spellID that was active
     // before the latest one superseded it (mid-GCD queueing in
     // vanilla). When the current cast ends, `FUN_006E4AD0(0, ...)`
@@ -10058,6 +10486,16 @@ enum Offsets {
     // placement is active (no-ops). Wraps the action behind
     // `Script_SpellStopTargeting`.
     FUN_STOP_PLACEMENT = 0x006E4900,
+    // The two casts that take back the spell whose placement is up: the
+    // spellbook cast (CastBookSpell 0x004B3300: CastSpell, CastSpellByName,
+    // /cast, SPELL bindings) and the action-bar cast (UseActionSlot
+    // 0x004E5EE0) each compare the spell with the targeting one
+    // (0x006E48E0) and, when equal, `call FUN_STOP_PLACEMENT; return` at
+    // these sites. So a second press of the spell never reaches the cast
+    // request. nampower detours both functions' entries, not these calls.
+    // Disassembled.
+    CALL_CAST_BOOK_SPELL_STOP_PLACEMENT = 0x004B347D,
+    CALL_USE_ACTION_STOP_PLACEMENT = 0x004E60F3,
 
     // `*VAR_GAME_STATE_PTR` is also the engine's CWorldFrame "click info"
     // struct — the data block where the input
@@ -11519,6 +11957,9 @@ enum Offsets {
     GLUE_EVENT_COUNT = 26,
     VAR_CHAT_TYPE_EVENT_IDS = 0x008062E0, // uint32[CHAT_TYPE_COUNT]
     CHAT_TYPE_COUNT = 0x5E,
+    // Chat type 0x0A, which FUN_0049B0B0 fires as event 238, CHAT_MSG_SYSTEM
+    // (see PATCH_QUEST_COMPLETE_MSG_CHAIN_SKIP).
+    CHAT_TYPE_SYSTEM = 0x0A,
 
     // Subscriber-chain node layout — the linked list hanging off each
     // entry's +0x0C head, derived from Frame::RegisterEvent
@@ -12258,6 +12699,11 @@ enum Offsets {
     EVENT_ID_ACTIVATE = 2,
     EVENT_ID_MOUSEDOWN = 0xB,
     EVENT_ID_MOUSEUP = 0xE,
+    // Mouse motion: PostMouseMoveEvent 0x00423FE0 (absolute, the cursor's
+    // position) and PostMouseDeltaEvent 0x00424050 (relative, while the
+    // mouse is held for mouselook) dispatch these (disassembled).
+    EVENT_ID_MOUSEMOVE = 0xC,
+    EVENT_ID_MOUSEMOVE_RELATIVE = 0xD,
     OFF_MOUSE_EVENT_BUTTON = 0x04,
     // The engine's held-button mask, same bits. PostMouseDownEvent ORs the
     // button in (`0x00423DB6`..`0x00423DCF`), PostMouseUpEvent clears it, every
@@ -12273,6 +12719,16 @@ enum Offsets {
     // 4.3.4's KEY enum, unchanged in 1.12: the console's switch tests 0x200
     // Escape, 0x201 Enter, 0x203 Tab.
     KEY_TAB = 0x203,
+    // The rest of the KEY enum's named codes (benilla-re ui/keybindings "Key
+    // names", verified): 0x200..0x20F ESCAPE ENTER BACKSPACE TAB LEFT UP RIGHT
+    // DOWN INSERT DELETE HOME END PAGEUP PAGEDOWN CAPSLOCK NUMLOCK in that
+    // order, 0x212 PRINTSCREEN, 0x300..0x30B F1..F12, 0x30C NUMPADEQUALS.
+    // 0x20..0x10E are the character, NUMPAD0..9 and the numpad operators, the
+    // same codes the 3.80.2 client uses.
+    KEY_ESCAPE = 0x200,
+    KEY_PRINTSCREEN = 0x212,
+    KEY_F1 = 0x300,
+    KEY_NUMPADEQUALS = 0x30C,
     // The window procedure's key translator: `int __fastcall(uint32_t vk,
     // uint32_t *key)`, 1 when it stored a code. VK_F1..VK_F12 become 0x300..
     // 0x30B; every key outside its byte map 0x0042DAFC (VK_F13..VK_F24
@@ -12392,6 +12848,13 @@ enum Offsets {
     // Hooked once, by Script::LoadFile, which fans out to path rewriters
     // (Xml::ScriptPath) and suppressors (AddOns::SavedVarsFirst).
     FUN_LUA_LOAD_FILE = 0x00704BC0,
+    // Its buffer runner FrameScriptExecuteBuffer (0x00704AE0) runs a chunk
+    // that compiled with this `call LUA_PCALL` (E8): ECX = L, EDX = 0 args,
+    // pushes errfunc -2 (the engine error handler it pushed under the chunk)
+    // and nresults 0, so the chunk's results are dropped; then settop(-2)
+    // pops the handler. The chunk is named "@<path>" (0x008716E0 "@%s").
+    // Script::Import redirects it. Disassembled in C:\WoW\Octo\WoW.exe.
+    CALL_EXECUTE_BUFFER_PCALL = 0x00704B68,
 
     // XML file processor - `__fastcall(const char *path, void *ctx, void
     // *status)` (RET 4); walks an XML file's top-level elements. Called by
@@ -13178,6 +13641,19 @@ enum Offsets {
     // already-registered addon.
     FUN_ADDON_SCAN_DISK_DIRS = 0x0042AD10,
     FUN_ADDON_DISK_DIR_CB = 0x0051D7B0,
+    // FindInfo's name, char[0x104] UTF-8 (benilla-re systems/storm/mount.md
+    // "Listing a folder").
+    OFF_DIR_ENTRY_NAME = 0x08,
+
+    // `MoveAsideBlizzardAddOn` — `int __fastcall(FindInfo *entry, char
+    // *moved)`, returns 0 (go on). The FUN_ADDON_SCAN_DISK_DIRS callback of
+    // `MoveAsideLooseInterface` (0x0051FB50), which CGlueMgr::Resume calls
+    // (0x0046A8EB) at every glue entry, over `Interface\AddOns\` +
+    // `Blizzard*` (0x00853A54). When `Interface\AddOns\<name>\<name>.toc`
+    // is on disk (OsFileExists) it renames the folder to `<name>.old`
+    // (OsMoveFile) and sets *moved, which makes the caller clear the
+    // loose-file index. Decompiled in C:\WoW\Octo\WoW.exe.
+    FUN_ADDON_MOVE_ASIDE_BLIZZARD = 0x0051FBF0,
     VAR_ADDON_SCAN_PATTERN = 0x00833180,  // "*" (walker config block)
     VAR_ADDON_PATH_PREFIX = 0x00853724,   // "Interface\AddOns\"
 
@@ -13275,7 +13751,10 @@ enum Offsets {
     // Walk mode: CMovement::GetCurrentSpeed (0x007C4C90) moves the unit at the
     // lower of its walk and run speeds while it is set.
     MOVEFLAG_WALK_MODE = 0x100,
-    MOVEFLAG_JUMPING = 0x1000,
+    // Rooted: CInputControl's MayTranslate 0x00514560 refuses movement for
+    // flags & 0x1200, and vmangos names 0x1000 MOVEFLAG_ROOT (an earlier
+    // entry here called it JUMPING; 0x2000 is the fall).
+    MOVEFLAG_ROOT = 0x1000,
     MOVEFLAG_FALLING = 0x2000,
     MOVEFLAG_FALLING_FAR = 0x4000,
     MOVEFLAG_SWIMMING = 0x200000,
@@ -13551,14 +14030,121 @@ enum Offsets {
     VAR_GAME_STATE_PTR = 0x00B4B2BC,
     OFF_GAME_STATE_CAMERA_PTR = 0x65B8,
 
-    // Camera yaw, relative to the character (radians). `0` =
-    // camera-behind-character default. Accumulates as the user
-    // LMB-orbits; stays at `0` during RMB-mouselook (camera rotates
-    // *with* the character, so relative offset doesn't change).
-    // Verified empirically: clean 180° LMB orbit moves this from
-    // `0` to `~π`. Mirrored at `+0x210` and `+0x214` (smoothing /
-    // last-applied buffers); we read the primary at `+0xF0`.
+    // Camera yaw (radians), live value; the target and from values of its
+    // transition are at +0x210 / +0x214, and ShiftYaw moves all three. While
+    // the absolute-frame counter (OFF_CAMERA_ABSOLUTE_FRAMES) is 0 it is
+    // relative to the character: `0` is behind it, a clean 180° LMB orbit
+    // gives `~π`. While the counter is raised (mouselook, fear, the gamepad's
+    // freelook) it is the absolute yaw: EnterAbsoluteFrame 0x0050D3B0 adds the
+    // facing on the first raise and LeaveAbsoluteFrame 0x0050D440 takes it
+    // off on the last, and CommitFacing hands it to the body as is
+    // (disassembled).
     OFF_CAMERA_RELATIVE_YAW = 0xF0,
+    OFF_CAMERA_ABSOLUTE_FRAMES = 0xA4,
+    // CCamera::EnterAbsoluteFrame / LeaveAbsoluteFrame, `void __thiscall
+    // (CCamera *)`: the reference-counted absolute frame above. Callers:
+    // CameraEnterFreelook / CameraLeaveFreelook, BeginExternalMove 0x005111D0
+    // / EndExternalMove 0x005111B0 (fear) and SetTrackFlag 0x00511040.
+    FUN_CAMERA_ENTER_ABSOLUTE_FRAME = 0x0050D3B0,
+    FUN_CAMERA_LEAVE_ABSOLUTE_FRAME = 0x0050D440,
+    // CCamera::EnterMouselook / LeaveMouselook, `void __thiscall(CCamera *)`,
+    // plain ret. The input's PressCommands calls Enter (through the thunk
+    // 0x0050F930, at 0x0051491F) when a mouse button (command bits 0x3)
+    // goes down with none held, ReleaseCommands calls Leave (through
+    // 0x0050F940, at 0x00514C48) when the last one comes up; ToggleMouselook
+    // 0x0050F910 picks one by mode bit 0. Enter returns at once while bit 0
+    // is set; else it sets it, hides the cursor (FUN_SET_CURSOR_SHOWN 0),
+    // takes relative mouse (0x00420540), starts the world frame's mouselook
+    // (0x00493070), raises both absolute frames (0x0050D3B0, 0x0050D500),
+    // then cancels the pitch, pivot-bias and yaw transitions (target = live,
+    // times 0) and clears CAMERA_MODE_MOUSELOOK_CLEARS (0x0050FE7E..
+    // 0x0050FED3). Leave returns at once while bit 0 is clear; else it
+    // undoes each step. 3.80.2's camera half of it is 0x141B62100 (bit, one
+    // frame, the same cancel), which its SetCommands 0x14125F420 also runs
+    // for gamepad freelook (command bit 0x2000000, grouped with the mouse
+    // buttons as 0x2000003). Disassembled.
+    FUN_CAMERA_ENTER_MOUSELOOK = 0x0050FE30,
+    FUN_CAMERA_LEAVE_MOUSELOOK = 0x0050FDD0,
+    // The transitions EnterMouselook cancels, each a pair of start-time words
+    // and a target (benilla-re uicamera/transitions, the channel table):
+    // pitch (target to OFF_CAMERA_PITCH), pivot bias (to
+    // OFF_CAMERA_PIVOT_BIAS), yaw (to OFF_CAMERA_RELATIVE_YAW).
+    OFF_CAMERA_PITCH_TRANSITION_TIMES = 0x1D8,
+    OFF_CAMERA_PITCH_TRANSITION_TARGET = 0x1E0,
+    OFF_CAMERA_PIVOT_BIAS_TRANSITION_TIMES = 0x1F0,
+    OFF_CAMERA_PIVOT_BIAS_TRANSITION_TARGET = 0x1F8,
+    OFF_CAMERA_YAW_TRANSITION_TIMES = 0x208,
+    OFF_CAMERA_YAW_TRANSITION_TARGET = 0x210,
+    // CCamera::MouseTurn — `void __thiscall(CCamera *, float dx, float dy)`,
+    // ret 8: the mouse-look step. dx / dy are window pixels times the DDC
+    // scales (VAR_COORD_DDC_WIDTH_SCALE / _HEIGHT_SCALE), which it divides
+    // out; yaw step = dx * 0.00125 * cameraYawMoveSpeed degrees, pitch step =
+    // dy / 600 * cameraPitchMoveSpeed, with mouseInvertYaw / Pitch and the
+    // pivot bias (FUN_CAMERA_PIVOT_BIAS_ALLOWED). Only AccumulateMotion
+    // 0x00514400 calls it, while a command is held; it never touches the
+    // input word, so a call with no button held is safe (disassembled).
+    FUN_CAMERA_MOUSE_TURN = 0x0050FEE0,
+    // CCamera::ShiftYaw — `void __thiscall(CCamera *, float delta)`, ret 4:
+    // adds delta to the yaw target, from and live values, each wrapped.
+    FUN_CAMERA_SHIFT_YAW = 0x005102B0,
+    // CCamera::ShiftPitch — `void __thiscall(CCamera *, float delta)`, ret 4:
+    // adds delta to the pitch target (+0x1E0), from (+0x1E4) and live value
+    // (+0xF4), each clamped to the pitch limits (benilla-re uicamera/
+    // transitions; 3.80.2's AddPitch 0x141b62620 is the same writer).
+    FUN_CAMERA_SHIFT_PITCH = 0x00510120,
+    // CCamera::UpdateTransitions — `void __thiscall(CCamera *, CGObject_C
+    // *target, uint32_t now)`, ret 8: eases the bob offsets and the seven
+    // channels. Its one caller is the driver (0x0050EA54); only argument
+    // pushes sit between it and the view angles 0x0050F710 (0x0050EA68),
+    // which is where 3.80.2 runs its camera follow (step 8). Disassembled.
+    FUN_CAMERA_UPDATE_TRANSITIONS = 0x0050F160,
+    // Last frame's pivot, the point the eye was placed from (3 floats). The
+    // driver reads the target's position into a local (0x0050E9CE), the
+    // solver works on it (0x0050ED59), 0x0050ED67 adds the solved pivot
+    // height to its z in place, and the end of the driver stores that local
+    // here (0x0050F026). So it is the feet plus height, not the target's
+    // position, and before 0x0050F026 it is last frame's. The compare at
+    // 0x0050E9D4..0x0050E9FF tests this frame's feet against it.
+    OFF_CAMERA_LAST_PIVOT = 0x174,
+    // The transport the camera rides, a GUID (0 when none): rows 1-3 of the
+    // vtable turn the transport-local basis by its facing (benilla-re
+    // uicamera/driver "Riding a transport").
+    OFF_CAMERA_TRANSPORT_GUID = 0x98,
+    // The object the camera follows, a GUID: SetTarget 0x0050D0F0 compares
+    // (0x0050D11A) and stores it (0x0050D223); the world frame resolves it
+    // for the driver, ArmAutoReturn for the facing (0x00510EAC).
+    OFF_CAMERA_TARGET_GUID = 0x88,
+    // The yaw flip bias, radians: FlipCameraYaw adds to it (0x0050B6D2) and
+    // the view angles add it to the yaw (0x0050F7DE).
+    OFF_CAMERA_YAW_FLIP = 0x100,
+    // CCamera::ArmYaw / ArmPitch — `uint32_t __thiscall(CCamera *, float
+    // target, float delay, float factor, uint32_t now)`, `ret 0x10`: start
+    // the yaw (OFF_CAMERA_RELATIVE_YAW) or pitch (OFF_CAMERA_PITCH)
+    // transition at now + delay * 1000 ms, lasting factor * angle /
+    // cameraYawSmoothSpeed or cameraPitchSmoothSpeed (CVar* 0x00BE1070 /
+    // 0x00BE0CE4, read at 0x00512D75 / 0x00512935); nothing within 0.001 of
+    // the target or on a repeat of the armed target, delay and factor
+    // (disassembled; benilla-re uicamera/transitions "Arming a
+    // transition"). `now` is OsGetAsyncTimeMs, the clock the camera's
+    // OnFrame passes the driver (0x00511BC8). 3.80.2's 0x141B65C50 /
+    // 0x141B65960 are the same setters.
+    FUN_CAMERA_ARM_YAW = 0x00512C70,
+    FUN_CAMERA_ARM_PITCH = 0x00512830,
+    // Mode bit 8: the camera tracks an external move (SetTrackFlag
+    // 0x00511040). ArmAutoReturn takes the facing from VAR_TRACK_FACING while
+    // it is set (0x00510EE2).
+    CAMERA_MODE_TRACK = 0x100,
+    // float: the facing the input keeps while it tracks (stored by 0x0060E8F0,
+    // returned by 0x00611660; benilla-re objectlayer/unitmovement).
+    VAR_TRACK_FACING = 0x00C4D8C4,
+    // CGUnit_C::UpdateDisplayFacing — `void __thiscall(CGUnit_C *)`, plain
+    // ret: picks the goal the display facing (OFF_UNIT_DISPLAY_FACING) turns
+    // to (benilla-re objectlayer/unitmovement "The display facing goal").
+    // ArmAutoReturn calls it before it reads the facing (0x00510EE9).
+    FUN_UNIT_UPDATE_DISPLAY_FACING = 0x00600CD0,
+    // float: the unit's display facing, radians. The camera's view angles
+    // and EnterAbsoluteFrame read it for a unit (0x0050F7A1, 0x0050D401).
+    OFF_UNIT_DISPLAY_FACING = 0xC98,
 
     // Camera pitch clamp, radians: +/-1.55334306 (89 degrees). 4.3.4's
     // MAX_PITCH_ANGLE / MIN_PITCH_ANGLE, which its `pitchLimit` console
@@ -13626,7 +14212,19 @@ enum Offsets {
     OFF_CAMERA_MODE = 0x90,
     CAMERA_MODE_PIVOT_HEIGHTS = 0x4,
     CAMERA_MODE_FAR_SIGHT = 0x8,
+    // Bit 0: mouselook (the yaw transition skips while it is set, 0x0050F629).
+    // 0x1000000 / 0x2000000: the yaw / pitch transitions are running
+    // (benilla-re uicamera/transitions, the channel table).
+    CAMERA_MODE_MOUSELOOK = 0x1,
+    CAMERA_MODE_YAW_TRANSITION = 0x1000000,
+    CAMERA_MODE_PITCH_TRANSITION = 0x2000000,
     CAMERA_MODE_COLLISION_BITS = 0x30000,
+    // The mode bits EnterMouselook clears with its cancel (0x0050FEC2's
+    // `and 0xF4FFBFFF`): the yaw, pitch and pivot-bias transitions running
+    // (0x1000000, 0x2000000, 0x8000000; the driver clears 0x8000000 as it
+    // cancels the pivot bias, 0x0050EDAD) and 0x4000, which Leave also
+    // clears.
+    CAMERA_MODE_MOUSELOOK_CLEARS = 0x0B004000,
     // Live orbit distance and the distance it eases to (the zoom target).
     OFF_CAMERA_DISTANCE = 0xEC,
     OFF_CAMERA_TARGET_DISTANCE = 0x198,
@@ -13709,6 +14307,44 @@ enum Offsets {
     // which lives until the client tears down (rare in practice).
     // NULL during pre-login.
     VAR_UI_INPUT_CONTROLLER = 0x00BE1148,
+    // CInputControl::SetCommands — `void __thiscall(CInputControl *, uint32_t
+    // commands, uint32_t press, uint32_t time, uint32_t extra)`, ret 0x10:
+    // Press 0x00514840 ORs the bits in (a no-op when any is already held) or
+    // Release 0x00514B70 clears them whoever pressed them, then a press of
+    // movement bits (0x10F0) cancels a cast that movement interrupts, and
+    // Tick 0x00514640 applies the word to the active mover. The command word
+    // is a plain mask, so two sources pressing the same bit behave like two
+    // keys bound to one command. `extra` only matters for a release of the
+    // last mouse button (LeaveMouselook's no-auto-return); pass 0. The Lua
+    // MoveForwardStart & co. (0x00513E20..) call it after the taint gate
+    // 0x00494A50 (disassembled).
+    FUN_INPUT_SET_COMMANDS = 0x00515090,
+    // CInputControl::HandOffPitch — `__thiscall(CInputControl *, uint32_t
+    // time, float pitch)`, ret 8: SetPitch(active mover, time, -pitch) when
+    // PitchGate 0x00515250 allows it (CommitFacing passes the camera pitch).
+    FUN_INPUT_HAND_OFF_PITCH = 0x00515330,
+    // The input control's movement predicates, `int __stdcall(CGUnit_C *)`,
+    // ret 4. CanControlUnit: alive, no unfinished spline (taxi), no knockdown,
+    // not far sight. MayTranslate: that and not rooted (movement flags
+    // 0x1200) and not dead (stand state 7). MayTurn: CanControlUnit and not
+    // stunned (UNIT_FIELD_FLAGS 0x40000). Keyboard movement and turning go
+    // through them (Tick); disassembled.
+    FUN_CAN_CONTROL_UNIT = 0x005144E0,
+    FUN_MAY_TRANSLATE = 0x00514560,
+    FUN_MAY_TURN = 0x005145B0,
+    // CGUnit_C::SetFacing — `void __thiscall(CGUnit_C *, uint32_t time,
+    // float facing)`, ret 8: queues a facing event on the unit's movement
+    // (MSG_MOVE_SET_FACING once it moved 0.1 rad from the last facing sent),
+    // stands up from sleep, and stops a turn in progress (movement flags
+    // 0x10 / 0x20). Facing is transport-local, 0..2pi, and turning right
+    // lowers it (disassembled; benilla-re moveemitter).
+    FUN_UNIT_SET_FACING = 0x0060DE30,
+    // CGUnit_C::SetRunMode — `void __thiscall(CGUnit_C *, uint32_t time, int
+    // run)`, ret 8: queues the run (MSG_MOVE_SET_RUN_MODE) or walk
+    // (MSG_MOVE_SET_WALK_MODE) event, whatever the mode is; MOVEFLAG_WALK_MODE
+    // changes at the next movement step. ToggleRun 0x00513D50 → 0x0060E080
+    // calls it with the flipped flag (disassembled).
+    FUN_UNIT_SET_RUN_MODE = 0x0060E060,
     // Master input flags. Single u32 at `+0x04` of the controller,
     // touched by the engine's button-press/release handlers
     // (`FUN_00514840` / `FUN_00514B70`) on every mouse-button or
@@ -13763,6 +14399,13 @@ enum Offsets {
 
     // Inside the MovementInfo block:
     OFF_MOVEMENT_FLAGS = 0x40,        // u32 — engine's MOVEFLAG_* bits
+    // f32 swim pitch: the basis 0x007C5880 tilts the forward direction by it
+    // while swimming (VanillaSwimAscend's rise reads the same field).
+    OFF_MOVEMENT_PITCH = 0x20,
+    // f32 facing, transport-local radians 0..2pi: what SetFacing queues and
+    // the movement step stores (0x007C6F30). It is the player's +0x9C4, as
+    // +0x118 points at the inline CMovement at +0x9A8 (benilla-re fields).
+    OFF_MOVEMENT_FACING = 0x1C,
     OFF_MOVEMENT_WALK_SPEED = 0x88,
     OFF_MOVEMENT_RUN_SPEED = 0x8C,
     OFF_MOVEMENT_RUN_BACK_SPEED = 0x90,
@@ -13989,6 +14632,15 @@ enum Offsets {
     // clears, so it fires once per UI instance: at login and after a reload
     // (benilla ui/worldenter). E8 call, disassembled.
     CALL_ENTER_WORLD_FIRE_PLAYER_LOGIN = 0x00490959,
+
+    // The interface-reload request byte (u8). CGGameUI::Reload (0x00491380),
+    // which ReloadUI calls, sets it (0x0049138E) once the protected-action
+    // gate allows tag 10: always in client context, in script context only
+    // during an input event. The world frame update (0x00495590) tests it at
+    // its end (0x0049565B), tears the interface down (0x00490BD0) and builds
+    // it again (0x0048FBF0), which clears it (0x00490124). Only those three
+    // references (xrefs in C:\WoW\Octo\WoW.exe; benilla ui/bindings).
+    VAR_UI_RELOAD_REQUESTED = 0x00B4B3F4,
 
     // `__fastcall(int sendRelease, char earlyReturnOnGameObject,
     // char showError)` — engine's "close the current loot window"
@@ -15158,6 +15810,9 @@ enum Offsets {
     VAR_GLUE_SELECTED_CHAR = 0x00B41DF4,
     OFF_GLUE_CHAR_GUID = 0x00,
     OFF_GLUE_CHAR_NAME = 0x08,
+    // The race byte of a character record (same layout in the roster), read
+    // by `Script_GetCharacterInfo` 0x004732A0.
+    OFF_GLUE_CHAR_RACE = 0x100,
 
     // The character-select roster: a growable array of 0x120-byte records
     // whose first 0x110 bytes copy net's records (OFF_CLIENT_CONNECTION_CHARS),
@@ -15168,6 +15823,15 @@ enum Offsets {
     VAR_GLUE_ROSTER_COUNT = 0x00B42140,
     VAR_GLUE_ROSTER_RECORDS = 0x00B42144,
     GLUE_ROSTER_STRIDE = 0x120,
+    // CGlueMgr's suspended flag, int: CGlueMgr::Suspend (0x0046AC90) stores 1
+    // before CCharSelectInfo::Shutdown (0x00472090) frees the roster, on
+    // entering the world; the glue resume clears it. So the roster is
+    // readable only while this is 0 (disassembled).
+    VAR_GLUE_SUSPENDED = 0x00B41D94,
+    // The roster index the character screen has selected, 0-based. It is
+    // written only by SelectCharSelectRecord 0x00472740, which clamps it to
+    // [0, VAR_GLUE_ROSTER_COUNT) (a negative index stores 0; disassembled).
+    VAR_GLUE_ROSTER_SELECTED_INDEX = 0x0083856C,
 
     // LoadCharSelectRoster — `void __cdecl(void)`, called only from the glue
     // Idle in state 3 once a character list arrives. Empties the roster,
@@ -15232,6 +15896,13 @@ enum Offsets {
     VAR_CURSOR_GENERIC_SLOT = 0x00B4B41C,
     VAR_CURSOR_GENERIC_DISPLAY = 0x00B4D8EC,
     VAR_CURSOR_GENERIC_SOURCE = 0x00B4B420,
+    // The VAR_CURSOR_TYPE values the action-bar place / pickup read (see the
+    // table above): 1 a bag item (GUID at VAR_CURSOR_ITEM_GUID_LO/_HI), 7 an
+    // action-bar item (entry at VAR_CURSOR_GENERIC_SLOT, written by
+    // FUN_CURSOR_PICKUP_VIRTUAL_ITEM with mode 7 from FUN_004E6130).
+    CURSOR_TYPE_BAG_ITEM = 1,
+    CURSOR_TYPE_PET_ACTION = 4, // word at VAR_CURSOR_PETACTION_PACKED
+    CURSOR_TYPE_ACTION_ITEM = 7,
     // Equipment set — 3.3.5's cursor type for it (`FUN_00520dc0` writes
     // 0xD). Free in 1.12 (the engine uses 1..10); the setID lives in
     // `EquipmentSet::Action`, not an engine global. FUN_CURSOR_CLEAR's
@@ -15257,7 +15928,15 @@ enum Offsets {
     FUN_ACTIONBAR_SHOW_GRID = 0x004E58C0,
     VAR_CURSOR_SHOWS_ACTION_GRID = 0x00B4DA24,
     // `int __fastcall(int kind)` — the protected-action gate FUN_ACTION_PLACE
-    // opens with (kind 9). Returns 0 to refuse.
+    // opens with (kind 9). Returns 0 to refuse. Kind table (0x00494B54):
+    // under a nonzero VAR_FRAMESCRIPT_EXEC_CONTEXT, kinds 0 and 11 refuse
+    // with the FORBIDDEN error, kinds 2, 4 and 10 (2 = TryCastSpell
+    // 0x006E4BC1, BindSpellTargetObject) pass only during an input event,
+    // and the rest pass. Under context 0, kinds 0 and 11 need an input event.
+    // An input event: VAR_BUTTON_IN_CLICK, the edit box Enter flag
+    // 0x00CF4DC4 (EditBox OnKeyDown) or the binding manager's
+    // OFF_BINDING_MANAGER_EXECUTING. A refused input-event kind returns 0
+    // with no error (disassembled).
     FUN_CURSOR_EDIT_ALLOWED = 0x00494A50,
     // The frame manager's world input hook (`+0x1128`) — `uint __thiscall
     // (event *)`, plain RET. A right press (event id `+0x08` 0x400500C8,
@@ -15265,6 +15944,22 @@ enum Offsets {
     // with FUN_CURSOR_CLEAR(1, 1) and returns 1 (consumed). It tests the
     // payload globals, not VAR_CURSOR_TYPE. Disassembled.
     FUN_WORLD_BUTTON_HOOK = 0x00492B50,
+    // The cursor setters the action-bar place / pickup hand a slot's old
+    // content to (benilla-re ui/cursor, decompiled):
+    //   FUN_CURSOR_PICKUP_SPELL `void __fastcall(uint spellID)`: a spell with
+    //     no record or no icon path does nothing at all (no clear); else
+    //     ClearCursor(1,1), kind 3, grab sound, the attack / ranged / SpellIcon
+    //     picture, ACTIONBAR_SHOWGRID and VAR_CURSOR_SHOWS_ACTION_GRID = 1.
+    //   FUN_CURSOR_PICKUP_VIRTUAL_ITEM `void __fastcall(uint entry, uint
+    //     displayId, uint index, uint mode)`, RET 8: needs player control
+    //     unless mode 7 (an action-bar item); ClearCursor(1,1), then for a
+    //     nonzero entry stores entry / display / index in VAR_CURSOR_GENERIC_*,
+    //     kind = mode, the grid for mode 7, picture, sound, CURSOR_UPDATE.
+    //   FUN_CURSOR_CLEAR_IF_SPELL `void __cdecl()`: ClearCursor(1,1) only
+    //     while kind 3 — the place's same-spell arm.
+    FUN_CURSOR_PICKUP_SPELL = 0x00494D20,
+    FUN_CURSOR_PICKUP_VIRTUAL_ITEM = 0x004950F0,
+    FUN_CURSOR_CLEAR_IF_SPELL = 0x00494DF0,
 
 
     // Virtual XML-template registry (a Storm hash table) — the store that
@@ -15576,6 +16271,15 @@ enum Offsets {
     VTBL_FRAME_ON_MOUSE_DOWN = 0x68,
     VTBL_FRAME_ON_MOUSE_UP = 0x6C,
     VTBL_FRAME_EMIT_LAYER = 0x44,
+    // +0x80 SetHighlightLocked (this, int locked), ret 4: CSimpleFrame's
+    //       0x0076C2E0 stores OFF_FRAME_HIGHLIGHT_LOCKED on a change, then
+    //       enables the HIGHLIGHT layer (4), or on an unlock disables it
+    //       unless the frame is the mouse focus (+0x7C) (Ghidra). The button
+    //       family's 0x00495A80 runs it, then the label refresh. Read from the Button vtable 0x0081C7F8 (+0x80 =
+    //       0x00495A80) and the Model vtable 0x00803960 (+0x80 = 0x0076C2E0).
+    //       Lua LockHighlight / UnlockHighlight (Button methods) call it with
+    //       1 / 0.
+    VTBL_FRAME_SET_HIGHLIGHT_LOCKED = 0x80,
     VTBL_FRAME_HIDE = 0x84,
     VTBL_FRAME_SHOW = 0x88,
     // Layout-vtable slots, `this` = the layout sub-object:

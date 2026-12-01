@@ -162,3 +162,28 @@ f:SetScript("OnEvent", function(self, event, chatType, colorNameByClass)
     print(chatType, colorNameByClass)
 end)
 ```
+
+## `C_ChatInfo.SendChatMessage(message [, chatType [, languageID [, target]]])`
+
+Sends a chat message. The arguments are the same as for
+`SendChatMessage`, but the language is an ID from `Languages.dbc`, for
+example `7` for Common and `1` for Orcish. If `languageID` is nil, you
+speak the language of your race. If no language has the ID, the message is
+not sent.
+
+```lua
+C_ChatInfo.SendChatMessage("Hello", "SAY")
+C_ChatInfo.SendChatMessage("Hello", "SAY", 7)
+C_ChatInfo.SendChatMessage("Need help?", "WHISPER", nil, "Thrall")
+```
+
+## `C_ChatInfo.PerformEmote(emoteName [, targetName [, suppressMoveError]])`
+
+Does the emote, the same as `DoEmote(emoteName, targetName)`. It always
+returns `false`, because no emote is restricted. `suppressMoveError` has
+no effect, because movement does not stop an emote.
+
+```lua
+C_ChatInfo.PerformEmote("WAVE")
+C_ChatInfo.PerformEmote("BOW", "target")
+```

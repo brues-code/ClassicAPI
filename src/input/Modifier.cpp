@@ -44,6 +44,11 @@
 //     (the scan code / extended bit in `lParam`). It fires nothing: at that
 //     point the engine has not seen the key yet — it only queues it for the
 //     tick's input drain.
+//   - The same hook keeps the merged key down while any side holds it. Each
+//     side sends its own key-up, and 1.12 lets go of the merged key on the
+//     first one. So a release while the other keyboard side or a gamepad
+//     button (Emulate) still holds the modifier becomes WM_NULL, and the
+//     engine sees only the last side's release, as modern clients do.
 //   - Every read is the side bits gated by EventIsKeyDown for the merged key,
 //     so IsLeftShiftKeyDown() can never be true while IsShiftKeyDown() is nil.
 //   - `MODIFIER_STATE_CHANGED` fires from handlers on the engine's own key and
@@ -101,6 +106,9 @@ const Event::Custom::AutoReserve _reserveModifierStateChanged{kModifierStateChan
 // Which side of each modifier the message hook last saw go down. Only
 // meaningful under the engine's held-key list (see HeldMask).
 uint32_t g_sideMask = 0;
+// The right-side bits a gamepad button holds (Emulate). Kept apart from the
+// keyboard's sides, which Reconcile drops when the merged key goes up.
+uint32_t g_emulated = 0;
 // The held mask `MODIFIER_STATE_CHANGED` last reported (see Reconcile).
 uint32_t g_reportedMask = 0;
 
@@ -133,11 +141,11 @@ const Game::HookAutoRegister _isKeyDownHook{Offsets::FUN_GAMEUI_IS_KEY_DOWN,
 // The held modifiers by side: the engine's held-key list says WHETHER each
 // merged key is down (the original EventIsKeyDown, not the override), the
 // side mask says WHICH side.
-uint32_t HeldMask() {
+uint32_t Gate(uint32_t sides) {
     uint32_t mask = 0;
     for (int key = 0; key < 3; ++key)
         if (g_isKeyDownOriginal(key))
-            mask |= g_sideMask & kPairs[key];
+            mask |= sides & kPairs[key];
     return mask;
 }
 
@@ -146,8 +154,8 @@ uint32_t HeldMask() {
 // fire `MODIFIER_STATE_CHANGED` for each bit that differs from the last
 // report.
 void Reconcile() {
+    g_sideMask = Gate(g_sideMask);
     const uint32_t held = HeldMask();
-    g_sideMask = held;
     const uint32_t changed = held ^ g_reportedMask;
     g_reportedMask = held;
     if (changed == 0)
@@ -210,14 +218,29 @@ int VkToBitIdx(WPARAM wParam, LPARAM lParam) {
     return -1;
 }
 
-void ProcessKeyMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
+// Records the side a modifier message moved. Returns true for a release the
+// engine must not see: 1.12's merged key would go up while another side —
+// the keyboard's other key or a gamepad button (g_emulated) — still holds it.
+// The other keyboard side is read from the hardware, not g_sideMask: Windows
+// sends one VK_SHIFT key-up when both Shift keys are released together, so a
+// remembered bit could swallow the last release and leave Shift stuck.
+bool ProcessKeyMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
+    static constexpr int kSideVk[6] = {VK_LSHIFT, VK_RSHIFT, VK_LCONTROL,
+                                       VK_RCONTROL, VK_LMENU, VK_RMENU};
     const int bitIdx = VkToBitIdx(wParam, lParam);
     if (bitIdx < 0)
-        return;
-    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
+        return false;
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
         g_sideMask |= 1u << bitIdx;
+        return false;
+    }
+    const int other = bitIdx ^ 1;
+    g_sideMask &= ~(1u << bitIdx);
+    if ((GetAsyncKeyState(kSideVk[other]) & 0x8000) != 0)
+        g_sideMask |= 1u << other;
     else
-        g_sideMask &= ~(1u << bitIdx);
+        g_sideMask &= ~(1u << other);
+    return ((g_sideMask | g_emulated) & kPairs[bitIdx / 2]) != 0;
 }
 
 LRESULT CALLBACK GetMsgHook(int code, WPARAM wParam, LPARAM lParam) {
@@ -225,10 +248,14 @@ LRESULT CALLBACK GetMsgHook(int code, WPARAM wParam, LPARAM lParam) {
     // (`PM_REMOVE` / `GetMessage`); `PM_NOREMOVE` peeks would deliver
     // the same key twice if we processed both.
     if (code == HC_ACTION && wParam == PM_REMOVE) {
-        const MSG *m = reinterpret_cast<const MSG *>(lParam);
+        // WH_GETMESSAGE may modify the message before GetMessage /
+        // PeekMessage returns it; WM_NULL drops it before the window
+        // procedure queues the key-up.
+        MSG *m = reinterpret_cast<MSG *>(lParam);
         if (m->message == WM_KEYDOWN || m->message == WM_KEYUP ||
             m->message == WM_SYSKEYDOWN || m->message == WM_SYSKEYUP) {
-            ProcessKeyMessage(m->message, m->wParam, m->lParam);
+            if (ProcessKeyMessage(m->message, m->wParam, m->lParam))
+                m->message = WM_NULL;
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -306,12 +333,40 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
 
+uint32_t HeldMask() { return Gate(g_sideMask | g_emulated); }
+
 uint32_t CurrentMask() {
     return g_overrideActive ? g_overrideMask : HeldMask();
 }
 
 bool IsKeyDown(int key) {
     return reinterpret_cast<IsKeyDown_t>(Offsets::FUN_GAMEUI_IS_KEY_DOWN)(key) != 0;
+}
+
+void Emulate(int key, bool down) {
+    if (key < 0 || key > 2)
+        return;
+    static constexpr uint32_t kRight[3] = {1u << BIT_RSHIFT, 1u << BIT_RCTRL, 1u << BIT_RALT};
+    const uint32_t bit = kRight[key];
+    if (down == ((g_emulated & bit) != 0))
+        return;
+    if (down)
+        g_emulated |= bit;
+    else
+        g_emulated &= ~bit;
+    // 1.12's shift / ctrl / alt is one key for both sides. While the keyboard
+    // holds it, a pad press adds only its side and a pad release takes only
+    // its side away, so the keyboard's key stays down. The other order — the
+    // keyboard releasing while the pad holds — is the message hook's job
+    // (ProcessKeyMessage swallows that key-up).
+    if ((g_sideMask & kPairs[key]) != 0) {
+        Reconcile();
+        return;
+    }
+    using Enqueue_t = void(__fastcall *)(uint32_t kind, uint32_t a, uint32_t b, uint32_t c, uint32_t unused);
+    reinterpret_cast<Enqueue_t>(static_cast<uintptr_t>(Offsets::FUN_ENQUEUE_INPUT_EVENT))(
+        down ? Offsets::INPUT_RECORD_KEY_DOWN : Offsets::INPUT_RECORD_KEY_UP, static_cast<uint32_t>(key),
+        1, 0, 0);
 }
 
 uint32_t ParseModifiers(const char *&text) {

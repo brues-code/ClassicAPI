@@ -208,7 +208,8 @@ Soft interact picks the best object in front of you that you can
 interact with. Bind **Interact With Target** to a key, then press it to
 interact with that object. This is the Interact Key.
 
-Soft interact is off by default. To turn it on:
+By default, soft interact is on only while you control the camera with a
+gamepad. To turn it on for the keyboard and mouse too:
 
 ```
 /console SoftTargetInteract 3
@@ -248,7 +249,7 @@ the GUID of that object. Functions that read unit data, such as
 
 | cvar | default | values |
 |---|---|---|
-| `SoftTargetInteract` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft interact on. |
+| `SoftTargetInteract` | `1` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. `1` is on while you control the camera with a gamepad (`IsGamePadFreelookEnabled()`). `2` is on at all other times. |
 | `SoftTargetInteractArc` | `0` | `0`: directly in front. The object is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
 | `SoftTargetInteractRange` | `10` | The maximum distance in yards. A soft object farther away is removed. |
 | `SoftTargetInteractRangeIsHard` | `0` | `0`: an object that you can interact with now is picked also when it is past the range. `1`: the range always applies. |
@@ -261,8 +262,11 @@ shows neither. For the details, see the circles and the names of
 **The icon.** When `SoftTargetIconInteract` is `1`, an icon shows over the
 picked object. The icon is the cursor image that the mouse shows over the
 object (see
-[`SetUnitCursorTexture`](Unit.md#setunitcursortexturetexture-unit--style--includelowpriority)).
-When you are too far away, the icon is the grey "Unable" form. When the
+[`SetUnitCursorTexture`](Unit.md#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)).
+When you are too far away, the icon is the grey "Unable" form. For the
+unit that
+[`SetPreferredGamepadInteractTarget`](Unit.md#setpreferredgamepadinteracttargetunit)
+set, the icon is the gamepad interact icon. When the
 unit has a nameplate, the icon is on the nameplate. In all other cases,
 the icon is above the name of the unit, or above the top of a game object.
 A raid target marker over the unit replaces the icon. The icon is hidden
@@ -316,13 +320,44 @@ fires.
 /dump UnitGUID("softinteract"), UnitGUID("anyinteract")
 ```
 
+## `UnitIsInteractable([unit])` / `UnitIsInInteractRange(unit)`
+
+`UnitIsInteractable` returns `true` if the unit or object is a soft
+interact candidate, at any range. `UnitIsInInteractRange` returns `true` if
+it is a candidate and you are close enough to interact with it. Both return
+`false` otherwise.
+
+- The candidates are the units and objects that soft interact can select
+  (see [Soft interact](#soft-interact-softinteract--anyinteract)). The
+  answer comes from the last update of the candidates.
+- The token can name a game object, for example `"softinteract"` on a
+  chest.
+- If `unit` is nil, `UnitIsInteractable` returns `false`.
+
+```lua
+if UnitIsInInteractRange("softinteract") then
+    print("Press interact to use", UnitName("softinteract"))
+end
+```
+
+## `UnitIsGameObject([unit])`
+
+Returns `true` if the token names a game object that is loaded, for example
+`"softinteract"` on a herb or a chest. Otherwise it returns `false`.
+
+## `UnitHasLootInteraction(unit)`
+
+Returns `true` if the unit is dead and you can loot it now. Otherwise it
+returns `false`.
+
 ## Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)
 
 Soft enemy picks the best enemy near you, and soft friend picks the
 best friendly unit. They never change a target that you chose. An addon or a
 macro uses the picked unit through its token.
 
-Both are off by default. To turn them on:
+By default, soft enemy is on only while you control the camera with a
+gamepad, and soft friend is off. To turn both on at all times:
 
 ```
 /console SoftTargetEnemy 3
@@ -441,7 +476,7 @@ with `"target"` and one time with `"softenemy"`. `"anyenemy"` and
 
 | cvar | default | values |
 |---|---|---|
-| `SoftTargetEnemy` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft enemy on. |
+| `SoftTargetEnemy` | `1` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. `1` is on while you control the camera with a gamepad (`IsGamePadFreelookEnabled()`). `2` is on at all other times. |
 | `SoftTargetFriend` | `0` | The same values, for soft friend. |
 | `SoftTargetEnemyArc` / `SoftTargetFriendArc` | `2` | `0`: directly in front. The unit is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
 | `SoftTargetEnemyRange` / `SoftTargetFriendRange` | `45` | The maximum distance in yards. A soft unit farther away is removed. `0` turns the side off. |

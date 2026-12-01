@@ -275,6 +275,27 @@ sheet:SetDuration(1)
 group:SetLooping("REPEAT")
 ```
 
+## Animation type: `RadialProgress`
+
+| Method | What it does |
+|---|---|
+| `SetFromPercent(percent)` / `GetFromPercent()` | The fill percentage at the start. The default is 0. |
+| `SetToPercent(percent)` / `GetToPercent()` | The fill percentage at the end. The default is 0. |
+
+`RadialProgress` moves the fill of a
+[radial progress bar](Frame.md#radial-progress-bars) from the start percentage to
+the end percentage. The fill stays after the animation ends. The animation
+does not turn the radial progress bar on, and it has no effect on a region
+that is not a texture.
+
+In XML, the attributes are `fromPercent` and `toPercent`:
+
+```xml
+<AnimationGroup parentKey="HoldAnim">
+    <RadialProgress childKey="LoadBar" fromPercent="0" toPercent="1" duration="2"/>
+</AnimationGroup>
+```
+
 ## Animation types: `LineTranslation`, `LineScale`
 
 These types change a Line (refer to `frame:CreateLine`). They have the

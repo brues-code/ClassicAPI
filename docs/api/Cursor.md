@@ -119,7 +119,7 @@ When you cannot use the NPC or the object, the cursor shows the gray form of
 the image. For example, this occurs when you are too far away.
 
 The soft-interact icon and
-[`SetUnitCursorTexture`](Unit.md#setunitcursortexturetexture-unit--style--includelowpriority)
+[`SetUnitCursorTexture`](Unit.md#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)
 show the same images as the cursor. For a quest, they show no image.
 
 ```
@@ -127,3 +127,16 @@ show the same images as the cursor. For a quest, they show no image.
 ```
 
 *ClassicAPI extension.*
+
+## `C_Cursor.GetCursorItem()`
+
+Returns an `ItemLocation` for the item on the cursor, when you picked the
+item up from your bags or your equipment. For anything else on the cursor,
+for example an item from a merchant or a spell, it returns nothing.
+
+```lua
+local location = C_Cursor.GetCursorItem()
+if location and location:IsBagAndSlot() then
+    print("From bag and slot", location:GetBagAndSlot())
+end
+```

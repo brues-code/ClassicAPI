@@ -102,7 +102,7 @@ as the group changes, so resolve it again rather than storing it.
 
 *ClassicAPI extension.*
 
-## `SetUnitCursorTexture(texture, unit [, style [, includeLowPriority]])`
+## `SetUnitCursorTexture(texture, unit [, style [, includeLowPriority [, preferGamepadIcon]]])`
 
 Sets `texture` to the cursor image that the mouse shows when it is over the
 unit. For example: the speak bubble for an NPC with gossip, the mail icon
@@ -116,6 +116,10 @@ the image is the grey "Unable" form.
 - When `includeLowPriority` is `true`, the normal pointer also counts as an
   image. When you do not give it, the `SoftTargetLowPriorityIcons` cvar
   sets it.
+- When `preferGamepadIcon` is `true` and the unit is the one that
+  [`SetPreferredGamepadInteractTarget`](#setpreferredgamepadinteracttargetunit)
+  set, the texture shows the gamepad interact icon in place of the cursor
+  image.
 
 Returns `true` when it sets the texture. When the unit has no image, it
 returns `false` and clears the texture.
@@ -134,6 +138,38 @@ if SetUnitCursorTexture(icon, "softinteract") then
 else
     icon:Hide()
 end
+```
+
+## `SetPreferredGamepadInteractTarget([unit])`
+
+Sets the unit that your gamepad interact button acts on. That unit shows
+the gamepad interact icon in place of its cursor image: the left face
+button (X on an Xbox controller, the square on a PlayStation controller,
+Y on a Nintendo controller), in the label style of the active controller.
+
+The icon shows in two places:
+
+- the soft-interact icon over the unit (see
+  [Soft interact](Targeting.md#soft-interact-softinteract--anyinteract)), when the unit is the soft-interact
+  unit;
+- [`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)
+  when you give `preferGamepadIcon` as `true`.
+
+`unit` is a unit token. The function keeps the unit that the token names
+at the time of the call, so call it again when the unit changes. Give
+`nil` to clear it. A `/reload` also clears it.
+
+```lua
+-- Show the gamepad icon over the soft-interact unit while it is in range.
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+f:SetScript("OnEvent", function()
+    if UnitIsInInteractRange("softinteract") then
+        SetPreferredGamepadInteractTarget("softinteract")
+    else
+        SetPreferredGamepadInteractTarget(nil)
+    end
+end)
 ```
 
 ## `UnitFactionGroup("player")` while addons load
