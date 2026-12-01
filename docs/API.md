@@ -8550,7 +8550,7 @@ in its place. A ranged shot resets the ranged timer. Several melee hits
 can land at the same moment, such as an extra attack from Windfury.
 Even then, this event fires once per weapon, not once per hit. A
 parried hit can shorten `swingDuration` below the weapon's normal
-speed. Which spells interrupt the melee timers can differ by realm.
+speed.
 
 `PLAYER_SWING` does not fire for an attack that you declare while out
 of melee range. It fires once a swing is close enough to be real.

@@ -65,9 +65,8 @@ static int __fastcall Script_IsNextMeleeSpell(void *L) {
 // C_Spell.ResetsMeleeSwing(spellId) -> bool. True when casting the spell
 // resets the melee swing timer.
 static int __fastcall Script_ResetsMeleeSwing(void *L) {
-    const int spellID = Spell::Arg::ResolveSpellID(L, 1);
-    Game::Lua::PushBool(L, Combat::Swing::ResetsSwing(static_cast<uint32_t>(spellID),
-                                                      Spell::Lookup::RecordForID(spellID)));
+    Game::Lua::PushBool(L, Combat::Swing::ResetsSwing(
+                               Spell::Lookup::RecordForID(Spell::Arg::ResolveSpellID(L, 1))));
     return 1;
 }
 

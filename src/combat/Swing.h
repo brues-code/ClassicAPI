@@ -13,8 +13,6 @@
 
 #pragma once
 
-#include "AutoList.h"
-
 #include <cstdint>
 
 // `Enum.PlayerSwingType` values, matching the `_classic_beta_`
@@ -56,29 +54,8 @@ bool InMeleeRange(void *player, void *target);
 // IsNextSwing — Attributes & ON_NEXT_SWING: the spell replaces the next
 // main-hand white hit (Heroic Strike, Maul, Raptor Strike).
 // ResetsSwing — InterruptFlags & AUTOATTACK, exempted by AttributesEx2
-// NOT_RESET_AUTO_ACTIONS unless an AutoSwingResetOverride below forces the
-// reset: a non-triggered cast restarts both melee timers.
+// NOT_RESET_AUTO_ACTIONS: a non-triggered cast restarts both melee timers.
 bool IsNextSwing(const uint8_t *spellRecord);
-bool ResetsSwing(uint32_t spellId, const uint8_t *spellRecord);
-
-// Extension point for server-specific exceptions to the "does casting this
-// spell reset the caster's melee swing timer" rule. The stock rule is
-// data-driven off the client's own `Spell.dbc` (`InterruptFlags &
-// SPELL_INTERRUPT_FLAG_AUTOATTACK`, suppressed by `AttributesEx2 &
-// SPELL_ATTR_EX2_NOT_RESET_AUTO_ACTIONS`) — see `src/turtle/SwingReset.cpp`
-// for the motivating case: every rank of Slam in Turtle's OWN client DBC
-// carries the suppression flag, but Turtle's server doesn't honor it for
-// Slam (verified in-game by packet timestamps: both melee timers delayed
-// after a Slam cast), contradicting both the client data and the public
-// tortoise-wow reference source. A registered predicate returning true
-// forces the reset regardless of the `AttributesEx2` suppression bit — it
-// does NOT bypass the `InterruptFlags` gate itself, since every known case
-// so far already has that bit set.
-//
-// Declare a file-scope `static const Combat::Swing::AutoSwingResetOverride
-// _r{&Predicate};` — same static-init chaining as every other
-// `AutoSubscribe`-style registrar in this codebase.
-using SwingResetOverride = bool (*)(uint32_t spellId);
-using AutoSwingResetOverride = AutoList<struct AutoSwingResetOverrideTag, SwingResetOverride>;
+bool ResetsSwing(const uint8_t *spellRecord);
 
 } // namespace Combat::Swing

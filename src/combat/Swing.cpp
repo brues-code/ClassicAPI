@@ -285,13 +285,6 @@ void HandleAutorepeatReset(uint32_t spellId) {
 
 // ---- SMSG_SPELL_GO dispatch -----------------------------------------------
 
-bool ForcedSwingReset(uint32_t spellId) {
-    for (auto *r = AutoSwingResetOverride::head; r != nullptr; r = r->next)
-        if (r->fn(spellId))
-            return true;
-    return false;
-}
-
 void OnSpellGo(uint32_t spellId) {
     if (spellId == 0)
         return;
@@ -313,7 +306,7 @@ void OnSpellGo(uint32_t spellId) {
         return;
     }
 
-    if (ResetsSwing(spellId, rec) && WasNonTriggeredCast(spellId)) {
+    if (ResetsSwing(rec) && WasNonTriggeredCast(spellId)) {
         // The server resets both timers on every such cast, attacking or
         // not (Spell::cast). Out of an attack no swing follows, so a buff
         // cast must not start a bar; the attack start below reports a reset
@@ -410,14 +403,13 @@ bool IsNextSwing(const uint8_t *rec) {
             Offsets::SPELL_ATTR_ON_NEXT_SWING) != 0;
 }
 
-bool ResetsSwing(uint32_t spellId, const uint8_t *rec) {
+bool ResetsSwing(const uint8_t *rec) {
     if (rec == nullptr ||
         (Game::Read<uint32_t>(rec, Offsets::OFF_SPELL_RECORD_INTERRUPT_FLAGS) &
          Offsets::SPELL_INTERRUPT_FLAG_AUTOATTACK) == 0)
         return false;
     return (Game::Read<uint32_t>(rec, Offsets::OFF_SPELL_RECORD_ATTRIBUTES_EX2) &
-            Offsets::SPELL_ATTR_EX2_NOT_RESET_AUTO_ACTIONS) == 0 ||
-           ForcedSwingReset(spellId);
+            Offsets::SPELL_ATTR_EX2_NOT_RESET_AUTO_ACTIONS) == 0;
 }
 
 // ---- Weapon swap mid-combat (inventory-slot observer) -------------------
