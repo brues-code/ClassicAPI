@@ -18,6 +18,34 @@ function C_AddOns.GetScriptsDisallowedForBeta()
     return false
 end
 
+-- This client has no taint, no secret values and no addon restrictions, so
+-- every caller is secure, nothing is secret and no restriction is active.
+-- An addon with ## UseSecureEnvironment already runs in the global
+-- environment.
+function issecure()
+    return true
+end
+
+function issecurevalue(table, key)
+    return true
+end
+
+function issecretvalue(value)
+    return false
+end
+
+function forceinsecure()
+end
+
+function SwapToGlobalEnvironment()
+end
+
+C_RestrictedActions = C_RestrictedActions or {}
+
+function C_RestrictedActions.IsAddOnRestrictionActive(type)
+    return false
+end
+
 C_CVar.GetCVar = GetCVar
 C_CVar.GetCVarDefault = GetCVarDefault
 C_CVar.RegisterCVar = RegisterCVar
@@ -31,12 +59,6 @@ function C_KeyBindings.GetBindingIndex(action)
             return index
         end
     end
-    return nil
-end
-
--- This client has one binding context, so no action has a context of its
--- own.
-function C_KeyBindings.GetBindingContextForAction(action)
     return nil
 end
 
@@ -148,4 +170,29 @@ end
 -- in a vehicle. This client has no vehicles.
 function UnitIgnoresVehicleComboPoints(unit)
     return true
+end
+
+-- SitOrStand is the sit/stand toggle.
+ToggleSit = SitOrStand
+
+C_ChatInfo = C_ChatInfo or {}
+
+-- DoEmote finds the emote and its target as 3.80.2's PerformEmote does. The
+-- result is true only for an emote the client restricts, and this client
+-- restricts none. Its emotes have no movement check, so there is no error to
+-- suppress.
+function C_ChatInfo.PerformEmote(emoteName, targetName, suppressMoveError)
+    DoEmote(emoteName, targetName)
+    return false
+end
+
+C_PvP.TogglePVP = TogglePVP
+
+-- A fully installed client has nothing to stream or load in the background.
+function GetFileStreamingStatus()
+    return 0
+end
+
+function GetBackgroundLoadingStatus()
+    return 0
 end

@@ -65,6 +65,7 @@ build instructions.
   - [Animation types: `Alpha`, `Translation`, `Scale`, `Rotation`](#animation-types-alpha-translation-scale-rotation)
   - [Animation types: `VertexColor`, `FlipBook`, `TextureCoordTranslation`](#animation-types-vertexcolor-flipbook-texturecoordtranslation)
   - [Animation types: `LineTranslation`, `LineScale`](#animation-types-linetranslation-linescale)
+  - [Animation type: `RadialProgress`](#animation-type-radialprogress)
   - [`Path` and `ControlPoint`](#path-and-controlpoint)
   - [`<Animations>` in XML](#animations-in-xml)
   - [`SetMaxAnimFramerate(framesPerSec)` / `GetMaxAnimFramerate()`](#setmaxanimframerateframespersec--getmaxanimframerate)
@@ -93,11 +94,15 @@ build instructions.
   - [`Enum.AutoCompletePriority`](#enumautocompletepriority)
   - [Name completion settings](#name-completion-settings)
 
+- [AutoLoot](#autoloot)
+  - [`autoLootDefault`](#autolootdefault)
+  - [`C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`](#c_autolootsetuseautoloottoggleuseautoloottoggle)
+
 - [Bindings](#bindings)
   - [Direct-action bindings](#direct-action-bindings)
   - [Modifier keys during a binding](#modifier-keys-during-a-binding)
   - [Override bindings](#override-bindings)
-  - [`GetBindingAction(key [, checkOverride])`](#getbindingactionkey--checkoverride)
+  - [`GetBindingAction(key [, checkOverride [, context]])`](#getbindingactionkey--checkoverride--context)
   - [Keys with modifiers](#keys-with-modifiers)
   - [`GetBindingByKey(key)`](#getbindingbykeykey)
   - [Function keys F13 to F24](#function-keys-f13-to-f24)
@@ -105,12 +110,15 @@ build instructions.
   - [`ActionButtonUseKeyDown`](#actionbuttonusekeydown)
   - [`Enum.BindingSet`](#enumbindingset)
   - [`C_KeyBindings.GetBindingIndex(action)`](#c_keybindingsgetbindingindexaction)
-  - [`C_KeyBindings.GetBindingContextForAction(action)` / `C_KeyBindings.GetCustomBindingType(bindingIndex)`](#c_keybindingsgetbindingcontextforactionaction--c_keybindingsgetcustombindingtypebindingindex)
+  - [Binding contexts](#binding-contexts)
+  - [`C_KeyBindings.GetCustomBindingType(bindingIndex)`](#c_keybindingsgetcustombindingtypebindingindex)
 
 - [Camera](#camera)
   - [ActionCam](#actioncam)
   - [`ActionCam [option]` (console command)](#actioncam-option-console-command)
   - [ActionCam settings](#actioncam-settings)
+  - [Camera follow](#camera-follow)
+  - [`CenterCamera()`](#centercamera)
 
 - [CharacterList](#characterlist)
   - [`SaveCharacterOrder(translationTable)` — GlueXML only](#savecharacterordertranslationtable--gluexml-only)
@@ -122,6 +130,8 @@ build instructions.
   - [`IsChatAFK()`](#ischatafk)
   - [`IsChatDND()`](#ischatdnd)
   - [`SetChatColorNameByClass(chatType, colorNameByClass)`](#setchatcolornamebyclasschattype-colornamebyclass)
+  - [`C_ChatInfo.SendChatMessage(message [, chatType [, languageID [, target]]])`](#c_chatinfosendchatmessagemessage--chattype--languageid--target)
+  - [`C_ChatInfo.PerformEmote(emoteName [, targetName [, suppressMoveError]])`](#c_chatinfoperformemoteemotename--targetname--suppressmoveerror)
 
 - [ChatBubbles](#chatbubbles)
   - [`C_ChatBubbles.GetAllChatBubbles([includeForbidden])`](#c_chatbubblesgetallchatbubblesincludeforbidden)
@@ -237,6 +247,7 @@ build instructions.
   - [`GetCursorInfo()`](#getcursorinfo)
   - [`CursorHasMacro()`](#cursorhasmacro)
   - [Expanded cursors (`expandedCursors`)](#expanded-cursors-expandedcursors)
+  - [`C_Cursor.GetCursorItem()`](#c_cursorgetcursoritem)
 
 - [CurveUtil](#curveutil)
   - [`C_CurveUtil.CreateCurve()`](#c_curveutilcreatecurve)
@@ -319,6 +330,7 @@ build instructions.
   - [Player input-state events (`PLAYER_STARTED_MOVING` / `LOOKING` / `TURNING` + `STOPPED_*`)](#player-input-state-events)
   - [`GLOBAL_MOUSE_DOWN` / `GLOBAL_MOUSE_UP` events](#global_mouse_down--global_mouse_up-events)
   - [`AUCTION_MULTISELL_START` / `AUCTION_MULTISELL_UPDATE` / `AUCTION_MULTISELL_FAILURE` events](#c_auctionhousepostitemitemlocation-duration-quantity-numstacks-bid-buyout)
+  - [`GLOBAL_REGION_MOUSE_DOWN` / `GLOBAL_REGION_MOUSE_UP` events](#global_region_mouse_down--global_region_mouse_up-events)
   - [`ACTION_RANGE_CHECK_UPDATE` event](#action_range_check_update-event)
   - [`ACTION_USABLE_CHANGED` event](#action_usable_changed-event)
   - [`COMBAT_LOG_EVENT_UNFILTERED` / `COMBAT_LOG_EVENT` events](#combat_log_event_unfiltered--combat_log_event-events)
@@ -488,6 +500,7 @@ build instructions.
   - [`texture:SetTextureSliceMode(sliceMode)` / `texture:GetTextureSliceMode()`](#texturesettextureslicemodeslicemode--texturegettextureslicemode)
   - [`texture:ClearTextureSlice()`](#texturecleartextureslice)
   - [`Enum.UITextureSliceMode`](#enumuitextureslicemode)
+  - [Radial progress bars](#radial-progress-bars)
   - [`texture:SetDesaturation(amount)`](#texturesetdesaturationamount)
   - [`texture:GetDesaturation()`](#texturegetdesaturation)
   - [`IsDesaturateSupported()`](#isdesaturatesupported)
@@ -577,6 +590,10 @@ build instructions.
   - [`Button:SetNormalAtlas(atlas)` / `SetPushedAtlas` / `SetDisabledAtlas` / `SetHighlightAtlas(atlas [, blendMode])`](#buttonsetnormalatlasatlas--setpushedatlas--setdisabledatlas--sethighlightatlasatlas--blendmode)
   - [`button:RegisterForMouse(...)`](#buttonregisterformouse)
   - [`GetClickFrame(name)`](#getclickframename)
+  - [`region:FocusEnter([fromMouseMotion])` / `region:FocusExit([fromMouseMotion])`](#regionfocusenterfrommousemotion--regionfocusexitfrommousemotion)
+  - [`region:MouseDown([button])` / `region:MouseUp([button])`](#regionmousedownbutton--regionmouseupbutton)
+  - [`frame:SetHighlightLocked(locked)` / `frame:IsHighlightLocked()` / `frame:LockHighlight()` / `frame:UnlockHighlight()`](#framesethighlightlockedlocked--frameishighlightlocked--framelockhighlight--frameunlockhighlight)
+  - [`region:SetIgnoreParentAlpha(ignore)` / `region:IsIgnoringParentAlpha()`](#regionsetignoreparentalphaignore--regionisignoringparentalpha)
 
 - [FriendList](#friendlist)
   - [`C_FriendList.SendWhoQueryByName(name)`](#c_friendlistsendwhoquerybynamename)
@@ -598,6 +615,39 @@ build instructions.
   - [`C_GameObjectInfo.GetGameObjectInfoByID(gameObjectID)`](#c_gameobjectinfogetgameobjectinfobyidgameobjectid)
   - [`C_GameObjectInfo.RequestLoadGameObjectByID(gameObjectID)`](#c_gameobjectinforequestloadgameobjectbyidgameobjectid)
   - [`ClosestGameObjectPosition(gameObjectID)`](#closestgameobjectpositiongameobjectid)
+
+- [GamePad](#gamepad)
+  - [Devices](#devices)
+  - [Configs](#configs)
+  - [GamePad cvars and commands](#gamepad-cvars-and-commands)
+  - [GamePad events](#gamepad-events)
+  - [Gamepad buttons and bindings](#gamepad-buttons-and-bindings)
+  - [Emulated modifiers](#emulated-modifiers)
+  - [Gamepad binding text](#gamepad-binding-text)
+  - [Gamepad sticks](#gamepad-sticks)
+  - [Gamepad movement and camera](#gamepad-movement-and-camera)
+  - [`C_GamePad.SetAllowHoverEventsWithFreeLook(enable)` / `C_GamePad.GetAllowHoverEventsWithFreeLook()`](#c_gamepadsetallowhovereventswithfreelookenable--c_gamepadgetallowhovereventswithfreelook)
+  - [Gamepad frame methods](#gamepad-frame-methods)
+  - [`C_GamePad.IsEnabled()`](#c_gamepadisenabled)
+  - [`C_GamePad.GetActiveDeviceID()`](#c_gamepadgetactivedeviceid)
+  - [`C_GamePad.GetCombinedDeviceID()`](#c_gamepadgetcombineddeviceid)
+  - [`C_GamePad.GetAllDeviceIDs()`](#c_gamepadgetalldeviceids)
+  - [`C_GamePad.GetDeviceMappedState([deviceID])`](#c_gamepadgetdevicemappedstatedeviceid)
+  - [`C_GamePad.GetDeviceRawState(deviceID)`](#c_gamepadgetdevicerawstatedeviceid)
+  - [`C_GamePad.GetPowerLevel([deviceID])`](#c_gamepadgetpowerleveldeviceid)
+  - [`C_GamePad.GetConfig(configID)`](#c_gamepadgetconfigconfigid)
+  - [`C_GamePad.GetAllConfigIDs()`](#c_gamepadgetallconfigids)
+  - [`C_GamePad.SetConfig(config)`](#c_gamepadsetconfigconfig)
+  - [`C_GamePad.DeleteConfig(configID)`](#c_gamepaddeleteconfigconfigid)
+  - [`C_GamePad.ApplyConfigs()`](#c_gamepadapplyconfigs)
+  - [`C_GamePad.SetVibration(vibrationType, intensity)`](#c_gamepadsetvibrationvibrationtype-intensity)
+  - [`C_GamePad.StopVibration()`](#c_gamepadstopvibration)
+  - [`C_GamePad.GetLedColor()`](#c_gamepadgetledcolor)
+  - [`C_GamePad.SetLedColor(color)`](#c_gamepadsetledcolorcolor)
+  - [`C_GamePad.ClearLedColor()`](#c_gamepadclearledcolor)
+  - [`C_GamePad.AddSDLMapping(platform, mapping)`](#c_gamepadaddsdlmappingplatform-mapping)
+  - [Index and name functions](#index-and-name-functions)
+  - [Gamepad action bar storage](#gamepad-action-bar-storage)
 
 - [GameTooltip](#gametooltip)
   - [`GameTooltip:AddTexture(texture)`](#gametooltipaddtexturetexture)
@@ -674,6 +724,9 @@ build instructions.
   - [`GetMouseButtonName(button)`](#getmousebuttonnamebutton)
   - [`GetMouseButtonClicked()`](#getmousebuttonclicked)
   - [`GetCursorDelta()`](#getcursordelta)
+  - [`IsKeyDown(keyOrMouseName [, excludeBindingState])`](#iskeydownkeyormousename--excludebindingstate)
+  - [`ToggleSit()`](#togglesit)
+  - [`JumpOrAscendStart()` / `AscendStop()` / `SitStandOrDescendStart()` / `DescendStop()`](#jumporascendstart--ascendstop--sitstandordescendstart--descendstop)
 
 - [Instance](#instance)
   - [`GetInstanceInfo()`](#getinstanceinfo)
@@ -1117,6 +1170,8 @@ build instructions.
   - [Unit events and tokens](#unit-events-and-tokens)
   - [Unit tokens (`nameplateN`)](#unit-tokens-nameplaten)
   - [Unit tokens (`markN`)](#unit-tokens-markn)
+  - [`GetNextAvailableRaidTargetMarkerIndex(startIndex [, reverseSearch [, wrapSearch [, treatDeadNonFriendlyAsAvailable]]])`](#getnextavailableraidtargetmarkerindexstartindex--reversesearch--wrapsearch--treatdeadnonfriendlyasavailable)
+  - [`Constants.RaidMarkerConsts`](#constantsraidmarkerconsts)
   - [Unit tokens (`totemN`)](#unit-tokens-totemn)
   - [Unit tokens (`bossN`)](#unit-tokens-bossn)
   - [Unit tokens (GUID literals)](#unit-tokens-guid-literals)
@@ -1136,10 +1191,14 @@ build instructions.
   - [`InviteUnit(targetName)`](#inviteunittargetname)
   - [`UninviteUnit(name)`](#uninviteunitname)
   - [`PromoteToLeader(name [, exactNameMatch])`](#promotetoleadername--exactnamematch)
+  - [`UnitInAnyGroup([unit [, partyIndex]])`](#unitinanygroupunit--partyindex)
 
 - [Pet](#pet)
   - [`IsPetAttackAction(index)`](#ispetattackactionindex)
+  - [`GetPetActionSlotUsable(index)`](#getpetactionslotusableindex)
+  - [`C_ActionBar.GetPetActionInfo(index)`](#c_actionbargetpetactioninfoindex)
   - [`IsAtStableMaster()`](#isatstablemaster)
+  - [`C_StableInfo.GetStablePetInfo(index)`](#c_stableinfogetstablepetinfoindex)
 
 - [PlayerInfo](#playerinfo)
   - [`C_PlayerInfo.CanUseItem(itemID)`](#c_playerinfocanuseitemitemid)
@@ -1168,6 +1227,7 @@ build instructions.
   - [`SetPVP(enable)` / `C_PvP.SetPVP(enable)`](#setpvpenable--c_pvpsetpvpenable)
   - [`GetPVPDesired()`](#getpvpdesired)
   - [`IsPVPTimerRunning()` / `GetPVPTimer()`](#ispvptimerrunning--getpvptimer)
+  - [`C_PvP.TogglePVP()`](#c_pvptogglepvp)
 
 - [Quest](#quest)
   - [`C_QuestLog.GetInfo(questLogIndex)`](#c_questloggetinfoquestlogindex)
@@ -1310,6 +1370,7 @@ build instructions.
   - [`IsAssistingRitual()`](#isassistingritual)
   - [`IsInGroup()`](#isingroup)
   - [`IsInRaid()`](#isinraid)
+  - [`GetNumGroupMembers([groupType])`](#getnumgroupmembersgrouptype)
   - [`GetMirrorTimerInfo(index)` / `GetMirrorTimerProgress(timer)`](#getmirrortimerinfoindex--getmirrortimerprogresstimer)
   - [`GetShapeshiftForm([requireForm])`](#getshapeshiftformrequireform)
   - [`GetShapeshiftFormID()`](#getshapeshiftformid)
@@ -1368,6 +1429,9 @@ build instructions.
   - [`InteractUnit(unit [, exactMatch])`](#interactunitunit--exactmatch)
   - [`C_PlayerInteractionManager.InteractUnit(unit [, exactMatch [, looseTargeting]])`](#c_playerinteractionmanagerinteractunitunit--exactmatch--loosetargeting)
   - [Soft interact (`softinteract` / `anyinteract`)](#soft-interact-softinteract--anyinteract)
+  - [`UnitIsInteractable([unit])` / `UnitIsInInteractRange(unit)`](#unitisinteractableunit--unitisininteractrangeunit)
+  - [`UnitIsGameObject([unit])`](#unitisgameobjectunit)
+  - [`UnitHasLootInteraction(unit)`](#unithaslootinteractionunit)
   - [Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)](#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
   - [`IsTargetLoose()`](#istargetloose)
 
@@ -1434,7 +1498,8 @@ build instructions.
   - [`UnitGUID(unit)`](#unitguidunit)
   - [`UnitTokenFromGUID(guid)`](#unittokenfromguidguid)
   - [`UnitTokenFromName(name [, exactMatch])`](#unittokenfromnamename--exactmatch)
-  - [`SetUnitCursorTexture(texture, unit [, style [, includeLowPriority]])`](#setunitcursortexturetexture-unit--style--includelowpriority)
+  - [`SetUnitCursorTexture(texture, unit [, style [, includeLowPriority [, preferGamepadIcon]]])`](#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)
+  - [`SetPreferredGamepadInteractTarget([unit])`](#setpreferredgamepadinteracttargetunit)
   - [`UnitFactionGroup("player")` while addons load](#unitfactiongroupplayer-while-addons-load)
   - [`UnitLevel("player")` while addons load](#unitlevelplayer-while-addons-load)
   - [`UnitSubName(unit)`](#unitsubnameunit)
@@ -2747,6 +2812,27 @@ sheet:SetDuration(1)
 group:SetLooping("REPEAT")
 ```
 
+### Animation type: `RadialProgress`
+
+| Method | What it does |
+|---|---|
+| `SetFromPercent(percent)` / `GetFromPercent()` | The fill percentage at the start. The default is 0. |
+| `SetToPercent(percent)` / `GetToPercent()` | The fill percentage at the end. The default is 0. |
+
+`RadialProgress` moves the fill of a
+[radial progress bar](#radial-progress-bars) from the start percentage to
+the end percentage. The fill stays after the animation ends. The animation
+does not turn the radial progress bar on, and it has no effect on a region
+that is not a texture.
+
+In XML, the attributes are `fromPercent` and `toPercent`:
+
+```xml
+<AnimationGroup parentKey="HoldAnim">
+    <RadialProgress childKey="LoadBar" fromPercent="0" toPercent="1" duration="2"/>
+</AnimationGroup>
+```
+
 ### Animation types: `LineTranslation`, `LineScale`
 
 These types change a Line (refer to `frame:CreateLine`). They have the
@@ -3256,6 +3342,49 @@ Social page of the ClassicAPI options.
 /console autoCompleteUseContext 0
 ```
 
+## AutoLoot
+
+Auto-loot takes the money and all items when the loot window opens. The
+`autoLootDefault` setting and the `AUTOLOOTTOGGLE` modified click (Shift by
+default) control it. When the modifier is held, you get the opposite of the
+setting.
+
+These actions use auto-loot:
+
+- A right-click on a corpse, an object, or a gathering node.
+- `InteractUnit` and `C_PlayerInteractionManager.InteractUnit`.
+- An item that you open from a bag.
+
+### `autoLootDefault`
+
+A setting. At `1`, the loot is taken automatically, and the modifier opens
+the loot window. At `0`, the loot window opens, and the modifier takes the
+loot automatically. The default is the behavior of your client before you
+change the setting: `1` on a client that loots automatically without
+Shift, else `0`.
+
+```
+/console autoLootDefault 1
+```
+
+### `C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`
+
+Sets whether the actions above take the loot automatically. This value
+replaces `autoLootDefault` until the next call. `true` takes the loot
+automatically. `false` opens the loot window. The `AUTOLOOTTOGGLE` modifier
+still gives the opposite. A reload removes the value, and `autoLootDefault`
+decides again.
+
+```lua
+-- A tap follows autoLootDefault. A hold does the opposite.
+local function InteractTapOrHold(unit, isHold)
+    local onTap = GetCVar("autoLootDefault") == "1"
+    C_AutoLoot.SetUseAutoLootToggle(onTap ~= isHold)
+    C_PlayerInteractionManager.InteractUnit(unit)
+    C_AutoLoot.SetUseAutoLootToggle(onTap)
+end
+```
+
 ## Bindings
 
 Key bindings that cast a spell, use an item, run a macro or click a button;
@@ -3338,10 +3467,13 @@ Overrides also apply to keys with fewer modifiers. See
 
 All overrides are removed on `/reload` and logout.
 
-### `GetBindingAction(key [, checkOverride])`
+### `GetBindingAction(key [, checkOverride [, context]])`
 
 Returns the command bound to `key`. With `checkOverride` true, an override
 binding is returned first when one is active.
+
+With a `context` other than `None`, the function returns the command that
+`key` has in that context, or `""`. See [Binding contexts](#binding-contexts).
 
 ### Keys with modifiers
 
@@ -3480,11 +3612,73 @@ local index = C_KeyBindings.GetBindingIndex("INTERACTTARGET")
 local action, key1, key2 = GetBinding(index)
 ```
 
-### `C_KeyBindings.GetBindingContextForAction(action)` / `C_KeyBindings.GetCustomBindingType(bindingIndex)`
+### Binding contexts
 
-Both functions return `nil`. The client has one set of key bindings for all
-actions, so no action has a binding context of its own. The client has no
-custom binding types.
+A binding context is a group of key bindings for one game mode. A key can
+have one command in each context. When a context is active, its bindings
+come before the bindings that have no context.
+
+An addon gives a command a context with the `bindingContext` attribute in
+`Bindings.xml`:
+
+```xml
+<Binding name="MYADDON_ACTION" bindingContext="GamepadModeInGameCore">
+	MyAddon_Action();
+</Binding>
+```
+
+The value is a name from `Enum.BindingContext`, in any case. A command
+without the attribute, or with an unknown name, has the context `None`.
+
+| `Enum.BindingContext` field | Value |
+|---|---|
+| `None` | 0 |
+| `HousingEditor` | 1 |
+| `HousingEditorBasicDecorMode` | 2 |
+| `HousingEditorExpertDecorMode` | 3 |
+| `HousingEditorCustomizeMode` | 4 |
+| `HousingEditorCleanupMode` | 5 |
+| `HousingEditorLayoutMode` | 6 |
+| `HousingEditorBasicAndExpertDecorMode` | 7 |
+| `HousingEditorExteriorCustomizationMode` | 8 |
+| `GamepadModeInGameCore` | 9 |
+
+```lua
+C_KeyBindings.ActivateBindingContext(context)
+C_KeyBindings.DeactivateBindingContext(context)
+local isActive = C_KeyBindings.IsBindingContextActive(context)
+local context = C_KeyBindings.GetBindingContextForAction(action)
+```
+
+- After each login and `/reload`, only `None` is active. Activating or
+  deactivating a context sends no event.
+- A context number that is not in `Enum.BindingContext` raises an error.
+- `GetBindingContextForAction` returns the context of the command. It
+  returns `0` (`None`) for a command without a context and for an unknown
+  command.
+
+When you press a key, the game examines the active contexts in this order:
+8, 6, 5, 4, 3, 2, 7, 1, 9. The first context that has a command on the key
+runs that command. If no active context has a command on the key, the
+binding without a context runs. If the command found does not exist, the key
+has no binding.
+
+The binding functions work with contexts:
+
+- `SetBinding(key, command)` puts the binding in the context of the command.
+  The binding does not replace the bindings of the key in other contexts.
+- `SetBinding(key, command, context)` sets the binding only if `context` is
+  the context of the command.
+- `SetBinding(key, nil, context)` removes the binding of the key in that
+  context. `SetBinding(key)` removes only the binding without a context.
+- `GetBindingKey(command)` and `GetBinding(index)` return the keys of the
+  command in its own context.
+- `SaveBindings` and `LoadBindings` save and load the bindings of all
+  contexts.
+
+### `C_KeyBindings.GetCustomBindingType(bindingIndex)`
+
+Returns `nil`. The client has no custom binding types.
 
 ## Camera
 
@@ -3653,6 +3847,60 @@ distance without the feature.
 ```
 /console test_cameraOverShoulder -1
 /console cameraIndirectVisibility 1
+```
+
+### Camera follow
+
+Camera follow turns the camera to follow your movement. The camera acts as
+if a stick joins it to the character. When you move, the camera stays where
+it is and turns to look at the character. The camera also tilts toward a
+view 15 degrees down, plus the slope of your movement.
+
+With `CameraFollowTarget`, the camera turns toward your target instead.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `CameraFollowOnStick` | `0` | `1` starts the feature. |
+| `CameraFollowYawSpeed` | `1` | How fast the camera turns to the side. `0` stops the side turn. |
+| `CameraFollowPitchSpeed` | `1` | How fast the camera tilts up and down. `0` stops the tilt. |
+| `CameraFollowPitchStrength` | `0.7` | How much the slope of your movement changes the tilt, from `0` to `1`. |
+| `CameraFollowPitchDeadZone` | `5` | How far the tilt can be from its goal, in degrees, before the camera tilts. |
+| `CameraFollowPitchOffset` | `15` | The down angle that the camera tilts toward, in degrees. |
+| `CameraFollowGamepadAdjustDelay` | `1` | After you turn the camera with a gamepad, the seconds before the camera follows again. |
+| `CameraFollowGamepadAdjustEaseIn` | `1` | The seconds that the camera then takes to follow at full speed. |
+| `CameraFollowSnapCharacterAngle` | `45` | When you move and the camera is more than this angle from your facing, in degrees, your character turns to the camera. `0` stops this turn. |
+| `CameraFollowTarget` | `0` | `1` makes the camera turn toward your target. |
+| `CameraFollowTargetCombat` | `1` | `1` makes the camera turn toward your target only in combat. |
+| `CameraFollowTargetPvp` | `0` | `1` lets the camera turn toward your target in PvP. |
+
+- The camera does not follow while you hold a mouse button to look, while
+  it moves to a new view, in first person or on a transport.
+- The side turn is weaker while you look steeply up or down. Closer than 4
+  yards, the camera follows less.
+- The camera does not tilt while you fall. With
+  `CameraReduceUnexpectedMovement` at `1`, the slope has no effect, and the
+  camera tilts toward the down angle only.
+- When you move without mouse look or gamepad look, part of the turn goes
+  to your character. A turn key stops this turn. When the camera is near your
+  facing, it moves back behind you.
+- The camera does not turn toward a soft target. In PvP, it does not turn
+  toward your target unless `CameraFollowTargetPvp` is `1`. PvP is a duel,
+  a battleground, free-for-all PvP, or a target that has PvP on.
+
+```
+/console CameraFollowOnStick 1
+```
+
+### `CenterCamera()`
+
+Turns the camera back to behind your character. The camera also tilts to a
+view 15 degrees down. The function does not change the zoom.
+
+The camera moves smoothly. The move is four times faster than the speeds
+that `cameraYawSmoothSpeed` and `cameraPitchSmoothSpeed` set.
+
+```
+/run CenterCamera()
 ```
 
 ## CharacterList
@@ -3869,6 +4117,31 @@ f:RegisterEvent("UPDATE_CHAT_COLOR_NAME_BY_CLASS")
 f:SetScript("OnEvent", function(self, event, chatType, colorNameByClass)
     print(chatType, colorNameByClass)
 end)
+```
+
+### `C_ChatInfo.SendChatMessage(message [, chatType [, languageID [, target]]])`
+
+Sends a chat message. The arguments are the same as for
+`SendChatMessage`, but the language is an ID from `Languages.dbc`, for
+example `7` for Common and `1` for Orcish. If `languageID` is nil, you
+speak the language of your race. If no language has the ID, the message is
+not sent.
+
+```lua
+C_ChatInfo.SendChatMessage("Hello", "SAY")
+C_ChatInfo.SendChatMessage("Hello", "SAY", 7)
+C_ChatInfo.SendChatMessage("Need help?", "WHISPER", nil, "Thrall")
+```
+
+### `C_ChatInfo.PerformEmote(emoteName [, targetName [, suppressMoveError]])`
+
+Does the emote, the same as `DoEmote(emoteName, targetName)`. It always
+returns `false`, because no emote is restricted. `suppressMoveError` has
+no effect, because movement does not stop an emote.
+
+```lua
+C_ChatInfo.PerformEmote("WAVE")
+C_ChatInfo.PerformEmote("BOW", "target")
 ```
 
 ## ChatBubbles
@@ -6166,7 +6439,7 @@ When you cannot use the NPC or the object, the cursor shows the gray form of
 the image. For example, this occurs when you are too far away.
 
 The soft-interact icon and
-[`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority)
+[`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)
 show the same images as the cursor. For a quest, they show no image.
 
 ```
@@ -6174,6 +6447,19 @@ show the same images as the cursor. For a quest, they show no image.
 ```
 
 *ClassicAPI extension.*
+
+### `C_Cursor.GetCursorItem()`
+
+Returns an `ItemLocation` for the item on the cursor, when you picked the
+item up from your bags or your equipment. For anything else on the cursor,
+for example an item from a merchant or a spell, it returns nothing.
+
+```lua
+local location = C_Cursor.GetCursorItem()
+if location and location:IsBagAndSlot() then
+    print("From bag and slot", location:GetBagAndSlot())
+end
+```
 
 ## CurveUtil
 
@@ -7718,6 +8004,38 @@ Behavior notes:
   `GLOBAL_MOUSE_UP` fires for each held button.
 - Clicks during a loading screen or a screen fade do not fire the
   events. Clicks that the open console takes also do not fire them.
+
+### `GLOBAL_REGION_MOUSE_DOWN` / `GLOBAL_REGION_MOUSE_UP` events
+
+```
+GLOBAL_REGION_MOUSE_DOWN: region, button
+GLOBAL_REGION_MOUSE_UP: region, button
+```
+
+`GLOBAL_REGION_MOUSE_DOWN` fires when you press a mouse button, and
+`GLOBAL_REGION_MOUSE_UP` fires when you release one. `region` is the
+frame, texture or font string that gets the press or the release. When the
+click goes to the world, or to nothing, `region` is nil. `button` is the
+name of the button, the same as for `GLOBAL_MOUSE_DOWN`.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("GLOBAL_REGION_MOUSE_DOWN")
+f:SetScript("OnEvent", function(self, event, region, button)
+    if region then
+        print(region:GetName(), button)
+    else
+        print("world", button)
+    end
+end)
+```
+
+Behavior notes:
+
+- The events fire before `region` gets its `OnMouseDown` or `OnMouseUp`.
+- When you press a second button while you hold the first, the second
+  press goes to the same `region`.
+- A press that moves or sizes a frame does not fire the events.
 
 ### `ACTION_RANGE_CHECK_UPDATE` event
 
@@ -11554,6 +11872,50 @@ How the edges and the center of a sliced texture fill their space.
 | `Stretched` | 0 |
 | `Tiled` | 1 |
 
+### Radial progress bars
+
+A radial progress bar shows only a wedge of the texture. The wedge starts
+at a ray from the center and turns around the center until it covers part
+of the texture. Use it for a ring that fills, such as a hold timer.
+
+| Method | What it does |
+|---|---|
+| `SetRadialProgressBarPercent(percent)` / `GetRadialProgressBarPercent()` | How much of the wedge is filled, from 0 to 1. The default is 1. |
+| `SetRadialProgressBarStartOffset(offset)` / `GetRadialProgressBarStartOffset()` | Where the wedge starts, as a part of a turn from 0 to 1. 0 is the bottom. The default is 0. |
+| `SetRadialProgressBarEndOffset(offset)` / `GetRadialProgressBarEndOffset()` | How much of the turn a full wedge leaves out, from 0 to 1. The default is 0. |
+| `SetRadialProgressBarReverse(reverse)` / `GetRadialProgressBarReverse()` | `true` fills counterclockwise. The default is `false`, which fills clockwise. |
+| `SetRadialProgressBarFeather(feather)` / `GetRadialProgressBarFeather()` | How much of the filled wedge fades out at its leading edge, from 0 to 1. The default is 0. |
+| `ClearRadialProgressBar()` | Turns the radial progress bar off and puts back the default values. |
+
+- Each setter turns the radial progress bar on. Then the texture shows only
+  the wedge.
+- The wedge covers `percent × (1 - endOffset)` of a turn. For example, a
+  percent of 0.5 with an end offset of 0.5 covers a quarter turn.
+- The start offset turns the start clockwise from the bottom, also when
+  `reverse` is `true`.
+- The wedge is cut from the texture's rectangle, not from a circle. It turns
+  with the texture when `SetRotation` turns it. A cropped `SetTexCoord` does
+  not move it.
+- A value below 0 becomes 0, and a value above 1 becomes 1. The getters
+  return the default values when no setter has run.
+- A texture with a radial progress bar is not sliced.
+
+In XML, `<RadialProgressBar>` inside a `<Texture>` turns the radial progress
+bar on. Its attributes are `barFillPercent`, `startOffset`, `endOffset`,
+`reverse` and `feather`:
+
+```xml
+<Texture parentKey="LoadBar" atlas="my-ring" setAllPoints="true">
+    <RadialProgressBar startOffset="0.5"/>
+</Texture>
+```
+
+```lua
+-- A ring that fills clockwise from the top.
+ring:SetRadialProgressBarStartOffset(0.5)
+ring:SetRadialProgressBarPercent(0.25)
+```
+
 ### `texture:SetDesaturation(amount)`
 
 Removes some or all of the color from a texture. `amount` is a number from `0`
@@ -13551,6 +13913,99 @@ frame.
 GetClickFrame("MyButton")     -- the frame named "MyButton", or nil
 ```
 
+### `region:FocusEnter([fromMouseMotion])` / `region:FocusExit([fromMouseMotion])`
+
+Do what the cursor does when it enters or leaves the object. The methods
+work on frames, textures and font strings.
+
+- For a frame, `FocusEnter` runs `OnEnter`. A button also shows its
+  highlight and its highlight font.
+- For a frame, `FocusExit` runs `OnLeave`. A button also hides its
+  highlight, unless the highlight is locked.
+- A disabled button does nothing, unless you set
+  `button:SetMotionScriptsWhileDisabled(true)`.
+- For a texture or a font string, the methods run its `OnEnter` or
+  `OnLeave` script.
+
+`fromMouseMotion` is the `motion` argument that `OnEnter` and `OnLeave`
+get. The default is `true`. The methods do not change `GetMouseFoci()`.
+
+```lua
+button:SetHighlightLocked(true)
+button:FocusEnter()   -- OnEnter shows the tooltip
+-- later
+button:SetHighlightLocked(false)
+button:FocusExit()
+```
+
+### `region:MouseDown([button])` / `region:MouseUp([button])`
+
+Press or release a mouse button on the object, as a click at its center
+does. The methods work on frames, textures and font strings. `button` is a
+mouse button name, for example `"RightButton"`. The default is
+`"LeftButton"`.
+
+- A frame runs `OnMouseDown(self, button)` or `OnMouseUp(self, button)`.
+  A button that gets `MouseDown` and then `MouseUp` also clicks, for the
+  clicks that `RegisterForClicks` allows.
+- A texture or a font string runs `OnMouseDown(self, button)`, or
+  `OnMouseUp(self, button, true)`.
+- The methods do not change which frame holds a mouse press.
+  `GLOBAL_MOUSE_DOWN` and `GLOBAL_REGION_MOUSE_DOWN` do not fire.
+
+```lua
+-- A tab that opens from OnMouseDown
+tab:MouseDown()
+tab:MouseUp()
+```
+
+### `frame:SetHighlightLocked(locked)` / `frame:IsHighlightLocked()` / `frame:LockHighlight()` / `frame:UnlockHighlight()`
+
+A locked highlight keeps the `HIGHLIGHT` layer of the frame shown, also
+when the cursor is not over the frame. The methods work on all frames. On a
+button, the lock also shows the highlight font.
+
+- `SetHighlightLocked(locked)` locks (`true`) or unlocks (`false`) the
+  highlight. The argument is necessary.
+- `LockHighlight()` and `UnlockHighlight()` are the same as
+  `SetHighlightLocked(true)` and `SetHighlightLocked(false)`.
+- `IsHighlightLocked()` returns `true` or `false`.
+- After an unlock, the highlight stays shown while the cursor is over the
+  frame.
+- `frame:SetToDefaults()` unlocks the highlight.
+
+```lua
+local f = CreateFrame("Frame", nil, UIParent)
+local glow = f:CreateTexture(nil, "HIGHLIGHT")
+glow:SetAllPoints()
+glow:SetTexture(1, 1, 1, 0.3)
+f:SetHighlightLocked(true)
+print(f:IsHighlightLocked())   -- true
+```
+
+### `region:SetIgnoreParentAlpha(ignore)` / `region:IsIgnoringParentAlpha()`
+
+When `ignore` is `true`, the object shows at its own alpha. Its own alpha
+is not multiplied by the alpha of its parent frame. The methods work on
+frames, textures and font strings.
+
+- The child frames of an ignoring frame multiply their alpha by the alpha
+  of the ignoring frame, as usual.
+- `IsIgnoringParentAlpha()` returns `true` or `false`.
+- The XML attribute `ignoreParentAlpha="true"` does the same on a frame, a
+  texture or a font string.
+- `SetToDefaults()` sets the value back to `false`.
+- Default nameplates, and the frames under them, do not use the value.
+
+```lua
+PlayerFrame:SetAlpha(0.3)
+PlayerName:SetIgnoreParentAlpha(true)   -- the name stays opaque
+```
+
+```xml
+<FontString name="$parentLabel" inherits="GameFontNormal" ignoreParentAlpha="true"/>
+```
+
 ## FriendList
 
 ### `C_FriendList.SendWhoQueryByName(name)`
@@ -13910,6 +14365,646 @@ the objects that the client currently sees, but only game objects.
 Same caveat: this finds the nearest **currently-visible**
 object of that entry rather than reading a static starting-zone
 database (there is no such database here).
+
+## GamePad
+
+Gamepad support reads the gamepads that are connected to the computer.
+Addons read their buttons, axes, and sticks through `C_GamePad`. Gamepad
+support is off by default. The `GamePadEnable` cvar turns it on and off.
+`C_GamePad` is available on the login screens and in the world.
+
+### Devices
+
+Each gamepad that connects gets a device ID from 1 to 4. Device 5 is the
+combined device. It holds the input of all connected gamepads together:
+
+- A button is down when it is down on one or more gamepads.
+- Each axis and each stick direction has the value with the largest size
+  of all gamepads.
+- The battery level is the lowest level of all gamepads.
+
+The active device is the device that the game reads. The
+`GamePadSingleActiveID` cvar sets it. The default value `0` selects the
+combined device. Functions that take an optional `deviceID` use the active
+device when the argument is `nil` or `0`.
+
+A device has 32 buttons, 10 axes, and 8 sticks. Indices start at 0 in the
+index functions and in configs. In the tables of
+`C_GamePad.GetDeviceMappedState`, they start at 1.
+
+| Index | Button key | Config name | Index | Button key | Config name |
+|-------|-----------|-------------|-------|-----------|-------------|
+| 0 | `PADDUP` | `Up` | 16 | `PADLSTICKUP` | `LStickUp` |
+| 1 | `PADDRIGHT` | `Right` | 17 | `PADLSTICKRIGHT` | `LStickRight` |
+| 2 | `PADDDOWN` | `Down` | 18 | `PADLSTICKDOWN` | `LStickDown` |
+| 3 | `PADDLEFT` | `Left` | 19 | `PADLSTICKLEFT` | `LStickLeft` |
+| 4 | `PAD1` | `Face1` | 20 | `PADRSTICKUP` | `RStickUp` |
+| 5 | `PAD2` | `Face2` | 21 | `PADRSTICKRIGHT` | `RStickRight` |
+| 6 | `PAD3` | `Face3` | 22 | `PADRSTICKDOWN` | `RStickDown` |
+| 7 | `PAD4` | `Face4` | 23 | `PADRSTICKLEFT` | `RStickLeft` |
+| 8 | `PAD5` | `Face5` | 24 | `PADPADDLE1` | `Paddle1` |
+| 9 | `PAD6` | `Face6` | 25 | `PADPADDLE2` | `Paddle2` |
+| 10 | `PADLSTICK` | `LStickIn` | 26 | `PADPADDLE3` | `Paddle3` |
+| 11 | `PADRSTICK` | `RStickIn` | 27 | `PADPADDLE4` | `Paddle4` |
+| 12 | `PADLSHOULDER` | `LShoulder` | 28 | `PADFORWARD` | `Forward` |
+| 13 | `PADRSHOULDER` | `RShoulder` | 29 | `PADBACK` | `Back` |
+| 14 | `PADLTRIGGER` | `LTrigger` | 30 | `PADSYSTEM` | `System` |
+| 15 | `PADRTRIGGER` | `RTrigger` | 31 | `PADSOCIAL` | `Social` |
+
+The axes are `LStickX`, `LStickY`, `RStickX`, `RStickY`, `GStickX`,
+`GStickY`, `PStickX`, `PStickY`, `LTrigger`, and `RTrigger`, index 0 to 9.
+`G` is the gyro (the tilt of the gamepad) and `P` is the touchpad. Stick
+axes go from -1 to 1. Trigger axes go from 0 to 1.
+
+The sticks are `Left`, `Right`, `Gyro`, `Pad`, `Movement`, `Camera`,
+`Look`, and `Cursor`, index 0 to 7. `Movement` uses the left stick axes.
+`Camera` and `Cursor` use the right stick axes. `Look` uses the gyro axes.
+Each stick has its own deadzone.
+
+The triggers are also the buttons `PADLTRIGGER` and `PADRTRIGGER`. Each is
+down when its trigger axis is 0.5 or more. When
+`GamePadStickAxisButtons` is `1`, the stick directions are also buttons,
+`PADLSTICKUP` to `PADRSTICKLEFT`.
+
+While the game window is not the foreground window, the game reads all
+buttons as up and all axes at their rest position.
+
+### Configs
+
+A config maps the raw buttons and raw axes of a gamepad model to the
+buttons and axes above. It also sets the deadzones and the stick axes. A
+`configID` table identifies a config:
+
+| `configID` | The config applies to |
+|------------|----------------------|
+| `{}` | All devices. |
+| `{vendorID = v}` | All devices of the vendor `v`. |
+| `{vendorID = v, productID = p}` | One gamepad model. |
+
+The game merges configs from three sources, in this order:
+
+1. The default configs of the game. The file
+   `WTF\GamePadConfig_Default.json` shows them, with a description of the
+   file format. The game writes this file again, so changes to it are lost.
+2. Your own files `WTF\GamePadConfig_<name>.json`, in alphabetical order.
+   They use the format of the default file.
+3. The configs that addons set with `C_GamePad.SetConfig` and
+   `C_GamePad.ApplyConfigs`. The game saves them in
+   `WTF\GamePadConfig_Addons.json` when you log out and when you exit.
+
+In each source, the config for all devices comes first, then the config of
+the vendor, then the config of the model. A config changes only the fields
+that it sets. Use `GamePadListDevices` to see the vendorID and productID of
+your gamepads.
+
+The file `WTF\gamecontrollerdb.txt` holds SDL mapping strings for gamepad
+models that the game does not know. The game makes this file when it is not
+there. It reads the file when gamepad support starts.
+
+### GamePad cvars and commands
+
+| Cvar | Default | Value |
+|------|---------|-------|
+| `GamePadEnable` | `0` | `1` turns gamepad support on. |
+| `GamePadSingleActiveID` | `0` | The active device: `0` is the combined device, `1` to `5` a device ID. Other values are refused. |
+| `GamePadStickAxisButtons` | `0` | `1` makes the stick directions into buttons. A saved `1` takes effect at the first logout, or when the value changes. |
+| `GamePadVibrationStrength` | `1` | Multiplies the strength of `C_GamePad.SetVibration`. |
+| `GamePadFactionColor` | `1` | `1` sets the gamepad light to the color of your faction. |
+| `GamePadTouchCursorEnable` | `1` | `1` lets the touchpad move the cursor and click. |
+| `GamePadTouchCursorMoveThreshold` | `0.042` | How far a finger moves on the touchpad before the touch is not a tap. |
+| `GamePadTouchCursorAccel` | `1` | The acceleration of the touchpad cursor, 0 to 10. |
+| `GamePadTouchCursorSpeed` | `1` | The speed of the touchpad cursor, 0 to 10. |
+| `GamePadTouchTapMaxMs` | `200` | The longest touch, in milliseconds, that is a tap. |
+| `GamePadTouchTapButtons` | `0` | `1` makes a tap on the touchpad press a touchpad button. |
+| `GamePadTouchTapOnlyClick` | `1` | `1`: only a tap clicks the mouse. `0`: a touchpad click also clicks the mouse. |
+| `GamePadTouchTapRightClick` | `0` | `1` makes a tap a right click. |
+
+The console command `GamePadListDevices` shows the connected gamepads with
+their vendorID and productID.
+
+The touchpad also gives two buttons. A click on the left half of the
+touchpad is a press of the `PADBACK` button by default. A click on the
+right half is a press of `PAD6`.
+
+### GamePad events
+
+| Event | Arguments | Fires when |
+|-------|-----------|------------|
+| `GAME_PAD_CONNECTED` | none | A gamepad connects. |
+| `GAME_PAD_DISCONNECTED` | none | A gamepad disconnects. |
+| `GAME_PAD_CONFIGS_CHANGED` | none | Gamepad support starts, you log out, or `GamePadStickAxisButtons` changes. The game reads all config sources again at these times. |
+| `GAME_PAD_POWER_CHANGED` | `powerLevel` | The battery level of the active device changes. |
+| `GAME_PAD_ALLOW_HOVER_EVENTS_WITH_FREE_LOOK_CHANGED` | `enabled` | `C_GamePad.SetAllowHoverEventsWithFreeLook` changes the value. |
+
+`UPDATE_BINDINGS` also fires when the active device connects or
+disconnects. In the world, a chat line shows each gamepad that connects or
+disconnects.
+
+`Enum.GamePadPowerLevel` has the battery levels:
+
+| Name | Value |
+|------|-------|
+| `Critical` | 0 |
+| `Low` | 1 |
+| `Medium` | 2 |
+| `High` | 3 |
+| `Wired` | 4 |
+| `Unknown` | 5 |
+
+### Gamepad buttons and bindings
+
+The game sends each button of the active device to frames first, then to
+the key bindings. A gamepad button does not repeat while it is held.
+
+A frame gets the buttons when it enabled them with
+`frame:EnableGamePadButton()`, or when `SetScript` or `HookScript` set its
+`OnGamePadButtonDown` or `OnGamePadButtonUp` script. A script in XML does
+not enable the buttons. The game sends a button press to the visible
+frames that enabled buttons and have one of the two scripts, topmost first.
+Each runs `OnGamePadButtonDown(self, button)`. `button` is the button key,
+for example `"PAD1"`, without modifiers.
+
+The first frame without `propagateKeyboardInput` takes the button. Only
+this frame gets `OnGamePadButtonUp(self, button)` when the button goes up.
+A frame that has only `OnGamePadButtonUp` also takes the press. The return
+value of the scripts has no effect.
+
+When no frame takes the press, the button runs its key binding. The
+binding key is the chord of the held modifiers and the button, for example
+`"SHIFT-PAD1"`, as `SetBinding` stores it. When the binding runs, the release
+runs the same chord, also when the modifier went up first. Bindings use
+gamepad keys like keyboard keys: movement, `SPELL`, `ITEM`, `MACRO`, and
+`CLICK` bindings, and override bindings.
+
+`SetBinding` and the key binding window accept the button keys, with or
+without modifiers. The key binding window takes a gamepad button while it
+waits for a key.
+
+### Emulated modifiers
+
+Three cvars make gamepad buttons into modifier keys:
+
+| Cvar | Default | The button that is |
+|------|---------|--------------------|
+| `GamePadEmulateShift` | `PADLTRIGGER` | Shift |
+| `GamePadEmulateCtrl` | `PADLSHOULDER` | Ctrl |
+| `GamePadEmulateAlt` | `none` | Alt |
+
+A button that is a modifier is a key press of the right Shift, Ctrl, or
+Alt key. `IsShiftKeyDown` and `IsRightShiftKeyDown` return `1`, and
+`MODIFIER_STATE_CHANGED` fires with `"RSHIFT"`. Such a button goes to
+frames and bindings as its button key only when you tap it. A tap is a
+release within `GamePadEmulateTapWindowMs` (350 milliseconds), with no
+other button press in that time. A tap presses and releases the button key. A value that is not a button key or `none` is refused, and the
+console shows the valid names.
+
+### Gamepad binding text
+
+`GetBindingText` shows a gamepad key as its button glyph. The glyph
+matches the label style of the active gamepad: Xbox letters, PlayStation
+shapes, or Nintendo letters. A modifier shows as the glyph of the button
+that is that modifier, for example `SHIFT-PAD1` as LT + A. The parts are
+joined with `+`, or with nothing in the abbreviated text.
+
+`IsBindingForGamePad(key)` returns `true` when `key` is a gamepad key: it
+has `PAD` at its start or after a `-`. `"NUMPAD1"` is not a gamepad key.
+
+### Gamepad sticks
+
+A frame gets the sticks when it enabled them with
+`frame:EnableGamePadStick()`, or when `SetScript` or `HookScript` set its
+`OnGamePadStick` script. In each frame of the game, each stick that is off
+center sends `OnGamePadStick(self, stick, x, y, len)`. `stick` is the stick
+name, for example `"Movement"`. The game also sends one more event with all
+values at 0 after the stick returns to the center.
+
+Only the topmost visible frame that enabled sticks and has the script gets
+the event. The stick then also moves the character or the camera when the
+script returns `true`, or when the frame has `propagateKeyboardInput`.
+Otherwise the frame takes the stick for this frame of the game. The
+`Cursor` stick is sent only in gamepad cursor mode. In cursor mode, a
+stick that uses an axis of the `Cursor` stick is not sent.
+
+### Gamepad movement and camera
+
+The `Movement` stick moves the character and the `Camera` stick turns the
+camera. A stick that a frame took with `OnGamePadStick` does neither in
+that frame of the game.
+
+The `Movement` stick presses the movement commands that the movement keys
+use, so the stick and the keys work together like two keys bound to one
+command. When `GamePadAnalogMovement` is `0`, the stick moves the character
+in 8 directions relative to the camera, and the character faces the
+camera. When it is `1`, the character faces the direction of the stick and
+runs forward. In combat, a stick near the camera direction strafes or
+back-pedals instead (`GamePadFaceMovementMaxAngleCombat`). A stick moved
+less than `GamePadRunThreshold` walks.
+
+The `Camera` stick turns the camera like mouse-look. At the defaults, it
+turns 225 degrees a second sideways and 90 degrees a second up or down.
+The `Look` stick moves the camera by up to `GamePadCameraLookMaxYaw` and
+`GamePadCameraLookMaxPitch` degrees, and the camera returns when the stick
+is released.
+
+Gamepad freelook comes on when you use a stick or hold a gamepad button.
+It goes off when you move the mouse after `GamePadOverlapMouseMs` without
+gamepad input, and then the character turns to the camera.
+`GAME_PAD_ACTIVE_CHANGED` fires with `true` or `false` on each change.
+While freelook is on, the camera keeps its direction when the character
+turns, and `GamePadTurnWithCamera` turns the character with the camera.
+
+| Cvar | Default | Value |
+|------|---------|-------|
+| `GamePadAnalogMovement` | `0` | `1` faces the stick direction instead of 8 directions. |
+| `GamePadRunThreshold` | `0.5` | The stick distance, 0 to 1, where walking changes to running. |
+| `GamePadFaceMovementMaxAngle` | `0` | Out of combat with `GamePadAnalogMovement` `1`: the angle from the camera, in degrees, beyond which the character faces the stick. |
+| `GamePadFaceMovementMaxAngleCombat` | `180` | The same angle in combat. |
+| `GamePadTankTurnSpeed` | `0` | Not 0: the stick turns the character like a tank at this speed. |
+| `GamePadCameraYawSpeed` | `1` | Multiplies the sideways camera speed. |
+| `GamePadCameraPitchSpeed` | `1` | Multiplies the up and down camera speed. |
+| `GamePadCameraLookMaxYaw` | `0` | The sideways range of the `Look` stick, in degrees. |
+| `GamePadCameraLookMaxPitch` | `0` | The up and down range of the `Look` stick, in degrees. |
+| `GamePadTurnWithCamera` | `1` | `0` never, `1` while moving or in combat, `2` always. |
+| `GamePadOverlapMouseMs` | `2000` | The time, in milliseconds, after gamepad input before the mouse ends freelook. |
+
+| Function | Returns |
+|----------|---------|
+| `IsGamePadFreelookEnabled()` | `true` while gamepad freelook is on. |
+| `SetGamePadFreeLook(enable)` | Turns gamepad freelook on or off. |
+| `IsUsingGamepad()` | `true` when the gamepad was used within `GamePadOverlapMouseMs`. |
+| `IsUsingMouse()` | `true` when the mouse moved within `GamePadOverlapMouseMs`. |
+
+### Gamepad cursor
+
+In cursor mode, the gamepad controls the mouse cursor. The `Cursor` stick
+moves the cursor. The `GamePadCursorLeftClick` button is the left mouse
+button and the `GamePadCursorRightClick` button is the right mouse button.
+A gamepad click is the same as a mouse click for frames and for the world.
+Outside cursor mode, these two buttons are usual gamepad buttons. In cursor
+mode, a stick that uses an axis of the `Cursor` stick does nothing. At the
+defaults, this is the `Camera` stick.
+
+The cursor starts at the speed `GamePadCursorSpeedStart`. The speed
+increases by `GamePadCursorSpeedAccel` each second, up to
+`GamePadCursorSpeedMax`. At speed `1`, the full stick moves the cursor one
+window width a second, also up and down. A movement of less than one pixel
+in a frame of the game does not move the cursor. At the edge of the window,
+more stick movement turns the camera at the rate `GamePadCursorPushCamera`.
+The cursor does not move while a mouse button holds mouse-look.
+
+These turn cursor mode on:
+
+- `SetGamePadCursorControl(true)`.
+- The login and character screens, when `GamePadCursorOnLogin` is `1`.
+  There, cursor mode stays on, and the `Movement` stick also moves the
+  cursor.
+- A finger that moves on the touchpad.
+- A spell that needs a target point, cast from a gamepad key binding while
+  you have a target, when `GamePadCursorForTargeting` is not `0`. The
+  cursor then starts on the target.
+- With the gamepad in use and `GamePadCursorAutoEnable` `1`: a window, a
+  bag or the game menu opens. Escape also turns cursor mode on, unless it
+  stops a cast, stops spell targeting or clears your target.
+
+These turn cursor mode off:
+
+- `SetGamePadCursorControl(false)`.
+- Mouse movement, or a mouse button that starts mouse-look.
+- Stick movement, as `GamePadCursorAutoDisableSticks` sets.
+- A jump, when `GamePadCursorAutoDisableJump` is `1`.
+- With `GamePadCursorAutoEnable` `1`: windows or the game menu close, or
+  Escape has nothing else to close or stop.
+
+While a spell waits for a target point, sticks and jumps do not turn
+cursor mode off. If you cast the same spell again from a gamepad key
+binding, or while gamepad freelook is on, the spell goes down where the
+targeting circle is. Cursor mode does not come on while a mouse button holds
+mouse-look, or when the active device is not connected.
+
+While gamepad freelook is on, the cursor is hidden, unless cursor mode is
+on or the mouse moved within `GamePadOverlapMouseMs`. While the cursor is
+hidden, no frame gets the mouse, and `GetMouseFocus()` returns
+`WorldFrame`. The mouseover unit and the targeting circle are then at the
+center of the screen, at the height `CursorCenteredYPos`.
+
+The touchpad also moves the cursor (`GamePadTouchCursorEnable`). A move
+on the touchpad turns cursor mode on, and in this mode the click buttons
+are usual gamepad buttons. A tap on the touchpad clicks, also outside
+cursor mode. A tap with two fingers is a right click.
+
+| Cvar | Default | Value |
+|------|---------|-------|
+| `GamePadCursorLeftClick` | `PADRTRIGGER` | The button for the left mouse button, or `none`. |
+| `GamePadCursorRightClick` | `PADRSHOULDER` | The button for the right mouse button, or `none`. |
+| `GamePadCursorSpeedStart` | `0.1` | The speed when the cursor starts to move. |
+| `GamePadCursorSpeedAccel` | `2` | The speed increase each second. |
+| `GamePadCursorSpeedMax` | `1` | The highest speed. |
+| `GamePadCursorPushCamera` | `1` | The rate at which the cursor at the window edge turns the camera. `0` stops it. |
+| `GamePadCursorAutoEnable` | `1` | `1` lets the interface turn cursor mode on and off. |
+| `GamePadCursorOnLogin` | `1` | `1` keeps cursor mode on in the login and character screens. |
+| `GamePadCursorAutoDisableSticks` | `2` | `0` never. `1`: the `Movement` stick. `2`: the `Movement` stick while the `Cursor` stick moves, or the `Camera` stick. |
+| `GamePadCursorAutoDisableJump` | `1` | `1` turns cursor mode off when you jump. |
+| `GamePadCursorForTargeting` | `1` | Not `0`: a spell that needs a target point puts the cursor on your target. |
+| `GamePadCursorCentering` | `0` | With `GamePadCursorCenteredEmulation` `1`: the click buttons also click while freelook hides the cursor. |
+| `GamePadCursorCenteredEmulation` | `1` | See `GamePadCursorCentering`. |
+| `CursorCenteredYPos` | `0.6` | The height of the screen center point, 0 at the bottom to 1 at the top. |
+
+| Function | Returns |
+|----------|---------|
+| `SetGamePadCursorControl(enable)` | Turns cursor mode on or off. Nothing. |
+| `IsGamePadCursorControlEnabled()` | `true` while cursor mode is on. |
+| `CanAutoSetGamePadCursorControl(enable)` | `true` when the interface can turn cursor mode on (`enable` is `true`) or off (`false`). On: `GamePadCursorAutoEnable` is `1`, gamepad freelook is on and cursor mode is off. Off: `GamePadCursorAutoEnable` is `1` and cursor mode is on. |
+| `CanGamePadControlCursor()` | `true` when the active device is connected. |
+
+### `C_GamePad.SetAllowHoverEventsWithFreeLook(enable)` / `C_GamePad.GetAllowHoverEventsWithFreeLook()`
+
+While gamepad freelook hides the cursor, the center point of the screen
+is the mouseover. `SetAllowHoverEventsWithFreeLook(false)` stops this. Then
+no unit is the mouseover, no unit tooltip shows, and `GetMouseFocus()`
+returns nil. `SetAllowHoverEventsWithFreeLook(true)` turns the center
+point on again. A gamepad interface turns it off while a menu has the
+focus.
+
+- The argument is necessary.
+- The default is `true`. A reload sets the value back to `true`.
+- `GetAllowHoverEventsWithFreeLook()` returns the value.
+- When the value changes,
+  `GAME_PAD_ALLOW_HOVER_EVENTS_WITH_FREE_LOOK_CHANGED(enabled)` fires.
+
+```lua
+C_GamePad.SetAllowHoverEventsWithFreeLook(not menuHasFocus)
+```
+
+### Gamepad frame methods
+
+| Method | Does |
+|--------|------|
+| `frame:EnableGamePadButton([enable])` | Turns gamepad buttons on (`true` or no argument) or off for the frame. |
+| `frame:IsGamePadButtonEnabled()` | Returns whether the frame gets gamepad buttons, also while it is hidden. |
+| `frame:EnableGamePadStick([enable])` | Turns gamepad sticks on or off for the frame. |
+| `frame:IsGamePadStickEnabled()` | Returns whether the frame gets gamepad sticks. |
+
+### `C_GamePad.IsEnabled()`
+
+Returns `true` when gamepad support is on. `GamePadEnable` is `1` and the
+game started the gamepad support. Otherwise it returns `false`.
+
+### `C_GamePad.GetActiveDeviceID()`
+
+Returns the ID of the active device, from 1 to 5.
+
+### `C_GamePad.GetCombinedDeviceID()`
+
+Returns `5`, the ID of the combined device.
+
+### `C_GamePad.GetAllDeviceIDs()`
+
+Returns a table with the IDs of the connected devices, in increasing
+order. When one or more gamepads are connected, the table also has `5`.
+
+```lua
+/dump C_GamePad.GetAllDeviceIDs()
+-- { 1, 5 }
+```
+
+### `C_GamePad.GetDeviceMappedState([deviceID])`
+
+Returns the state of a device after its config, as a table:
+
+| Field | Value |
+|-------|-------|
+| `name` | The name of the config, or else the name of the gamepad. |
+| `labelStyle` | The button labels of the gamepad: `"Generic"`, `"Letters"` (Xbox), `"Shapes"` (PlayStation), or `"Reverse"` (Nintendo). |
+| `buttonCount` | Always `32`. |
+| `axisCount` | Always `10`. |
+| `stickCount` | Always `8`. |
+| `buttons` | 32 booleans, `true` for each button that is down. |
+| `axes` | 10 numbers. |
+| `sticks` | 8 tables `{x, y, len}`. `len` is the distance from the center. |
+
+Returns `nil` when gamepad support is off, or when the device is not
+connected.
+
+```lua
+local state = C_GamePad.GetDeviceMappedState()
+if state and state.buttons[C_GamePad.ButtonBindingToIndex("PAD1") + 1] then
+    print("PAD1 is down")
+end
+```
+
+### `C_GamePad.GetDeviceRawState(deviceID)`
+
+Returns the raw input of a gamepad, before its config, as a table:
+
+| Field | Value |
+|-------|-------|
+| `name` | The name of the config, or else the name of the gamepad. |
+| `vendorID`, `productID` | The IDs of the gamepad model. |
+| `rawButtonCount`, `rawAxisCount` | The number of raw buttons and raw axes. |
+| `rawButtons` | A boolean for each raw button. |
+| `rawAxes` | A number for each raw axis. |
+
+The argument is necessary. `0` is the active device. The combined device
+has no raw state. Its ID, and an active combined device, return `nil`.
+The function also returns `nil` when gamepad support is off, or when the
+device is not connected.
+
+### `C_GamePad.GetPowerLevel([deviceID])`
+
+Returns the battery level of a device, an `Enum.GamePadPowerLevel` value.
+A device that is not connected returns `Unknown`.
+
+### `C_GamePad.GetConfig(configID)`
+
+Returns a config that addons set, as a table, or `nil` when there is no
+such config. The table has the fields that `C_GamePad.SetConfig` takes.
+The four arrays are always there. The default configs and your own config
+files are not available through this function.
+
+Button names in the result are button keys, for example `"PAD1"`. A raw
+button or an axis that maps to nothing shows as `"None"`.
+
+### `C_GamePad.GetAllConfigIDs()`
+
+Returns a table with the `configID` of each config that addons set. The
+default configs and your own config files are not in it.
+
+### `C_GamePad.SetConfig(config)`
+
+Merges `config` into the configs that addons set. The changes have no
+effect on the devices until `C_GamePad.ApplyConfigs()`. A config that is
+already there keeps each field that `config` does not set.
+
+| Field | Value |
+|-------|-------|
+| `configID` | Necessary. The `configID` table. |
+| `name`, `comment` | Optional strings. The name is cut to 255 bytes. |
+| `labelStyle` | Optional. `"Generic"`, `"Letters"`, `"Reverse"`, or `"Shapes"`. |
+| `rawButtonMappings` | Necessary array of `{rawIndex, button, axis, axisValue, comment}`. `button` is a button key or a config name. A raw button with `axis` and `axisValue` also sets that axis to `axisValue` while it is down. |
+| `rawAxisMappings` | Necessary array of `{rawIndex, axis, comment}`. |
+| `axisConfigs` | Necessary array of `{axis, shift, scale, deadzone, buttonThreshold, buttonPos, buttonNeg, comment}`. The axis value is `(raw + shift) * scale`, then the deadzone. `buttonPos` is down when the value is `buttonThreshold` or more. `buttonNeg` is down when the value is `-buttonThreshold` or less. |
+| `stickConfigs` | Necessary array of `{stick, axisX, axisY, deadzone, deadzoneX, deadzoneY, comment}`. |
+
+The arrays can be empty. Names are not case-sensitive. The function ignores
+a name that it does not know. An `axisConfigs` or `stickConfigs` entry with
+an unknown `axis` or `stick` has no effect. An `axis` without an
+`axisValue` has no effect. `buttonThreshold` has an effect only together
+with `buttonPos`, `buttonNeg`, or both. Deadzones are limited to the range
+0 to 0.99.
+
+A field of the wrong type raises an error that names the field.
+
+```lua
+-- Swap PAD1 and PAD2 on all devices.
+C_GamePad.SetConfig({
+    configID = {},
+    rawButtonMappings = {
+        { rawIndex = 0, button = "PAD2" },
+        { rawIndex = 1, button = "PAD1" },
+    },
+    rawAxisMappings = {},
+    axisConfigs = {},
+    stickConfigs = {},
+})
+C_GamePad.ApplyConfigs()
+```
+
+### `C_GamePad.DeleteConfig(configID)`
+
+Removes a config that addons set. The change has no effect on the devices
+until `C_GamePad.ApplyConfigs()`.
+
+### `C_GamePad.ApplyConfigs()`
+
+Replaces the saved addon configs with the configs that addons set, and
+applies all configs to the devices. The game writes the file at logout and
+at exit.
+
+The game loads the saved addon configs for `C_GamePad` at the first call of
+`C_GamePad.GetConfig`, `C_GamePad.GetAllConfigIDs`, or
+`C_GamePad.SetConfig`. After each `GAME_PAD_CONFIGS_CHANGED`, it loads them
+again at the next of these calls. Before that load, `C_GamePad.DeleteConfig`
+removes nothing, and `C_GamePad.ApplyConfigs` removes all saved addon
+configs.
+
+### `C_GamePad.SetVibration(vibrationType, intensity)`
+
+Vibrates the active device for half a second. To vibrate for a longer
+time, call the function again before the half second ends.
+`vibrationType` is one of these values:
+
+| `vibrationType` | Motor |
+|-----------------|-------|
+| `"Low"` | The large motor. |
+| `"High"` | The small motor. |
+| `"LTrigger"` | The motor of the left trigger. |
+| `"RTrigger"` | The motor of the right trigger. |
+
+`intensity` goes from 0 to 1. The game multiplies it by
+`GamePadVibrationStrength`. An unknown `vibrationType` does nothing. When
+the active device is the combined device, all gamepads vibrate.
+
+### `C_GamePad.StopVibration()`
+
+Stops the vibration of the active device.
+
+### `C_GamePad.GetLedColor()`
+
+Returns the color of the gamepad light, as a `ColorMixin` with `r`, `g`,
+and `b`. The table has no `a`.
+
+The color is the color that `C_GamePad.SetLedColor` set. Otherwise, when
+`GamePadFactionColor` is `1`, it is the color of the faction of your
+character: red for the Horde and blue for the Alliance. On the character
+screen, the selected character gives the color. Without a character, the
+light is gray. When `GamePadFactionColor` is `0`, the light is off.
+
+### `C_GamePad.SetLedColor(color)`
+
+Sets the color of the gamepad light. `color` is a table with `r`, `g`, and
+`b` from 0 to 1, for example a `ColorMixin`. Only gamepads with a color
+light show it. The color stays until `C_GamePad.ClearLedColor()`, or until
+you leave the world.
+
+### `C_GamePad.ClearLedColor()`
+
+Removes the color that `C_GamePad.SetLedColor` set.
+
+### `C_GamePad.AddSDLMapping(platform, mapping)`
+
+Adds an SDL mapping string for a gamepad model, until you exit the game.
+`platform` is an `Enum.ClientPlatformType` value. The function returns
+`true` when it adds or changes the mapping. It returns `false` for
+`Macintosh`, for a string that is not a valid mapping, and when gamepad
+support is off.
+
+To keep a mapping, put it in `WTF\gamecontrollerdb.txt`.
+
+### Index and name functions
+
+| Function | Returns |
+|----------|---------|
+| `C_GamePad.ButtonIndexToBinding(buttonIndex)` | The button key, for example `"PAD1"`. |
+| `C_GamePad.ButtonBindingToIndex(bindingName)` | The index of a button key. `nil` for any other string, also for a key with a modifier, for example `"SHIFT-PAD1"`. |
+| `C_GamePad.ButtonIndexToConfigName(buttonIndex)` | The config name, for example `"Face1"`. After gamepad support starts for the first time, this returns the button key. |
+| `C_GamePad.AxisIndexToConfigName(axisIndex)` | The axis name, for example `"LStickX"`. |
+| `C_GamePad.StickIndexToConfigName(stickIndex)` | The stick name, for example `"Movement"`. |
+
+Indices start at 0. An index that is too large returns `nil`. The functions
+use only the lowest 8 bits of an index, so `256` is the same as `0`. A
+negative number or a value that is not a number raises an error.
+
+### Gamepad action bar storage
+
+The gamepad action bars keep their actions in action slots 181 to 360. The
+gamepad possess bar uses pet action slots 11 to 18.
+
+| Function | Returns |
+|----------|---------|
+| `C_GamepadUI.GetFirstGamepadActionStorageSlotIndex()` | `181`. |
+| `C_GamepadUI.IsValidGamepadActionStorageSlotIndex(slot)` | `true` for 181 to 360. |
+| `C_GamepadUI.GetFirstGamepadPetActionStorageSlotIndex()` | `11`. |
+| `C_GamepadUI.IsValidGamepadPossessBarStorageSlotIndex(slot)` | `true` for 11 to 18. |
+
+Pet action slots 11 to 18 are kept in the character's `WTF` folder. Each pet
+has its own 8 slots. These functions accept slots 11 to 18:
+
+- `GetPetActionInfo(index)`
+- `GetPetActionCooldown(index)`
+- `PickupPetAction(index)`
+- `CastPetAction(index)`
+- `TogglePetAutocast(index)`
+- `IsPetAttackAction(index)`
+- `GetPetActionSlotUsable(index)`
+- `C_ActionBar.GetPetActionInfo(index)`
+- `GameTooltip:SetPetAction(index)`
+
+A pet action can be in slots 1 to 10 and in slots 11 to 18 at the same time.
+Autocast is a property of the spell. When you change it in one slot, all
+slots that hold that spell change.
+
+`Enum.GamepadPossessBarOverride`, `Enum.GamepadStanceBarOverride` and
+`Constants.GamepadActionBarConstants` give the bar layout.
+
+Two settings tell which gamepad bar the possess bar and the stance bar
+replace:
+
+| Setting | Default |
+|---|---|
+| `GamepadPossessBarOverride` | `1` (`SpecialPageTopBar`) |
+| `GamepadStanceBarOverride` | `3` (`Page1RightBar`) |
+
+When a setting changes, `GAMEPAD_POSSESS_BAR_OVERRIDE_CHANGED` or
+`GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED` fires with the old value and the new
+value. The event fires one time per frame, after the change.
+
+```lua
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED")
+frame:SetScript("OnEvent", function(self, event, oldOverride, newOverride)
+    print(event, oldOverride, newOverride)
+end)
+```
 
 ## GameTooltip
 
@@ -15528,6 +16623,69 @@ f:SetScript("OnUpdate", function(self)
     local dx = GetCursorDelta()
     self.yaw = self.yaw + dx / self:GetEffectiveScale() * 0.01
 end)
+```
+
+### `IsKeyDown(keyOrMouseName [, excludeBindingState])`
+
+Returns `true` while the key or button is held, and `false` while it is
+not. If the name is not a key or a button, it returns nil.
+
+| Name | Key |
+|------|-----|
+| One character, for example `"A"`, `"1"` or `";"` | That key. Letters are upper case, so `"a"` is never held. |
+| `"SPACE"`, `"ESCAPE"`, `"ENTER"`, `"BACKSPACE"`, `"TAB"`, `"LEFT"`, `"UP"`, `"RIGHT"`, `"DOWN"`, `"INSERT"`, `"DELETE"`, `"HOME"`, `"END"`, `"PAGEUP"`, `"PAGEDOWN"`, `"CAPSLOCK"`, `"NUMLOCK"`, `"PRINTSCREEN"` | That key. |
+| `"NUMPAD0"` to `"NUMPAD9"`, `"NUMPADPLUS"`, `"NUMPADMINUS"`, `"NUMPADMULTIPLY"`, `"NUMPADDIVIDE"`, `"NUMPADDECIMAL"`, `"NUMPADEQUALS"` | The numpad key. |
+| `"F1"` to `"F19"` | The function key. |
+| `"LSHIFT"`, `"RSHIFT"`, `"LCTRL"`, `"RCTRL"`, `"LALT"`, `"RALT"` | One side of a modifier key. |
+| `"LMETA"`, `"RMETA"`, `"OEMCOMMA"`, `"OEMPERIOD"`, `"OEM1"` to `"OEM8"` | Always `false`. |
+| `"LeftButton"`, `"RightButton"`, `"MiddleButton"`, `"Button4"`, `"Button5"` | The mouse button. |
+| `"PAD1"`, `"PADLSHOULDER"` and the other gamepad button keys | The button on the active gamepad. |
+
+- The names ignore case, but not a one-character name or the `F` of a
+  function key.
+- `"SHIFT"`, `"CTRL"` and `"ALT"` return nil. Use the names with a side.
+- A key with modifiers, for example `"SHIFT-A"`, returns nil.
+- While a key binding runs, the modifiers that the binding was pressed
+  with read as up (see
+  [Modifier keys during a binding](#modifier-keys-during-a-binding)). With
+  `excludeBindingState` `true`, they read as held.
+- An argument that is not a string gives the error
+  `Usage: IsKeyDown(keyOrMouseName [, excludeCurrentBindingState])`.
+
+```lua
+if IsKeyDown("PADLSHOULDER") then
+    flyout:Show()
+end
+print(IsKeyDown("LSHIFT"), IsKeyDown("LeftButton"))
+```
+
+### `ToggleSit()`
+
+Sits down or stands up, the same as `SitOrStand()`.
+
+### `JumpOrAscendStart()` / `AscendStop()` / `SitStandOrDescendStart()` / `DescendStop()`
+
+Swim up or down while a key is held.
+
+- `JumpOrAscendStart()` jumps. Under water, it swims up until
+  `AscendStop()`. At the surface, you jump out of the water.
+- `SitStandOrDescendStart()` sits down or stands up. Under water, it swims
+  down until `DescendStop()`.
+- If you hold both, you do not move up or down.
+- With no movement key, you move straight up or down. With the forward
+  key, you move forward and up or down at 45 degrees. With the backward
+  key, you move back and up or down at 45 degrees.
+- When you release the key, or leave the water, your swimming pitch comes
+  back.
+
+The movement key bindings `JUMPORASCEND` and `SITSTANDORDESCEND` call the
+functions. The binding calls the start function when the key goes down,
+and the stop function when the key goes up. The `JUMP` and `SITORSTAND`
+bindings do not change.
+
+```lua
+-- Bind a gamepad button to swim up
+SetBinding("PAD1", "JUMPORASCEND")
 ```
 
 ## Instance
@@ -25039,6 +26197,7 @@ turns off gets no plate, and no `NAME_PLATE_UNIT_ADDED` fires for it.
 | `nameplateShowFriendlyPlayerMinions` | `1` | Sets the three friendly player cvars above when it changes. |
 | `SoftTargetNameplateFriend` | `0` | `1` keeps the plate of `"softfriend"` when its friendly cvar is off. |
 | `SoftTargetNameplateInteract` | `0` | `1` keeps the plate of `"softinteract"` when its friendly cvar is off. |
+| `SoftTargetNameplateEnemy` | `1` | `1` shows the plate of `"softenemy"` when enemy nameplates are off. |
 
 A unit that a player owns is a totem, a pet or a guardian:
 
@@ -25356,6 +26515,36 @@ end)
 A unit that you mark while it is out of range fires its events when it
 comes into range. A marker on something that is not a unit fires no
 events.
+
+### `GetNextAvailableRaidTargetMarkerIndex(startIndex [, reverseSearch [, wrapSearch [, treatDeadNonFriendlyAsAvailable]]])`
+
+Returns the first raid target marker, from `startIndex` on, that no unit
+has. The markers are `1` (star) to `8` (skull). If no marker is available,
+it returns `0`.
+
+- `reverseSearch` `true` searches down, to `1`. Otherwise it searches up,
+  to `8`.
+- `wrapSearch` `true` continues at the other end, one time around all
+  eight markers.
+- `treatDeadNonFriendlyAsAvailable` `true` also counts a marker as
+  available when its unit is dead and not friendly.
+- A marker on a unit that is not loaded is not available.
+
+```lua
+local mark = GetNextAvailableRaidTargetMarkerIndex(1, false, true)
+if mark > 0 then
+    SetRaidTarget("target", mark)
+end
+```
+
+### `Constants.RaidMarkerConsts`
+
+| Field | Value |
+|---|---|
+| `MAX_RAID_TARGETS_USER` | 8 |
+| `MAX_RAID_TARGETS_RESTRICTED` | 8 |
+| `MAX_VALID_RAID_TARGETS` | 0 |
+| `MAX_RAID_MARKERS` | 8 |
 
 ### Unit tokens (`totemN`)
 
@@ -25679,12 +26868,28 @@ PromoteToLeader("Allianceman", true)  -- Promote only "Allianceman"
 If `name` is not a string, the function raises the error
 `Usage: PromoteToLeader(name)`.
 
+### `UnitInAnyGroup([unit [, partyIndex]])`
+
+Returns `true` if the unit is in your party or your raid. You are in the
+group while you are in a party or a raid. If `unit` is nil, it returns
+`false`.
+
+- `partyIndex` `1` is your home group. `2` is the instance group. There is
+  no instance group, so `2` always returns `false`.
+- Without `partyIndex`, it tests both groups.
+
+```lua
+if UnitInAnyGroup("target") then
+    print(UnitName("target"), "is in your group")
+end
+```
+
 ## Pet
 
 ### `IsPetAttackAction(index)`
 
 Returns true if the pet bar slot holds the Attack command. Otherwise it
-returns false. The index is 1 to 10. If you have no pet, it returns false.
+returns false. The index is 1 to 18. If you have no pet, it returns false.
 
 `IsPetAttackActive(index)` also needs the pet to attack now.
 `IsPetAttackAction` does not.
@@ -25697,6 +26902,60 @@ for i = 1, NUM_PET_ACTION_SLOTS do
 end
 ```
 
+### `GetPetActionSlotUsable(index)`
+
+Returns true if your pet can use the action in a pet action slot now.
+Otherwise it returns false. The index is 1 to 18.
+
+- For a spell, the pet must be able to act and must have enough power for
+  the cost.
+- For a command, a reaction or an empty slot, the pet must be able to act.
+- If you have no pet, or the index is not 1 to 18, it returns true.
+
+The pet cannot act while it is stunned, fleeing or confused, or while you
+are charmed.
+
+```lua
+for i = 1, NUM_PET_ACTION_SLOTS do
+    if not GetPetActionSlotUsable(i) then
+        print("Pet action", i, "cannot be used now")
+    end
+end
+```
+
+### `C_ActionBar.GetPetActionInfo(index)`
+
+Returns what a pet action slot holds. The values and their order are the
+same as `GetPetActionInfo` in the modern client. The global
+`GetPetActionInfo` keeps its own values for the pet bar.
+
+The index is 1 to 18. If you have no pet, the slot is empty, or the index is
+not 1 to 18, it returns nothing.
+
+| Value | Spell | Command or reaction |
+|---|---|---|
+| `name` | The spell name | The name of its global string, for example `PET_ACTION_ATTACK` |
+| `texture` | The icon path | The name of its global string, for example `PET_ATTACK_TEXTURE` |
+| `isToken` | `nil` | `1` |
+| `isActive` | `false` | `true` for the current command or reaction |
+| `autoCastAllowed` | `true` if the spell can autocast | `false` |
+| `autoCastEnabled` | `true` if the spell autocasts | `false` |
+| `spellID` | The spell ID | `nil` |
+| `checksRange` | `true` if the spell can be cast at the target | `false` |
+| `inRange` | `true` if the target is in range of the pet | `false` |
+
+The target is the same unit that a pet action without a unit uses: your
+target, or your soft target when you have no target. For the Attack
+command, `isActive` is `true` while your pet attacks.
+
+```lua
+local name, texture, isToken, isActive = C_ActionBar.GetPetActionInfo(1)
+if isToken then
+    name = _G[name]
+end
+print(name, texture, isActive)
+```
+
 ### `IsAtStableMaster()`
 
 Returns true while the stable window is open. Otherwise it returns false.
@@ -25704,6 +26963,31 @@ Returns true while the stable window is open. Otherwise it returns false.
 ```lua
 if IsAtStableMaster() then
     print("Stable slots:", GetNumStableSlots())
+end
+```
+
+### `C_StableInfo.GetStablePetInfo(index)`
+
+Returns a `PetInfo` table for a stable slot. `index` `0` is your summoned
+pet, and `1` and up are your stabled pets. For an empty slot, or a pet
+whose data is not loaded yet, it returns nil.
+
+| Field | Value |
+|-------|-------|
+| `icon`, `name`, `level`, `familyName`, `loyaltyName` | The values of `GetStablePetInfo(index)`. |
+| `slotID` | `index`. |
+| `specialization`, `type` | `""`. |
+| `petAbilities`, `specAbilities` | `{}`. |
+| `isFavorite`, `isExotic` | `false`. |
+| `uiModelSceneID` | `718`. |
+| `displayID`, `petNumber`, `creatureID`, `specID`, `loyaltyLevel`, `happinessLevel`, `experience`, `experienceNeeded` | `0`. |
+
+```lua
+for i = 1, GetNumStableSlots() do
+    local info = C_StableInfo.GetStablePetInfo(i)
+    if info then
+        print(i, info.name, info.level, info.familyName)
+    end
 end
 ```
 
@@ -26143,6 +27427,10 @@ player turns the preference on, or at logout.
 
 When the timer starts or stops, the game sends
 [`PVP_TIMER_UPDATE`](#pvp_timer_update-event).
+
+### `C_PvP.TogglePVP()`
+
+Turns your PvP flag on or off, the same as `TogglePVP()`.
 
 ## Quest
 
@@ -29389,9 +30677,10 @@ Returns `true` if the player is in a party or a raid, `false`
 otherwise. Shortcut over
 `GetNumPartyMembers() > 0 or GetNumRaidMembers() > 0`.
 
-Accepts an optional `groupType` argument
-(`Enum.PartyCategory.Home` / `Instance`). There is no LFG / LFD
-instance-group concept here, so the argument is accepted and ignored.
+The optional `groupType` argument is `LE_PARTY_CATEGORY_HOME` (`1`) or
+`LE_PARTY_CATEGORY_INSTANCE` (`2`). A battleground group is a home group, so
+`LE_PARTY_CATEGORY_INSTANCE` always gives `false`. With no `groupType`, or
+with a different value, the function looks at your home group.
 
 ```lua
 if IsInGroup() then
@@ -29401,13 +30690,33 @@ end
 
 ### `IsInRaid()`
 
-Returns `true` if the player is in a raid (specifically — parties
-return `false`), `false` otherwise. Same `groupType` argument story
-as `IsInGroup`.
+Returns `true` if the player is in a raid, `false` otherwise. A party
+gives `false`. The `groupType` argument is the same as for `IsInGroup`.
 
 ```lua
 local channel = IsInRaid() and "RAID" or "PARTY"
 SendChatMessage("ready check", channel)
+```
+
+### `GetNumGroupMembers([groupType])`
+
+Returns the number of players in your group. The number includes you. If you
+are not in a group, the function returns `0`.
+
+- In a raid, the number is the number of players in the raid.
+- In a party, the number is the number of party members plus 1.
+
+`groupType` is `LE_PARTY_CATEGORY_HOME` (`1`) or
+`LE_PARTY_CATEGORY_INSTANCE` (`2`). A battleground group is a home group, so
+`LE_PARTY_CATEGORY_INSTANCE` always gives `0`. With no `groupType`, or with a
+different value, the function counts your home group.
+`NUM_LE_PARTY_CATEGORYS` is `2`.
+
+```lua
+local size = GetNumGroupMembers()
+if size > 0 then
+    print("Players in your group: " .. size)
+end
 ```
 
 ### `GetMirrorTimerInfo(index)` / `GetMirrorTimerProgress(timer)`
@@ -30443,7 +31752,8 @@ Soft interact picks the best object in front of you that you can
 interact with. Bind **Interact With Target** to a key, then press it to
 interact with that object. This is the Interact Key.
 
-Soft interact is off by default. To turn it on:
+By default, soft interact is on only while you control the camera with a
+gamepad. To turn it on for the keyboard and mouse too:
 
 ```
 /console SoftTargetInteract 3
@@ -30483,7 +31793,7 @@ the GUID of that object. Functions that read unit data, such as
 
 | cvar | default | values |
 |---|---|---|
-| `SoftTargetInteract` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft interact on. |
+| `SoftTargetInteract` | `1` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. `1` is on while you control the camera with a gamepad (`IsGamePadFreelookEnabled()`). `2` is on at all other times. |
 | `SoftTargetInteractArc` | `0` | `0`: directly in front. The object is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
 | `SoftTargetInteractRange` | `10` | The maximum distance in yards. A soft object farther away is removed. |
 | `SoftTargetInteractRangeIsHard` | `0` | `0`: an object that you can interact with now is picked also when it is past the range. `1`: the range always applies. |
@@ -30496,8 +31806,11 @@ shows neither. For the details, see the circles and the names of
 **The icon.** When `SoftTargetIconInteract` is `1`, an icon shows over the
 picked object. The icon is the cursor image that the mouse shows over the
 object (see
-[`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority)).
-When you are too far away, the icon is the grey "Unable" form. When the
+[`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)).
+When you are too far away, the icon is the grey "Unable" form. For the
+unit that
+[`SetPreferredGamepadInteractTarget`](#setpreferredgamepadinteracttargetunit)
+set, the icon is the gamepad interact icon. When the
 unit has a nameplate, the icon is on the nameplate. In all other cases,
 the icon is above the name of the unit, or above the top of a game object.
 A raid target marker over the unit replaces the icon. The icon is hidden
@@ -30551,13 +31864,44 @@ fires.
 /dump UnitGUID("softinteract"), UnitGUID("anyinteract")
 ```
 
+### `UnitIsInteractable([unit])` / `UnitIsInInteractRange(unit)`
+
+`UnitIsInteractable` returns `true` if the unit or object is a soft
+interact candidate, at any range. `UnitIsInInteractRange` returns `true` if
+it is a candidate and you are close enough to interact with it. Both return
+`false` otherwise.
+
+- The candidates are the units and objects that soft interact can select
+  (see [Soft interact](#soft-interact-softinteract--anyinteract)). The
+  answer comes from the last update of the candidates.
+- The token can name a game object, for example `"softinteract"` on a
+  chest.
+- If `unit` is nil, `UnitIsInteractable` returns `false`.
+
+```lua
+if UnitIsInInteractRange("softinteract") then
+    print("Press interact to use", UnitName("softinteract"))
+end
+```
+
+### `UnitIsGameObject([unit])`
+
+Returns `true` if the token names a game object that is loaded, for example
+`"softinteract"` on a herb or a chest. Otherwise it returns `false`.
+
+### `UnitHasLootInteraction(unit)`
+
+Returns `true` if the unit is dead and you can loot it now. Otherwise it
+returns `false`.
+
 ### Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)
 
 Soft enemy picks the best enemy near you, and soft friend picks the
 best friendly unit. They never change a target that you chose. An addon or a
 macro uses the picked unit through its token.
 
-Both are off by default. To turn them on:
+By default, soft enemy is on only while you control the camera with a
+gamepad, and soft friend is off. To turn both on at all times:
 
 ```
 /console SoftTargetEnemy 3
@@ -30676,7 +32020,7 @@ with `"target"` and one time with `"softenemy"`. `"anyenemy"` and
 
 | cvar | default | values |
 |---|---|---|
-| `SoftTargetEnemy` | `0` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. Only `2` and `3` turn soft enemy on. |
+| `SoftTargetEnemy` | `1` | `0` off, `1` gamepad, `2` keyboard and mouse, `3` always. `1` is on while you control the camera with a gamepad (`IsGamePadFreelookEnabled()`). `2` is on at all other times. |
 | `SoftTargetFriend` | `0` | The same values, for soft friend. |
 | `SoftTargetEnemyArc` / `SoftTargetFriendArc` | `2` | `0`: directly in front. The unit is very near, or the center line of the camera or of your character goes through it. `1`: also inside a small cone in front of the camera. `2`: anywhere on the screen. |
 | `SoftTargetEnemyRange` / `SoftTargetFriendRange` | `45` | The maximum distance in yards. A soft unit farther away is removed. `0` turns the side off. |
@@ -31883,7 +33227,7 @@ as the group changes, so resolve it again rather than storing it.
 
 *ClassicAPI extension.*
 
-### `SetUnitCursorTexture(texture, unit [, style [, includeLowPriority]])`
+### `SetUnitCursorTexture(texture, unit [, style [, includeLowPriority [, preferGamepadIcon]]])`
 
 Sets `texture` to the cursor image that the mouse shows when it is over the
 unit. For example: the speak bubble for an NPC with gossip, the mail icon
@@ -31897,6 +33241,10 @@ the image is the grey "Unable" form.
 - When `includeLowPriority` is `true`, the normal pointer also counts as an
   image. When you do not give it, the `SoftTargetLowPriorityIcons` cvar
   sets it.
+- When `preferGamepadIcon` is `true` and the unit is the one that
+  [`SetPreferredGamepadInteractTarget`](#setpreferredgamepadinteracttargetunit)
+  set, the texture shows the gamepad interact icon in place of the cursor
+  image.
 
 Returns `true` when it sets the texture. When the unit has no image, it
 returns `false` and clears the texture.
@@ -31915,6 +33263,38 @@ if SetUnitCursorTexture(icon, "softinteract") then
 else
     icon:Hide()
 end
+```
+
+### `SetPreferredGamepadInteractTarget([unit])`
+
+Sets the unit that your gamepad interact button acts on. That unit shows
+the gamepad interact icon in place of its cursor image: the left face
+button (X on an Xbox controller, the square on a PlayStation controller,
+Y on a Nintendo controller), in the label style of the active controller.
+
+The icon shows in two places:
+
+- the soft-interact icon over the unit (see
+  [Soft interact](#soft-interact-softinteract--anyinteract)), when the unit is the soft-interact
+  unit;
+- [`SetUnitCursorTexture`](#setunitcursortexturetexture-unit--style--includelowpriority--prefergamepadicon)
+  when you give `preferGamepadIcon` as `true`.
+
+`unit` is a unit token. The function keeps the unit that the token names
+at the time of the call, so call it again when the unit changes. Give
+`nil` to clear it. A `/reload` also clears it.
+
+```lua
+-- Show the gamepad icon over the soft-interact unit while it is in range.
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+f:SetScript("OnEvent", function()
+    if UnitIsInInteractRange("softinteract") then
+        SetPreferredGamepadInteractTarget("softinteract")
+    else
+        SetPreferredGamepadInteractTarget(nil)
+    end
+end)
 ```
 
 ### `UnitFactionGroup("player")` while addons load

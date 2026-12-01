@@ -30,6 +30,12 @@
 // OFF_RAID_SLOT_FLAGS.
 namespace Group::Roster {
 
+// Retail's LE_PARTY_CATEGORY_HOME / LE_PARTY_CATEGORY_INSTANCE (3.80.2 sets
+// both globals in FUN_141686D80). 1.12 has only the home group; a
+// battleground puts the player in an ordinary raid.
+constexpr int kCategoryHome = 1;
+constexpr int kCategoryInstance = 2;
+
 // partyN's GUID for slot `slot0` (0..3), 0 when the slot is empty.
 uint64_t PartyGuid(int slot0);
 
