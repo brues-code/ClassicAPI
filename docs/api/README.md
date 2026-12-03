@@ -518,6 +518,7 @@ build instructions.
   - [`editBox:SetHighlightColor(r, g, b [, a])`](Frame.md#editboxsethighlightcolorr-g-b--a)
   - [`editBox:GetHighlightColor()`](Frame.md#editboxgethighlightcolor)
   - [`editBox:SetCountInvisibleLetters(count)` / `editBox:IsCountInvisibleLetters()`](Frame.md#editboxsetcountinvisibleletterscount--editboxiscountinvisibleletters)
+  - [`editBox:SetReadOnly(readOnly)` / `editBox:IsReadOnly()`](Frame.md#editboxsetreadonlyreadonly--editboxisreadonly)
   - [`editBox:ClearHistory()`](Frame.md#editboxclearhistory)
   - [`editBox:Enable()` / `editBox:Disable()` / `editBox:IsEnabled()`](Frame.md#editboxenable--editboxdisable--editboxisenabled)
   - [`slider:Enable()` / `slider:Disable()` / `slider:SetEnabled(enabled)` / `slider:IsEnabled()`](Frame.md#sliderenable--sliderdisable--slidersetenabledenabled--sliderisenabled)

@@ -18853,6 +18853,13 @@ enum Offsets {
     OFF_EDITBOX_MODE_FLAGS = 0x318,
     EDITBOX_MODE_MULTILINE = 0x02,
     EDITBOX_MODE_PASSWORD = 0x08,
+    // ClassicAPI's bit, not the engine's: EditBox::ReadOnly. No edit box code
+    // reads it: every reader of the word tests a byte against 0x1..0x10 (or
+    // 0xC), the constructor stores 1 (0x00779A2E) and the four setters
+    // (0x0077A470..0x0077A6D0) read, modify and write the dword. The XML
+    // loader's stores at 0x0077A252 / 0x0077A260 go through its `this + 0x24`
+    // sub-object, so they write +0x33C (max bytes), not this word.
+    EDITBOX_MODE_READ_ONLY = 0x20,
     // The password copy of the text (every byte '*'), the buffer the label
     // and the rows read with EDITBOX_MODE_PASSWORD set (4.3.4's
     // m_textHidden); OFF_EDITBOX_TEXT otherwise. RebuildLabel 0x0077D4D0
@@ -18899,6 +18906,56 @@ enum Offsets {
     // for none). Callers: the destructor with 0 (0x00779E13), XML
     // `historyLines` (0x0077A18D), Lua SetHistoryLines (0x007994FE).
     FUN_EDITBOX_SET_HISTORY_MAX = 0x0077cd90,
+    // --- Edit box user edits (EditBox::ReadOnly) ---
+    // The engine's edit actions, each `__thiscall(editbox)` with no stack
+    // arguments (their call sites push nothing), except InsertChar
+    // `(editbox, uint32 codepoint)` `ret 4` (benilla-re ui/editbox "Keys",
+    // "Ctrl letter keys", "Typed characters"; Ghidra xrefs).
+    // InsertChar: callers OnChar, Paste (0x0077E27D) and the input-method
+    // slot (0x0077B061), nothing else.
+    FUN_EDITBOX_INSERT_CHAR = 0x0077C200,
+    // Deletes the selection. Also called by Insert and the four
+    // Delete{Char,Word}{Forward,Back}, so it is gated at OnKeyDown's two cut
+    // calls only.
+    FUN_EDITBOX_DELETE_SELECTION = 0x0077CD70,
+    // Every one below is called only from OnKeyDown.
+    FUN_EDITBOX_DELETE_CHAR_FORWARD = 0x0077C2E0, // Delete, Ctrl+D
+    FUN_EDITBOX_DELETE_WORD_FORWARD = 0x0077C310, // Ctrl+Delete
+    FUN_EDITBOX_DELETE_CHAR_BACK = 0x0077C3C0,    // Backspace
+    FUN_EDITBOX_DELETE_WORD_BACK = 0x0077C3F0,    // Ctrl+Backspace, Ctrl+W
+    FUN_EDITBOX_DELETE_TO_START = 0x0077C4A0,     // Ctrl+U
+    FUN_EDITBOX_DELETE_TO_END = 0x0077C4D0,       // Ctrl+K
+    FUN_EDITBOX_HISTORY_BACK = 0x0077D030,        // Up (single-line), Ctrl+P
+    FUN_EDITBOX_HISTORY_FORWARD = 0x0077CFD0,     // Down (single-line), Ctrl+N
+    FUN_EDITBOX_PASTE = 0x0077E250,               // Ctrl+V, Shift+Insert
+    // The call sites that make a user edit. OnChar's one InsertChar; then
+    // FUN_EDITBOX_ON_KEY_DOWN's: Delete jumps into Ctrl+D's call, and Up /
+    // Down in a single-line box into Ctrl+P's / Ctrl+N's, so each site below
+    // serves every key named on it. The cut sites are the DeleteSelection
+    // after the copy (Ctrl+X shares Ctrl+C's copy at 0x0077B387; Shift+Delete
+    // copies at 0x0077B58B). Enter's site is the multi-line "\n" insert.
+    CALL_EDITBOX_ON_CHAR_INSERT_CHAR = 0x0077A943,
+    CALL_EDITBOX_KEY_DELETE_CHAR_FORWARD = 0x0077B2B5,
+    CALL_EDITBOX_KEY_CTRL_W = 0x0077B2D9,
+    CALL_EDITBOX_KEY_DELETE_TO_START = 0x0077B2F9,
+    CALL_EDITBOX_KEY_DELETE_TO_END = 0x0077B319,
+    CALL_EDITBOX_KEY_HISTORY_BACK = 0x0077B339,
+    CALL_EDITBOX_KEY_HISTORY_FORWARD = 0x0077B359,
+    CALL_EDITBOX_KEY_CTRL_X_CUT = 0x0077B39B,
+    CALL_EDITBOX_KEY_CTRL_V = 0x0077B3BB,
+    CALL_EDITBOX_KEY_ENTER_NEWLINE = 0x0077B422,
+    CALL_EDITBOX_KEY_SHIFT_INSERT = 0x0077B55C,
+    CALL_EDITBOX_KEY_SHIFT_DELETE_CUT = 0x0077B592,
+    CALL_EDITBOX_KEY_DELETE_WORD_FORWARD = 0x0077B5B6,
+    CALL_EDITBOX_KEY_CTRL_BACKSPACE = 0x0077B5D6,
+    CALL_EDITBOX_KEY_DELETE_CHAR_BACK = 0x0077B5E6,
+    // The engine's two input-method gates on the mode word, which keep a
+    // numeric or password box out of the input method: the focus change
+    // 0x0077AF50 switches it on only when `test al, 0xC` (A8 0C) finds both
+    // clear, and the input-method slot 0x0077AFC0 does nothing for a
+    // password box, `test byte [edi+0x318], 0x8` (F6 87 18 03 00 00 08).
+    PATCH_EDITBOX_FOCUS_IME_MODE_TEST = 0x0077AF63,
+    PATCH_EDITBOX_IME_SLOT_MODE_TEST = 0x0077AFFC,
 
     // --- FontString measure internals (GetStringWidth icon fix + GetStringHeight) ---
     // CSimpleFontString::GetStringWidthInternal — `float(__fastcall)(fs /*ecx*/)`,
