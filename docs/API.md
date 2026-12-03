@@ -516,6 +516,7 @@ build instructions.
   - [`editBox:SetHighlightColor(r, g, b [, a])`](#editboxsethighlightcolorr-g-b--a)
   - [`editBox:GetHighlightColor()`](#editboxgethighlightcolor)
   - [`editBox:SetCountInvisibleLetters(count)` / `editBox:IsCountInvisibleLetters()`](#editboxsetcountinvisibleletterscount--editboxiscountinvisibleletters)
+  - [`editBox:SetReadOnly(readOnly)` / `editBox:IsReadOnly()`](#editboxsetreadonlyreadonly--editboxisreadonly)
   - [`editBox:ClearHistory()`](#editboxclearhistory)
   - [`editBox:Enable()` / `editBox:Disable()` / `editBox:IsEnabled()`](#editboxenable--editboxdisable--editboxisenabled)
   - [`slider:Enable()` / `slider:Disable()` / `slider:SetEnabled(enabled)` / `slider:IsEnabled()`](#sliderenable--sliderdisable--slidersetenabledenabled--sliderisenabled)
@@ -12112,6 +12113,33 @@ box:SetText("|cffff0000abcdefg|r")   -- "|cffff0000ab": the code counts as 10
 XML sets it with the EditBox attribute `countInvisibleLetters="true"`.
 Only the limit changes. `GetNumLetters` still counts only the letters you
 see, and the cursor moves over letters as before.
+
+### `editBox:SetReadOnly(readOnly)` / `editBox:IsReadOnly()`
+
+Sets or returns whether the edit box is read-only. The default is `false`.
+
+In a read-only box, the user cannot type, cut, paste, or delete text. The
+user can still select text and copy it. These keys also do not change the
+text:
+
+- Up and Down, and Ctrl+P and Ctrl+N, do not show history lines.
+- Enter in a multi-line box does not add a line break.
+- A cut (Ctrl+X or Shift+Delete) copies the selection. The text stays in the
+  box.
+
+Code can still change the text. `SetText`, `SetNumber`, and `Insert` work as
+usual. Key scripts such as `OnEnterPressed`, `OnTabPressed`,
+`OnEscapePressed`, and `OnKeyDown` still run. The input method (IME) stays
+off in a read-only box, as it does in a password box.
+
+```lua
+box:SetText(link)
+box:SetReadOnly(true)
+box:SetFocus()
+box:HighlightText()   -- the user can copy the link but not change it
+```
+
+XML sets it with the EditBox attribute `readOnly="true"`.
 
 ### `editBox:ClearHistory()`
 
