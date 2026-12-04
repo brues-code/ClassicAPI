@@ -1,8 +1,8 @@
 # ClassicAPI
 
-ClassicAPI is a DLL for World of Warcraft 1.12.1 (Vanilla / Turtle WoW). It
+ClassicAPI is a DLL for World of Warcraft 1.12.1. It
 backports a large part of the modern WoW API — 950+ functions and 80+ events,
-plus much of Lua 5.1 — into the 1.12 client, so addons written for later
+plus much of Lua 5.1, so addons written for later
 versions (3.3.5+ or Classic Era) run with little or no change.
 
 It hooks the engine after WoW boots and registers everything the same way WoW
