@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <initializer_list>
 
 // The one hook wrapper `hooksecurefunc` and `Frame:HookScript` both install —
 // 4.3.4 uses its FrameScript_HookWrapper for both, so a hooked function and a
@@ -43,5 +44,30 @@ void PushWrapper(void *L, uint32_t origWord, uint32_t hookWord);
 // returns setScript's result.
 int SetHookedScript(void *L, uint32_t hookWord, uint32_t scriptWord,
                     int(__fastcall *setScript)(void *L));
+
+// HookScript's argument errors in 3.80.2's words, which FUN_1405ac570
+// formats as "<object>:HookScript(): <message>".
+void ErrorHookScriptUsage(void *L, const char *objectName);
+void ErrorHookScriptMissing(void *L, const char *objectName, const char *script);
+
+// ---- functions hooksecurefunc refuses -------------------------------------
+//
+// 3.80.2 keeps a registry table keyed by FUNCTION, not by name: whatever
+// `_G` holds right after the Lua libraries and the FrameScript core
+// functions are installed (FUN_1405b67d0 walks it, recursing into tables),
+// plus every C registration flagged forbidden and every function passed to
+// setsecurehookforbidden. hooksecurefunc reads the original, then refuses it
+// when it is in the set, whichever table it came from.
+
+// The state-creation walk. Called right after FrameScript_Initialize has
+// installed 1.12's libraries and compat chunk, for the world and the glue
+// state alike.
+void ForbidStateLibraries();
+
+// Marks each `table[name]` (`_G[name]` for a null `table`) in the current
+// state that is a function. For the functions ClassicAPI installs that
+// 3.80.2 installs before its walk or registers with the forbidden flag; call
+// it right after the registration, in every state that registers them.
+void Forbid(const char *table, std::initializer_list<const char *> names);
 
 } // namespace HookSecureFunc

@@ -27,6 +27,7 @@
 // helper, state-agnostic, and both states are 5.0 and equally missing it.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace BaseLib::Select {
 
@@ -86,10 +87,12 @@ const Game::Doc::Function kSelect{
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("select", &Script_select, &kSelect);
+    HookSecureFunc::Forbid(nullptr, {"select"});
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("select", &Script_select, &kSelect);
+    HookSecureFunc::Forbid(nullptr, {"select"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

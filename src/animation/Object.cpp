@@ -17,6 +17,7 @@
 #include "Offsets.h"
 #include "baselib/Ascii.h"
 #include "frame/ScriptArgs.h"
+#include "frame/ScriptBindings.h"
 #include "frame/ScriptSlots.h"
 #include "profile/AddOnProfiler.h"
 
@@ -268,7 +269,9 @@ int __fastcall Script_HasScript(void *L) {
 }
 
 // The engine's Script GetScript (0x00774780) on our object: the slot's
-// context becomes current, then the handler (nil for none) is pushed.
+// context becomes current, then the handler (nil for none) is pushed. An
+// animation's only binding is the extrinsic one, so a bindingType that names
+// another gives nil, as 3.80.2's shared GetScript (FUN_1405bd950) does.
 int __fastcall Script_GetScript(void *L) {
     Object *object = AnySelf(L);
     if (object == nullptr)
@@ -281,6 +284,10 @@ int __fastcall Script_GetScript(void *L) {
     if (slot == nullptr) {
         Game::Lua::Error(L, "%s doesn't have a \"%s\" script", object->DisplayName(), Game::Lua::ToString(L, 2));
         return 0;
+    }
+    if (Frame::ScriptBindings::BindingArg(L, 3) != Frame::ScriptBindings::EXTRINSIC) {
+        Game::Lua::PushNil(L);
+        return 1;
     }
     if (slot[1] != 0 && Game::Read<int>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT_DEPTH) != 0)
         Game::Ref<uint32_t>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT) = slot[1];
@@ -316,13 +323,23 @@ int __fastcall Script_SetScript(void *L) {
 
 // Frame HookScript's (frame/Modern.cpp) on our object: no handler yet -> the
 // hook is the handler; else the hooksecurefunc wrapper over (old, hook).
+// Returns true; false, with nothing installed, for a bindingType other than
+// the extrinsic one, which an animation never has.
 int __fastcall Script_HookScript(void *L) {
     Object *object = AnySelf(L);
     if (object == nullptr)
         return 0;
     if (!Game::Lua::IsString(L, 2) || Game::Lua::Type(L, 3) != Game::Lua::TYPE_FUNCTION) {
-        Game::Lua::Error(L, "Usage: %s:HookScript(\"type\", function)", object->DisplayName());
+        HookSecureFunc::ErrorHookScriptUsage(L, object->DisplayName());
         return 0;
+    }
+    if (V_ResolveScript(object, nullptr, Game::Lua::ToString(L, 2)) == nullptr) {
+        HookSecureFunc::ErrorHookScriptMissing(L, object->DisplayName(), Game::Lua::ToString(L, 2));
+        return 0;
+    }
+    if (Frame::ScriptBindings::BindingArg(L, 4) != Frame::ScriptBindings::EXTRINSIC) {
+        Game::Lua::PushBool(L, false);
+        return 1;
     }
     Game::Lua::SetTop(L, 3); // (self, type, hook)
     const uint32_t hookWord = Game::Read<uint32_t>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT);
@@ -331,9 +348,10 @@ int __fastcall Script_HookScript(void *L) {
     Game::Lua::PushCClosure(L, &Script_GetScript, 0);
     Game::Lua::Insert(L, -3);
     Game::Lua::Call(L, 2, 1); // (self, type, hook, old)
-    // Script_GetScript raised for an unknown name, so the slot exists.
     const uint32_t *slot = V_ResolveScript(object, nullptr, Game::Lua::ToString(L, 2));
-    return HookSecureFunc::SetHookedScript(L, hookWord, slot[1], &Script_SetScript);
+    HookSecureFunc::SetHookedScript(L, hookWord, slot[1], &Script_SetScript);
+    Game::Lua::PushBool(L, true);
+    return 1;
 }
 
 } // namespace Animation

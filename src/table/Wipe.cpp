@@ -12,6 +12,7 @@
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace Table::Wipe {
 
@@ -56,11 +57,13 @@ const Game::Doc::Function kWipe{"Removes every key from a table.", kWipeArgs, kW
                                 "LuaGlobals"};
 
 // `wipe` is the global alias 3.3.5's FrameScript compat preamble sets next
-// to `tinsert` / `tremove` (`wipe = tab.wipe`). 1.12's preamble predates
-// table.wipe, so the alias is registered here; retail FrameXML calls it.
+// to `tinsert` / `tremove` (`wipe = tab.wipe`), so `wipe == table.wipe`.
+// 1.12's preamble predates table.wipe, so the alias is made here; retail
+// FrameXML calls it. 3.80.2's table library is in its forbidden set.
 static void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("table", "wipe", &Script_table_wipe, &kWipe);
-    Game::Lua::RegisterGlobalFunction("wipe", &Script_table_wipe, &kWipe);
+    Game::Lua::RegisterGlobalAlias("wipe", "table", "wipe", &kWipe);
+    HookSecureFunc::Forbid("table", {"wipe"});
 }
 
 static const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

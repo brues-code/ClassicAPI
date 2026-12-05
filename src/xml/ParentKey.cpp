@@ -150,8 +150,10 @@ void BindParentArray(void *object, const void *node) {
 // frame:SetScript(<element>, _G[function]) for every <Scripts> child of `node`
 // that carries a `function` attribute, or frame:SetScript(<element>,
 // frame[method]) for one that carries `method`. A name that is not a
-// function, or a script the frame type does not have, is skipped.
-void BindScriptFunctions(void *object, const void *node) {
+// function, or a script the frame type does not have, is skipped. A handler
+// that is already one of the script's intrinsic handlers is still set, with
+// 3.80.2's warning (Xml::ScriptInherit::WarnIfIntrinsic).
+void BindScriptFunctions(void *object, const void *node, void *status) {
     const void *scripts = nullptr;
     for (const void *c = FirstChild(node); c != nullptr; c = NextSibling(c)) {
         if (TagIs(c, "Scripts")) {
@@ -174,7 +176,7 @@ void BindScriptFunctions(void *object, const void *node) {
         const bool byFunction = fn != nullptr && *fn != '\0';
         if (script == nullptr || (!byFunction && (method == nullptr || *method == '\0')))
             continue;
-        if (Xml::ScriptInherit::Chained(scripts, script))
+        if (Xml::ScriptInherit::Chained(node, scripts, script))
             continue; // Xml::ScriptInherit sets this script
         if (!havePushed) {
             if (!PushWrapper(L, object)) // [frame]
@@ -190,8 +192,10 @@ void BindScriptFunctions(void *object, const void *node) {
         Game::Lua::PushString(L, byFunction ? fn : method);
         Game::Lua::GetTable(L, byFunction ? Game::Lua::GLOBALS_INDEX
                                           : top + 1); // [.., frame, script, handler]
-        if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_FUNCTION)
+        if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_FUNCTION) {
+            Xml::ScriptInherit::WarnIfIntrinsic(object, e, Game::Lua::GetTop(L), status);
             Game::Lua::PCall(L, 3, 0, 0);
+        }
         Game::Lua::SetTop(L, top + 1); // [frame]
     }
     Game::Lua::SetTop(L, top);
@@ -259,8 +263,8 @@ void OnFrameNode(void *object, const void *node, void *status) {
     BindParentKey(object, node);
     BindParentArray(object, node);
     Xml::Anchors::Apply(object, node, status);
-    Xml::ScriptInherit::Apply(object, node);
-    BindScriptFunctions(object, node);
+    Xml::ScriptInherit::Apply(object, node, status);
+    BindScriptFunctions(object, node, status);
     Xml::ScriptInherit::Capture(object);
     Animation::Xml::LoadAnimations(object, node, status);
 }

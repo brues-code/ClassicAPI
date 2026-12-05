@@ -62,6 +62,7 @@
 #include "frame/RegionDestruction.h"
 #include "frame/RegionInput.h"
 #include "frame/RegionVisibility.h"
+#include "frame/ScriptBindings.h"
 #include "frame/ScriptSlots.h"
 #include "xml/FrameLoad.h"
 #include "xml/TypeLoad.h"
@@ -230,7 +231,9 @@ int __fastcall Script_HasScript(void *L) {
 }
 
 // The engine's GetScript: the slot's context becomes current, then the
-// handler (nil for none) is pushed.
+// handler (nil for none) is pushed. A region's only binding is the
+// extrinsic one, so a bindingType that names another gives nil, as 3.80.2's
+// shared GetScript (FUN_1405bd950) does for an empty binding.
 int __fastcall Script_GetScript(void *L) {
     void *region = Self(L);
     if (region == nullptr)
@@ -243,6 +246,10 @@ int __fastcall Script_GetScript(void *L) {
     if (slot == nullptr) {
         ErrorNoScript(L, region);
         return 0;
+    }
+    if (Frame::ScriptBindings::BindingArg(L, 3) != Frame::ScriptBindings::EXTRINSIC) {
+        Game::Lua::PushNil(L);
+        return 1;
     }
     if (slot[1] != 0 && Game::Read<int>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT_DEPTH) != 0)
         Game::Ref<uint32_t>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT) = slot[1];
@@ -277,13 +284,24 @@ int __fastcall Script_SetScript(void *L) {
 
 // No handler yet: the hook becomes the handler. Otherwise the handler becomes
 // the hooksecurefunc wrapper over (old, hook), under the slot's context.
+// Returns true; false, with nothing installed, for a bindingType other than
+// the extrinsic one, which a region never has (Frame HookScript's rules).
 int __fastcall Script_HookScript(void *L) {
     void *region = Self(L);
     if (region == nullptr)
         return 0;
+    const char *name = Game::Lua::ObjectDisplayName(region);
     if (!Game::Lua::IsString(L, 2) || Game::Lua::Type(L, 3) != Game::Lua::TYPE_FUNCTION) {
-        Game::Lua::Error(L, "Usage: %s:HookScript(\"type\", function)", Game::Lua::ObjectDisplayName(region));
+        HookSecureFunc::ErrorHookScriptUsage(L, name);
         return 0;
+    }
+    if (Resolve(region, nullptr, Game::Lua::ToString(L, 2)) == nullptr) {
+        HookSecureFunc::ErrorHookScriptMissing(L, name, Game::Lua::ToString(L, 2));
+        return 0;
+    }
+    if (Frame::ScriptBindings::BindingArg(L, 4) != Frame::ScriptBindings::EXTRINSIC) {
+        Game::Lua::PushBool(L, false);
+        return 1;
     }
     Game::Lua::SetTop(L, 3); // (self, type, hook)
     const uint32_t hookWord = Game::Read<uint32_t>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT);
@@ -292,9 +310,10 @@ int __fastcall Script_HookScript(void *L) {
     Game::Lua::PushCClosure(L, &Script_GetScript, 0);
     Game::Lua::Insert(L, -3);
     Game::Lua::Call(L, 2, 1); // (self, type, hook, old)
-    // Script_GetScript raised for an unknown name, so the slot exists.
     const uint32_t *slot = Resolve(region, nullptr, Game::Lua::ToString(L, 2));
-    return HookSecureFunc::SetHookedScript(L, hookWord, slot[1], &Script_SetScript);
+    HookSecureFunc::SetHookedScript(L, hookWord, slot[1], &Script_SetScript);
+    Game::Lua::PushBool(L, true);
+    return 1;
 }
 
 const Game::Lua::FrameMethodEntry g_methods[] = {
@@ -317,6 +336,12 @@ const Game::Doc::Field kHookArgs[] = {
     Game::Doc::Req("scriptTypeName", "string",
                    "OnLoad, OnShow, OnHide, OnEnter, OnLeave, OnMouseDown, OnMouseUp or OnMouseWheel."),
     Game::Doc::Req("script", "function", "Runs after the current handler, with the same arguments."),
+    Game::Doc::Opt("bindingType", "number", nullptr,
+                   "Anything but LE_SCRIPT_BINDING_TYPE_EXTRINSIC installs nothing: regions have no "
+                   "intrinsic scripts."),
+};
+const Game::Doc::Field kHookRets[] = {
+    Game::Doc::Req("hooked", "bool", "False when bindingType names an intrinsic script."),
 };
 const Game::Doc::Field kGetRets[] = {
     Game::Doc::Opt("script", "function", nullptr, "The handler, or nil when there is none."),
@@ -327,7 +352,8 @@ const Game::Doc::Field kHasRets[] = {
 const Game::Doc::Function kSetScript{
     "Sets the region's handler for a script. It does not turn on the region's mouse input.", kSetArgs, {}};
 const Game::Doc::Function kGetScript{"Returns the region's handler for a script.", kTypeArg, kGetRets};
-const Game::Doc::Function kHookScript{"Adds a handler that runs after the region's current one.", kHookArgs, {}};
+const Game::Doc::Function kHookScript{"Adds a handler that runs after the region's current one.", kHookArgs,
+                                      kHookRets};
 const Game::Doc::Function kHasScript{"Returns whether the region takes a script of this name.", kTypeArg,
                                      kHasRets};
 

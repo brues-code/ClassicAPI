@@ -20,6 +20,7 @@
 // Registered on BOTH states (language-level helper, both are 5.0).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace Table::Maxn {
 
@@ -58,12 +59,14 @@ const Game::Doc::Function kMaxn{
 
 void RegisterInGame() {
     Game::Lua::RegisterTableFunction("table", "maxn", &Script_table_maxn, &kMaxn);
+    HookSecureFunc::Forbid("table", {"maxn"});
 }
 
 void RegisterGlue() {
     // RegisterTableFunction writes to whichever state VAR_LUA_STATE
     // references — the glue state inside this callback.
     Game::Lua::RegisterTableFunction("table", "maxn", &Script_table_maxn, &kMaxn);
+    HookSecureFunc::Forbid("table", {"maxn"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

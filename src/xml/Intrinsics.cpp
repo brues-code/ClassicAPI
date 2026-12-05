@@ -165,6 +165,13 @@ bool Define(const void *node, void *status) {
     return true;
 }
 
+bool IsDefinition(const void *node) {
+    for (const Def &d : g_defs)
+        if (d.node == node)
+            return true;
+    return false;
+}
+
 BuildScope::BuildScope(const void *node) { g_building.push_back(node); }
 
 BuildScope::~BuildScope() { g_building.pop_back(); }

@@ -20,6 +20,7 @@
 // predicate is mirrored (see CoStatus / AuxResume).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 #include "profile/Cpu.h"
 
@@ -269,6 +270,8 @@ static void RegisterFunctions() {
     Game::Lua::RegisterTableFunction("coroutine", "status", &Script_Coroutine_Status, &kStatus);
     Game::Lua::RegisterTableFunction("coroutine", "wrap", &Script_Coroutine_Wrap, &kWrap);
     Game::Lua::RegisterTableFunction("coroutine", "yield", &Script_Coroutine_Yield, &kYield);
+    HookSecureFunc::Forbid("coroutine",
+                           {"create", "resume", "running", "status", "wrap", "yield"});
 }
 
 static const Game::ModuleAutoRegister _autoreg{&RegisterFunctions};

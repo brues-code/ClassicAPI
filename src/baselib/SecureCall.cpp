@@ -34,6 +34,7 @@
 // Registered on both Lua states, like the base-library helpers.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 
 namespace BaseLib::SecureCall {
@@ -135,6 +136,8 @@ void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("securecallfunction", &Script_securecallfunction, &kSecureCallFunction);
     Game::Lua::RegisterGlobalFunction("securecallmethod", &Script_securecallmethod, &kSecureCallMethod);
     Game::Lua::RegisterGlobalFunction("secureexecuterange", &Script_secureexecuterange, &kSecureExecuteRange);
+    HookSecureFunc::Forbid(nullptr, {"securecall", "securecallfunction", "securecallmethod",
+                                     "secureexecuterange"});
 }
 
 void RegisterGlue() {
@@ -142,6 +145,8 @@ void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("securecallfunction", &Script_securecallfunction, &kSecureCallFunction);
     Game::Lua::RegisterGlueFunction("securecallmethod", &Script_securecallmethod, &kSecureCallMethod);
     Game::Lua::RegisterGlueFunction("secureexecuterange", &Script_secureexecuterange, &kSecureExecuteRange);
+    HookSecureFunc::Forbid(nullptr, {"securecall", "securecallfunction", "securecallmethod",
+                                     "secureexecuterange"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

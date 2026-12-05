@@ -34,6 +34,7 @@
 
 #include "Common.h"
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 
 #include <cstdint>
@@ -102,11 +103,13 @@ const Game::Doc::Function kDebugstack{"Returns the call stack as text, for an er
 void RegisterInGame() {
     Apply();
     Lua::RegisterGlobalFunction("debugstack", &Script_debugstack, &kDebugstack);
+    HookSecureFunc::Forbid(nullptr, {"debugstack"});
 }
 
 void RegisterGlue() {
     Apply();
     Lua::RegisterGlueFunction("debugstack", &Script_debugstack, &kDebugstack);
+    HookSecureFunc::Forbid(nullptr, {"debugstack"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

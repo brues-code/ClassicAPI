@@ -19,9 +19,12 @@
 //   - GetScript(script) and SetScript(script, f) read and write the
 //     extrinsic binding: SetScript(script, nil) leaves the intrinsics, and
 //     GetScript is nil while only an intrinsic is set;
-//   - GetScript(script, binding) reads one binding;
+//   - GetScript(script, binding) reads one binding, nil for one that is empty
+//     or a number that names none (3.80.2 FUN_1405bd950);
 //   - HookScript(script, hook) hooks the extrinsic binding, so the hook runs
-//     before the postcall; HookScript(script, hook, binding) hooks another;
+//     before the postcall; HookScript(script, hook, binding) hooks another
+//     only when it holds a handler, and returns false otherwise (3.80.2
+//     FUN_1405bde40);
 //   - an intrinsic <Scripts> element without `intrinsicOrder` (its default
 //     is "none") binds the precall: EventFrame's OnLoad.
 //
@@ -192,13 +195,6 @@ int __fastcall SetScript_h(void *L) {
     return n;
 }
 
-int BindingArg(void *L, int index) {
-    if (!Game::Lua::IsNumber(L, index))
-        return EXTRINSIC;
-    const int b = static_cast<int>(Game::Lua::ToNumber(L, index));
-    return b == INTRINSIC_PRECALL || b == INTRINSIC_POSTCALL ? b : EXTRINSIC;
-}
-
 // The engine's GetScript validates the frame and the name and pushes the
 // slot; that value is then replaced with the binding asked for. The
 // context adoption is the engine's (0x00774889), for the binding's context.
@@ -215,7 +211,7 @@ int __fastcall GetScript_h(void *L) {
     if (n != 1)
         return n;
     Game::Lua::SetTop(L, -2);
-    const Part *p = e != nullptr ? &e->parts[binding] : nullptr;
+    const Part *p = e != nullptr && IsBinding(binding) ? &e->parts[binding] : nullptr;
     if (p == nullptr || p->ref <= 0) {
         Game::Lua::PushNil(L);
         return 1;
@@ -321,33 +317,61 @@ void CaptureIntrinsic(void *frame, const void *def) {
     }
 }
 
-bool HookIntrinsic(void *L, void *frame, Binding binding) {
+int BindingArg(void *L, int index) {
+    if (!Game::Lua::IsNumber(L, index))
+        return EXTRINSIC;
+    const double d = Game::Lua::ToNumber(L, index);
+    if (!(d >= -2147483648.0 && d <= 2147483647.0))
+        return -1; // lua_tointeger's range error; names no binding
+    return static_cast<uint8_t>(static_cast<int>(d));
+}
+
+bool Has(void *frame, const char *name) { return Resolve(frame, name) != nullptr; }
+
+bool HookIntrinsic(void *L, void *frame, int binding) {
+    if (!IsBinding(binding) || binding == EXTRINSIC)
+        return false;
     uint32_t *slot = Resolve(frame, Game::Lua::ToString(L, 2));
-    if (slot == nullptr)
+    Entry *e = slot != nullptr ? Find(slot) : nullptr;
+    if (e == nullptr)
+        return false;
+    Normalize(L, *e);
+    Part &p = e->parts[binding];
+    if (p.ref <= 0)
         return false;
     // The caller's context, read before anything here pushes a value (a
     // copied nonzero word becomes current) and current again on return.
     auto &context = Game::Ref<uint32_t>(Offsets::VAR_FRAMESCRIPT_EXEC_CONTEXT);
     const uint32_t hookWord = context;
-    Entry &e = Acquire(L, frame, slot);
-    Normalize(L, e);
-    Part &p = e.parts[binding];
-    if (p.ref > 0) {
-        // The binding keeps its context and the wrapper carries it, as
-        // HookScript's store does for the extrinsic one.
-        Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, p.ref); // [.., old]
-        Game::Lua::PushValue(L, 3);                              // [.., old, hook]
-        HookSecureFunc::PushWrapper(L, p.context, hookWord);     // [.., wrapper]
-        Release(L, p.ref);
-    } else {
-        Game::Lua::PushValue(L, 3);
-        p.context = hookWord;
-    }
+    // The binding keeps its context and the wrapper carries it, as
+    // HookScript's store does for the extrinsic one.
+    Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, p.ref); // [.., old]
+    Game::Lua::PushValue(L, 3);                              // [.., old, hook]
+    HookSecureFunc::PushWrapper(L, p.context, hookWord);     // [.., wrapper]
+    Release(L, p.ref);
     const int ref = Game::Lua::Ref(L, Game::Lua::REGISTRY_INDEX);
     p.ref = ref > 0 ? ref : 0;
-    Install(L, e);
+    Install(L, *e);
     context = hookWord;
     return true;
+}
+
+bool IsIntrinsicHandler(void *L, void *frame, const char *script, int idx) {
+    uint32_t *slot = Resolve(frame, script);
+    const Entry *e = slot != nullptr ? Find(slot) : nullptr;
+    if (e == nullptr || Game::Lua::Type(L, idx) != Game::Lua::TYPE_FUNCTION)
+        return false;
+    const void *fn = Game::Lua::ToPointer(L, idx);
+    for (const int b : {INTRINSIC_PRECALL, INTRINSIC_POSTCALL}) {
+        if (e->parts[b].ref <= 0)
+            continue;
+        Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX, e->parts[b].ref);
+        const bool same = Game::Lua::ToPointer(L, -1) == fn;
+        Game::Lua::SetTop(L, -2);
+        if (same)
+            return true;
+    }
+    return false;
 }
 
 // GetScript_h's extrinsic part: the entry's binding when the slot has one,

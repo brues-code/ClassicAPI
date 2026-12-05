@@ -23,6 +23,9 @@ namespace Xml::Intrinsics {
 // intrinsic definition, which is kept instead of built.
 bool Define(const void *node, void *status);
 
+// Whether `node` is a kept intrinsic definition.
+bool IsDefinition(const void *node);
+
 // Keeps the node the builder is building for the intrinsic factory, which
 // is handed only the parent.
 class BuildScope {

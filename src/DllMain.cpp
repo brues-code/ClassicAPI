@@ -17,6 +17,7 @@
 #include "Offsets.h"
 #include "config/CommandLine.h"
 #include "config/FileSwitch.h"
+#include "HookSecureFunc.h"
 #include "debug/Log.h"
 #include "event/Custom.h"
 #include "frame/UnitEvent.h"
@@ -50,6 +51,10 @@ static bool __fastcall FrameScript_Initialize_h() {
     Player::NameCache::Flush();
 
     FrameScript_Initialize_o();
+
+    // The new state now holds 1.12's libraries and compat chunk and nothing
+    // else: the point where 3.80.2 builds hooksecurefunc's forbidden set.
+    HookSecureFunc::ForbidStateLibraries();
     return true;
 }
 

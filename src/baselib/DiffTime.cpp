@@ -18,6 +18,7 @@
 // Registered on BOTH states, as the engine registers `date` and `time`.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 #include <ctime>
 
@@ -44,10 +45,12 @@ const Game::Doc::Function kDifftime{"Returns the number of seconds from time1 to
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("difftime", &Script_difftime, &kDifftime);
+    HookSecureFunc::Forbid(nullptr, {"difftime"});
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("difftime", &Script_difftime, &kDifftime);
+    HookSecureFunc::Forbid(nullptr, {"difftime"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

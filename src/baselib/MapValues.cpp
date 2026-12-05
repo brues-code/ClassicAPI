@@ -26,6 +26,7 @@
 // in 1.12 leaves one, so that step has nothing to raise here.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace BaseLib::MapValues {
 
@@ -56,6 +57,7 @@ const Game::Doc::Function kMapValues{
 
 void RegisterFns() {
     Game::Lua::RegisterGlobalFunction("mapvalues", &Script_mapvalues, &kMapValues);
+    HookSecureFunc::Forbid(nullptr, {"mapvalues"}); // registered with the forbidden flag
 }
 
 // Registered on both states, as Mixin is: 3.80.2 registers it with the same

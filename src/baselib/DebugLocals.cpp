@@ -49,6 +49,7 @@
 // Registered on both Lua states, like the base-library helpers.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 #include "frame/SourceLocation.h"
 
@@ -304,10 +305,12 @@ const Game::Doc::Function kDebuglocals{
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("debuglocals", &Script_debuglocals, &kDebuglocals);
+    HookSecureFunc::Forbid(nullptr, {"debuglocals"});
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("debuglocals", &Script_debuglocals, &kDebuglocals);
+    HookSecureFunc::Forbid(nullptr, {"debuglocals"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

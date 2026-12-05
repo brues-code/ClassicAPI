@@ -663,6 +663,7 @@ build instructions.
 
 - [Hooks](#hooks)
   - [`hooksecurefunc(name, callback)` / `hooksecurefunc(table, name, callback)`](#hooksecurefuncname-callback--hooksecurefunctable-name-callback)
+  - [`setsecurehookforbidden(func)`](#setsecurehookforbiddenfunc)
   - [`securecall(func, ...)` / `securecallfunction(func, ...)` / `securecallmethod(object, method, ...)` / `secureexecuterange(tbl, func, ...)`](#securecallfunc---securecallfunctionfunc---securecallmethodobject-method---secureexecuterangetbl-func-)
 
 - [Input](#input)
@@ -12563,9 +12564,14 @@ keep working too.
   `GetScript` returns it.
 - An error in `handler` is shown like any other script error, through the
   error handler (`geterrorhandler()`). The previous handler still runs.
-- Errors: `Usage: <name>:HookScript("type", function)` for bad arguments
-  (`<unnamed>` for a frame with no name), and the same `doesn't have a
-  "<type>" script` error as `SetScript` for an unknown script type.
+- `HookScript` returns `true` when it adds `handler`.
+- Errors: `<name>:HookScript(): Usage: ("frameScriptTypeName",
+  function[, bindingType])` for bad arguments, and `<name>:HookScript():
+  Doesn't have a "<type>" script` for an unknown script type. `<name>` is
+  `<unnamed>` for a frame with no name.
+- Textures, FontStrings, animations and animation groups have the same
+  `HookScript`. They have no intrinsic scripts, so a `bindingType` other
+  than `LE_SCRIPT_BINDING_TYPE_EXTRINSIC` adds nothing and returns `false`.
 
 ```lua
 button:HookScript("OnEnter", function(self)
@@ -12578,7 +12584,10 @@ end)
 `HookScript` takes an optional third argument, `bindingType`. With
 `LE_SCRIPT_BINDING_TYPE_INTRINSIC_PRECALL` or
 `LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL`, the hook goes on that
-[intrinsic script](#script-binding-types) instead of the handler.
+[intrinsic script](#script-binding-types) instead of the handler. The
+intrinsic script must exist. If it does not exist, `HookScript` adds
+nothing and returns `false`. A number that is not a binding type also
+returns `false`.
 
 ### Script binding types
 
@@ -12591,15 +12600,17 @@ Each script of a frame has three parts. They run in this order:
 | `LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL` | 2 | The intrinsic script that runs last |
 
 The intrinsic scripts come from an
-[`intrinsic` frame type](#intrinsic-frame-types-in-xml), or from
-`HookScript` with a `bindingType`.
+[`intrinsic` frame type](#intrinsic-frame-types-in-xml). `HookScript` with
+a `bindingType` adds a hook to an intrinsic script that exists.
 
 - `SetScript(scriptType, handler)` sets the handler only.
   `SetScript(scriptType, nil)` removes the handler, and the intrinsic
   scripts still run.
 - `GetScript(scriptType)` returns the handler. It returns `nil` when the
   script has only intrinsic scripts.
-- `GetScript(scriptType, bindingType)` returns one part, or `nil`.
+- `GetScript(scriptType, bindingType)` returns one part. It returns `nil`
+  when the part is empty, or when `bindingType` is a number that is not a
+  binding type.
 - `HookScript(scriptType, hook)` hooks the handler, so the hook runs before
   the postcall script.
 - An error in one part is shown through the error handler. The other parts
@@ -15376,15 +15387,37 @@ Errors:
   not a string or number, or `callback` is not a function.
 - `hooksecurefunc(): <name> is not a function` when `table[name]` is not
   a function (a typo, or an unknown frame method).
-- The two-argument form naming a function that cannot be hooked on `_G`
-  (error `hooksecurefunc: function is unhookable`): `getfenv`,
-  `getmetatable`, `hooksecurefunc`, `ipairs`, `issecurevalue`,
-  `issecurevariable`, `next`, `pairs`, `pcall`, `pcallwithenv`, `rawget`,
-  `rawset`, `scrub`, `securecall`, `securecallfunction`,
-  `secureexecuterange`, `select`, `setfenv`, `setmetatable`, `type`,
-  `unpack`, `wipe`, `xpcall`. This is the same list the current client
-  enforces. The three-argument form is not restricted, even with `_G` as
-  the table.
+- `hooksecurefunc(): <name> is forbidden for hooking` when `table[name]`
+  is a function that cannot be hooked.
+
+These functions cannot be hooked:
+
+- The functions of the Lua libraries: the base library (`pairs`, `type`,
+  `tostring`, `select` and the other base functions), and the `string`,
+  `table`, `math`, `bit` and `coroutine` tables. `debugprofilestart` and
+  `debugprofilestop` are not in this group.
+- The core script functions: `strsplit`, `strjoin`, `strconcat`,
+  `strsplittable`, `strlenutf8`, `strcmputf8i`, `securecall`,
+  `securecallfunction`, `secureexecuterange`, `hooksecurefunc`,
+  `setsecurehookforbidden`, `seterrorhandler`, `geterrorhandler`,
+  `debugstack`, `debuglocals`, `date`, `time` and `difftime`.
+- `Mixin`, `CreateFromMixins`, `mapvalues`, `scrub`, `securecallmethod`,
+  `RegisterEventCallback`, `UnregisterEventCallback`,
+  `RegisterUnitEventCallback` and `UnregisterUnitEventCallback`.
+- Each function given to `setsecurehookforbidden`.
+
+The test uses the function, not its name. Thus `hooksecurefunc(string,
+"format", f)` also gives the error, and so does a hook on a global that
+holds one of these functions.
+
+### `setsecurehookforbidden(func)`
+
+Makes `func` a function that `hooksecurefunc` cannot hook. Returns nothing.
+
+Errors:
+- `Usage: setsecurehookforbidden(function)` when `func` is not a function.
+- `setsecurehookforbidden(): cannot call from a tainted context` when tainted
+  code calls it.
 
 ## Input
 

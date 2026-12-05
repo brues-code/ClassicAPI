@@ -26,6 +26,7 @@
 // Registered on BOTH states (language-level helper, both are 5.0).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace BaseLib::NewProxy {
 
@@ -92,8 +93,14 @@ const Game::Doc::Field kRets[] = {
 const Game::Doc::Function kNewproxy{"Returns a new empty userdata, with or without a metatable.",
                                     kArgs, kRets, "LuaGlobals"};
 
-void RegisterInGame() { Lua::RegisterGlobalFunction("newproxy", &Script_newproxy, &kNewproxy); }
-void RegisterGlue() { Lua::RegisterGlueFunction("newproxy", &Script_newproxy, &kNewproxy); }
+void RegisterInGame() {
+    Lua::RegisterGlobalFunction("newproxy", &Script_newproxy, &kNewproxy);
+    HookSecureFunc::Forbid(nullptr, {"newproxy"});
+}
+void RegisterGlue() {
+    Lua::RegisterGlueFunction("newproxy", &Script_newproxy, &kNewproxy);
+    HookSecureFunc::Forbid(nullptr, {"newproxy"});
+}
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};
 const Game::GlueModuleAutoRegister _autoregGlue{&RegisterGlue};

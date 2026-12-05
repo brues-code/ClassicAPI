@@ -33,6 +33,7 @@
 #include "baselib/Mixin.h"
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "table/Border.h"
 
 namespace BaseLib::Mixin {
@@ -119,6 +120,8 @@ void RegisterFns() {
     Game::Lua::RegisterGlobalFunction("Mixin", &Script_Mixin, &kMixin);
     Game::Lua::RegisterGlobalFunction("CreateFromMixins", &Script_CreateFromMixins,
                                       &kCreateFromMixins);
+    // Both registered with the forbidden flag.
+    HookSecureFunc::Forbid(nullptr, {"Mixin", "CreateFromMixins"});
 }
 
 // Pure table helpers — register on both the in-game and glue states so they're

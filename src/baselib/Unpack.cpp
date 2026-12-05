@@ -24,6 +24,7 @@
 // Registered on BOTH states (language-level helper, both are 5.0).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 
 namespace BaseLib::Unpack {
@@ -83,10 +84,12 @@ const Game::Doc::Function kUnpack{"Returns the elements of a table from index i 
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("unpack", &Script_unpack, &kUnpack);
+    HookSecureFunc::Forbid(nullptr, {"unpack"});
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("unpack", &Script_unpack, &kUnpack);
+    HookSecureFunc::Forbid(nullptr, {"unpack"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

@@ -28,6 +28,7 @@
 // function, one number).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 
 #include <cmath>
@@ -105,6 +106,7 @@ void RegisterFns() {
     Game::Lua::RegisterTableFunction("math", "cosh", &Script_math_cosh, &kCosh);
     Game::Lua::RegisterTableFunction("math", "sinh", &Script_math_sinh, &kSinh);
     Game::Lua::RegisterTableFunction("math", "tanh", &Script_math_tanh, &kTanh);
+    HookSecureFunc::Forbid("math", {"fmod", "modf", "cosh", "sinh", "tanh"});
 
     // `math.huge` — a numeric constant, not a function. Fetch the (now
     // guaranteed-present) `math` table and set the field directly.

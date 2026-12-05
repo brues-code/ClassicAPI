@@ -19,13 +19,21 @@
 namespace Xml::ScriptInherit {
 
 // True when a handler element named `script` under the <Scripts> node
-// `scripts` carries `inherit="prepend"` or `"append"`: that script's
-// handler is set by Apply, so the `function=` binding leaves it alone.
-bool Chained(const void *scripts, const char *script);
+// `scripts` of `node` carries `inherit="prepend"` or `"append"`: that
+// script's handler is set by Apply, so the `function=` binding leaves it
+// alone. Never for an intrinsic definition, whose loader ignores `inherit`.
+bool Chained(const void *node, const void *scripts, const char *script);
 
 // Joins `node`'s chained handlers with the ones its templates set. Run
 // after the engine has loaded `node`, before the `function=` binding.
-void Apply(void *object, const void *node);
+// Inheritance warnings go to `status`.
+void Apply(void *object, const void *node, void *status);
+
+// 3.80.2's "Already has a handler named %s": warns, when
+// frameScriptFunctionInheritanceWarningMode is on, if the handler at stack
+// index `handlerIdx` that `element` gives `object` is already one of the
+// script's intrinsic handlers. The handler is set either way.
+void WarnIfIntrinsic(void *object, const void *element, int handlerIdx, void *status);
 
 // Records `object`'s current handlers for the enclosing node that chains
 // onto them. Run after the `function=` binding.

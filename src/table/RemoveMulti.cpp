@@ -22,6 +22,7 @@
 // Registered on BOTH states (language-level helper, both are 5.0).
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 
 namespace Table::RemoveMulti {
@@ -71,6 +72,7 @@ const Game::Doc::Function kRemoveMulti{
 void Register() {
     Game::Lua::RegisterTableFunction("table", "removemulti", &Script_table_removemulti,
                                      &kRemoveMulti);
+    HookSecureFunc::Forbid("table", {"removemulti"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&Register};

@@ -46,6 +46,7 @@
 
 #include "baselib/Ascii.h"
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 #include "event/FunctionContainer.h"
 #include "frame/Destruction.h"
@@ -432,6 +433,9 @@ void RegisterLuaFunctions() {
     Game::Lua::RegisterGlobalFunction("UnregisterUnitEventCallback",
                                       &Script_UnregisterUnitEventCallback,
                                       &kUnregisterUnitEventCallback);
+    // 3.80.2 registers the four with the forbidden flag.
+    HookSecureFunc::Forbid(nullptr, {"RegisterEventCallback", "UnregisterEventCallback",
+                                     "RegisterUnitEventCallback", "UnregisterUnitEventCallback"});
     Game::Lua::RegisterTableFunction("C_EventUtils", "IsCallbackEvent", &Script_IsCallbackEvent,
                                      &kIsCallbackEvent);
     Game::Lua::RegisterFrameMethods(reinterpret_cast<void *>(Offsets::VAR_FRAME_METHOD_REGISTRY),

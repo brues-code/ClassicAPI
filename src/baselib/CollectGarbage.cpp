@@ -39,6 +39,7 @@
 // the engine's own registration pass). Registered on BOTH states.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 #include <cstring>
 
@@ -151,6 +152,7 @@ void DoRegister(bool glue) {
     else
         Game::Lua::RegisterGlobalFunction("collectgarbage", &Script_collectgarbage,
                                           &kCollectgarbage);
+    HookSecureFunc::Forbid(nullptr, {"collectgarbage"});
 }
 
 void RegisterInGame() { DoRegister(false); }

@@ -422,34 +422,38 @@ int __fastcall Script_SetResizeBounds(void *L) {
 // The arguments are whatever the dispatch passes. Frame::ScriptArgs looks
 // inside the wrapper and passes positional args when either side declares
 // parameters; the engine sets the this/event/argN globals for vanilla
-// handlers either way. Script lookup, the unknown-script error and storage
-// stay the engine's own GetScript / SetScript, whose texts match 4.3.4's.
+// handlers either way. Reading and storing the handler stay the engine's
+// own GetScript / SetScript.
 //
 // The retail third argument, `bindingType`, hooks one of the script's
 // intrinsic bindings instead (Frame::ScriptBindings); without it the hook
 // goes on the extrinsic binding, which GetScript / SetScript read and write.
+//
+// 3.80.2's FUN_1405bde40 (shared by frames, regions and animations) returns
+// a boolean: true once the hook is installed or set as the handler, false
+// for a bindingType other than the extrinsic one whose binding is empty (or
+// that names no binding), which installs nothing. Its errors are
+// "<name>:HookScript(): ..." (FUN_1405ac570).
 
 int __fastcall Script_HookScript(void *L) {
     void *frame = Game::Lua::ResolveFrame(L);
     if (frame == nullptr)
         return 0;
+    const char *name = Game::Lua::ObjectDisplayName(frame);
     if (!Game::Lua::IsString(L, 2) ||
         Game::Lua::Type(L, 3) != Game::Lua::TYPE_FUNCTION) {
-        Game::Lua::Error(L, "Usage: %s:HookScript(\"type\", function)",
-                         Game::Lua::ObjectDisplayName(frame));
+        HookSecureFunc::ErrorHookScriptUsage(L, name);
+        return 0;
+    }
+    if (!Frame::ScriptBindings::Has(frame, Game::Lua::ToString(L, 2))) {
+        HookSecureFunc::ErrorHookScriptMissing(L, name, Game::Lua::ToString(L, 2));
         return 0;
     }
 
-    if (Game::Lua::IsNumber(L, 4)) {
-        const int binding = static_cast<int>(Game::Lua::ToNumber(L, 4));
-        if (binding == Frame::ScriptBindings::INTRINSIC_PRECALL ||
-            binding == Frame::ScriptBindings::INTRINSIC_POSTCALL) {
-            if (!Frame::ScriptBindings::HookIntrinsic(
-                    L, frame, static_cast<Frame::ScriptBindings::Binding>(binding)))
-                Game::Lua::Error(L, "%s doesn't have a \"%s\" script",
-                                 Game::Lua::ObjectDisplayName(frame), Game::Lua::ToString(L, 2));
-            return 0;
-        }
+    const int binding = Frame::ScriptBindings::BindingArg(L, 4);
+    if (binding != Frame::ScriptBindings::EXTRINSIC) {
+        Game::Lua::PushBool(L, Frame::ScriptBindings::HookIntrinsic(L, frame, binding));
+        return 1;
     }
 
     Game::Lua::SetTop(L, 3);                            // (self, type, hook)
@@ -458,7 +462,8 @@ int __fastcall Script_HookScript(void *L) {
     HookSecureFunc::SetHookedScript(
         L, hookWord, Frame::ScriptBindings::ExtrinsicContext(frame, Game::Lua::ToString(L, 2)),
         reinterpret_cast<Game::Lua::CFunction>(Offsets::FUN_SCRIPT_FRAME_SETSCRIPT));
-    return 0;
+    Game::Lua::PushBool(L, true);
+    return 1;
 }
 
 // ---- SetPoint one-arg form (Script_SetPoint co-hook) -----------------------
@@ -664,8 +669,12 @@ const Game::Doc::Field kHookScriptArgs[] = {
                    "LE_SCRIPT_BINDING_TYPE_INTRINSIC_POSTCALL hooks that intrinsic script "
                    "instead."),
 };
+const Game::Doc::Field kHookScriptRets[] = {
+    Game::Doc::Req("hooked", "bool",
+                   "False when the intrinsic script that bindingType names is not set."),
+};
 const Game::Doc::Function kHookScript{"Adds a function that runs after a script's handler.",
-                                      kHookScriptArgs, {}};
+                                      kHookScriptArgs, kHookScriptRets};
 
 const Game::Doc::Field kGetEffectiveAlphaRets[] = {
     Game::Doc::Req("effectiveAlpha", "number",

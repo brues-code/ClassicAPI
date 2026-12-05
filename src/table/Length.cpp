@@ -100,6 +100,7 @@
 #include <cstring>
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 #include "table/Border.h"
 
@@ -300,6 +301,7 @@ const Game::Doc::Function kInsert{"Inserts a value into an array.", kInsertArgs,
 void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("table", "insert", &Script_TableInsert, &kInsert);
     Game::Lua::RegisterGlobalAlias("tinsert", "table", "insert", &kInsert);
+    HookSecureFunc::Forbid("table", {"insert"});
 }
 
 const Game::HookAutoRegister _hook{Offsets::LUAL_GETN,

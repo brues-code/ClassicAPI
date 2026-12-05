@@ -46,6 +46,7 @@
 // both states.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 #include "Offsets.h"
 #include "text/Utf8.h"
 
@@ -549,6 +550,12 @@ void RegisterFns() {
     Game::Lua::RegisterGlobalFunction("strcmputf8i", &Script_strcmputf8i, &kStrcmputf8i);
     Game::Lua::RegisterGlobalFunction("strsplittable", &Script_strsplittable,
                                       &kStrsplittable);
+    // 3.80.2 installs these before its forbidden-set walk (its string
+    // library and FrameScript core); the aliases above share their
+    // functions. trim and strreplace come later there, so stay hookable.
+    HookSecureFunc::Forbid("string",
+                           {"match", "gmatch", "reverse", "byte", "split", "join", "concat"});
+    HookSecureFunc::Forbid(nullptr, {"strlenutf8", "strcmputf8i", "strsplittable"});
 }
 
 // Both states are Lua 5.0 and equally missing these; RegisterTableFunction

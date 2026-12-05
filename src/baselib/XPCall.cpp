@@ -39,6 +39,7 @@
 // so this is purely additive for existing code.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace BaseLib::XPCall {
 
@@ -94,10 +95,12 @@ const Game::Doc::Function kXpcall{
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("xpcall", &Script_xpcall, &kXpcall);
+    HookSecureFunc::Forbid(nullptr, {"xpcall"});
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("xpcall", &Script_xpcall, &kXpcall);
+    HookSecureFunc::Forbid(nullptr, {"xpcall"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};

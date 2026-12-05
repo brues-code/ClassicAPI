@@ -17,6 +17,7 @@
 // Registered on both Lua states, like the base-library helpers.
 
 #include "Game.h"
+#include "HookSecureFunc.h"
 
 namespace BaseLib::Scrub {
 
@@ -49,10 +50,12 @@ const Game::Doc::Function kScrub{
 
 void RegisterInGame() {
     Game::Lua::RegisterGlobalFunction("scrub", &Script_scrub, &kScrub);
+    HookSecureFunc::Forbid(nullptr, {"scrub"}); // registered with the forbidden flag
 }
 
 void RegisterGlue() {
     Game::Lua::RegisterGlueFunction("scrub", &Script_scrub, &kScrub);
+    HookSecureFunc::Forbid(nullptr, {"scrub"});
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterInGame};
