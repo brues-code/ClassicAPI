@@ -114,7 +114,12 @@ constexpr int OFF_QUEST_INFO_ROW = 0x10;
 // SuggestedPlayers write is commented out (`[-ZERO]`) in both servers,
 // and race / class / skill / timer gates are enforced server-side only.
 // Addons that want those must source them from an external DB
-// (pfQuest-style). Constants omitted until something reads the slots.
+// (pfQuest-style). Only +0x14 has a constant: the leaderboard reads it.
+//
+// RepObjectiveFaction — int32, 0 = no reputation objective. A non-zero
+// value adds the last leaderboard (`Script_GetNumQuestLeaderBoards`
+// 0x004E0000 tests `[record + 0x14] != 0`).
+constexpr int OFF_REP_OBJECTIVE_FACTION = 0x14;
 //
 // Signed money delta — int32. Positive = reward copper, negative =
 // `-required` copper. The engine has two accessors that share this
@@ -211,8 +216,10 @@ constexpr int OFF_END_TEXT = 0x129C;
 // entry, negative = gameobject entry (engine strips the sign bit
 // before the cache lookup). Empty slots hold 0 — `Script_GetQuestLogLeaderBoard`
 // at 0x004E0110 skips zero entries when matching its 1-based objIdx
-// arg, walking the NPC/GO array first then the item array (total max 8
-// objectives). Verified by decoding the four `[esi + edi*4 + 0x14XC]`
+// arg, walking the NPC/GO array first then the item array. It is not the
+// whole leaderboard: a non-empty EndText comes first, item slots equal to
+// SrcItemId are skipped, and a reputation objective comes last (see
+// `HasEventLeaderBoard` below). Verified by decoding the four `[esi + edi*4 + 0x14XC]`
 // reads and the cache-instance routing in that function:
 //   - 0xC0E354 (creature cache) for positive 0x149C → "monster"
 //   - 0xC0E318 (gameobject cache) for negative 0x149C → "object"
@@ -223,17 +230,53 @@ constexpr int OFF_REQUIRED_ITEM = 0x14BC;             // uint32[4]
 constexpr int OFF_REQUIRED_ITEM_COUNT = 0x14CC;       // uint32[4]
 constexpr int OBJECTIVE_COUNT = 4;
 // Per-objective override text — array of 4 inline char buffers,
-// 256 (0x100) bytes per entry, indexed in objective declaration
-// order (NPC/GO slots fill first, then item slots — same order the
-// LeaderBoard accessor enumerates). Empty string = no override
-// (engine auto-formats as `"<NPC name>: X/Y"`); otherwise the
+// 256 (0x100) bytes per entry, one per NPC/GO slot: entry i belongs
+// to `OFF_REQUIRED_NPC_OR_GO[i]`, empty slots included. Item
+// objectives have none — the engine's item loop always formats
+// QUEST_ITEMS_NEEDED and never reads this array. Empty string = no
+// override (engine auto-formats as `"<NPC name>: X/Y"`); otherwise the
 // engine displays the buffer verbatim. Confirmed by the
 // `shl ecx, 8; mov dl, [block + ecx + 0x14DC]` access pattern in
-// `Script_GetQuestLogLeaderBoard` and by the four sequential reads
+// `Script_GetQuestLogLeaderBoard` (ecx = the NPC/GO slot index, the
+// same index as its `[block + ecx*4 + 0x149C]` read) and by the four sequential reads
 // in the packet serializer at `0x006DBF17..0x006DBF41` (0x14DC,
 // 0x15DC, 0x16DC, 0x17DC).
 constexpr int OFF_OBJECTIVE_TEXT = 0x14DC;
 constexpr int OBJECTIVE_TEXT_STRIDE = 0x100;
-constexpr int OBJECTIVE_TEXT_COUNT = 4;
+
+// The quest log's leaderboard, in the order `Script_GetQuestLogLeaderBoard`
+// (0x004E0110) walks it and `Script_GetNumQuestLeaderBoards` (0x004E0000)
+// counts it:
+//   1. the event line, when EndText is not empty;
+//   2. each non-zero NPC/GO slot;
+//   3. each item slot that `IsItemLeaderBoard` accepts;
+//   4. the reputation objective, when RepObjectiveFaction is non-zero.
+// Every caller that counts or indexes objectives goes through these, so
+// they stay in step with the engine's quest log.
+inline bool HasEventLeaderBoard(const uint8_t *record) {
+    return record[OFF_END_TEXT] != '\0';
+}
+
+// Both engine walks skip an item slot whose ID is <= 0 (a signed test) or
+// equals SrcItemId: the quest giver's item is required at turn-in but the
+// quest log never shows it (quest 4146 requires its SrcItemId 11319).
+inline bool IsItemLeaderBoard(const uint8_t *record, int slot) {
+    const int32_t item = reinterpret_cast<const int32_t *>(record + OFF_REQUIRED_ITEM)[slot];
+    return item > 0 && item != *reinterpret_cast<const int32_t *>(record + OFF_SRC_ITEM_ID);
+}
+
+inline int LeaderBoardCount(const uint8_t *record) {
+    const auto *npcOrGo = reinterpret_cast<const int32_t *>(record + OFF_REQUIRED_NPC_OR_GO);
+    int count = HasEventLeaderBoard(record) ? 1 : 0;
+    for (int i = 0; i < OBJECTIVE_COUNT; ++i) {
+        if (npcOrGo[i] != 0)
+            ++count;
+        if (IsItemLeaderBoard(record, i))
+            ++count;
+    }
+    if (*reinterpret_cast<const int32_t *>(record + OFF_REP_OBJECTIVE_FACTION) != 0)
+        ++count;
+    return count;
+}
 
 } // namespace Quest::Cache

@@ -59,23 +59,18 @@ void PushItemArray(void *L, const uint32_t *ids, const uint32_t *counts,
     }
 }
 
-// Per-objective override text — the 4-slot array at `+0x14DC` with
-// 256-byte stride. Index in objective-declaration order (NPC/GO first,
-// then item, same enumeration the LeaderBoard accessor walks).
-// Returns empty string for slots past the cache's 4-entry capacity
-// or for slots with an empty buffer (engine auto-formats those).
-const char *OverrideTextFor(const uint8_t *data, int objectiveSlot) {
-    if (objectiveSlot < 0 || objectiveSlot >= Quest::Cache::OBJECTIVE_TEXT_COUNT)
-        return "";
+// Override text of NPC/GO slot `slot` — the `+0x14DC` array, 256-byte
+// stride, indexed by the NPC/GO slot as `Script_GetQuestLogLeaderBoard`
+// reads it. Empty when the engine builds the text itself. Item
+// objectives have no override text.
+const char *OverrideTextFor(const uint8_t *data, int slot) {
     return reinterpret_cast<const char *>(
-        data + Quest::Cache::OFF_OBJECTIVE_TEXT +
-        objectiveSlot * Quest::Cache::OBJECTIVE_TEXT_STRIDE);
+        data + Quest::Cache::OFF_OBJECTIVE_TEXT + slot * Quest::Cache::OBJECTIVE_TEXT_STRIDE);
 }
 
 void PushRequirements(void *L, const uint8_t *data) {
     Game::Lua::NewTable(L);
     int next = 1;
-    int overrideSlot = 0;
 
     auto *npcOrGo = reinterpret_cast<const int32_t *>(
         data + Quest::Cache::OFF_REQUIRED_NPC_OR_GO);
@@ -92,8 +87,7 @@ void PushRequirements(void *L, const uint8_t *data) {
                                   static_cast<double>(v > 0 ? v : -v));
         Game::Lua::SetFieldNumber(L, "count",
                                   static_cast<double>(npcOrGoCount[i]));
-        Game::Lua::SetFieldString(L, "text",
-                                  OverrideTextFor(data, overrideSlot++));
+        Game::Lua::SetFieldString(L, "text", OverrideTextFor(data, i));
         Game::Lua::SetTable(L, -3);
     }
 
@@ -110,15 +104,23 @@ void PushRequirements(void *L, const uint8_t *data) {
         Game::Lua::SetFieldNumber(L, "id", static_cast<double>(items[i]));
         Game::Lua::SetFieldNumber(L, "count",
                                   static_cast<double>(itemCounts[i]));
-        Game::Lua::SetFieldString(L, "text",
-                                  OverrideTextFor(data, overrideSlot++));
+        Game::Lua::SetFieldString(L, "text", "");
         Game::Lua::SetTable(L, -3);
     }
 }
 
-// `C_QuestLog.GetNumQuestObjectives(questID)` — the quest's objective
-// count (the length `GetQuestDetails(questID).requirements` would have),
-// read straight from the cache block with zero Lua table/string
+// `C_QuestLog.GetNumQuestObjectives(questID)` — the quest's leaderboard
+// count: what `GetNumQuestLeaderBoards` returns for the same quest in the
+// log, but by questID. 3.80.2 (no C_ function there; its
+// `GetNumQuestLeaderBoards` at 0x1416FD050 → 0x1416EFF30) counts the
+// shown objective records plus one for the event text, and skips an item
+// objective that is the quest's source item; 1.12 has no objective
+// records, so this counts the way 1.12's own `GetNumQuestLeaderBoards`
+// (0x004E0000) does — `Quest::Cache::LeaderBoardCount`. Not the length of
+// `GetQuestDetails(questID).requirements`, which lists every required
+// creature, object and item and no event or reputation line.
+//
+// Read straight from the cache block with zero Lua table/string
 // materialization. Exists so per-step validation loops (guide addons
 // bounds-checking objective indices at load time) stay O(1)-cheap even
 // with a warm quest cache — materializing full detail tables for hundreds
@@ -148,18 +150,7 @@ int __fastcall Script_GetNumQuestObjectives(void *L) {
     if (data == nullptr)
         return 0;
 
-    int count = 0;
-    auto *npcOrGo = reinterpret_cast<const int32_t *>(
-        data + Quest::Cache::OFF_REQUIRED_NPC_OR_GO);
-    auto *items = reinterpret_cast<const uint32_t *>(
-        data + Quest::Cache::OFF_REQUIRED_ITEM);
-    for (int i = 0; i < Quest::Cache::OBJECTIVE_COUNT; ++i) {
-        if (npcOrGo[i] != 0)
-            ++count;
-        if (items[i] != 0)
-            ++count;
-    }
-    Game::Lua::PushNumber(L, static_cast<double>(count));
+    Game::Lua::PushNumber(L, static_cast<double>(Quest::Cache::LeaderBoardCount(data)));
     return 1;
 }
 
@@ -175,7 +166,8 @@ const Game::Doc::Field kQuestRequirementFields[] = {
     Game::Doc::Req("id", "number", "The creature, game object or item ID."),
     Game::Doc::Req("count", "number"),
     Game::Doc::Req("text", "string",
-                   "The objective's own text; empty when the quest log builds the text."),
+                   "The objective's own text; empty when the quest log builds the text, "
+                   "and always empty for items."),
 };
 const Game::Doc::Structure kQuestRequirement{"QuestDetailsRequirement", "QuestLog",
                                              kQuestRequirementFields,

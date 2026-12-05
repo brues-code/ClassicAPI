@@ -39,9 +39,12 @@ namespace Quest::LeaderBoard {
 // so callers can pair `GetQuestLogLeaderBoardID` with either invocation
 // of the original.
 //
-// Iteration mirrors the engine: walk the NPC/GO array (`+0x149C`) first,
-// skipping zero slots, then the item array (`+0x14BC`). 1-based `objIdx`
-// counts only non-empty slots.
+// Iteration mirrors the engine's walk in `Script_GetQuestLogLeaderBoard`
+// through the `Quest::Cache` leaderboard rules (event line, NPC/GO slots,
+// item slots, reputation). Skip a rule and every later index names the
+// wrong objective: quest 4146 "Zapper Fuel" requires its own SrcItemId
+// 11319 in item slot 0, so objective 1 resolved to it instead of 11318
+// (the SrcItemId test is `cmp eax, [esi+0x34]; je` at 0x004E04FA).
 //
 // `id` is always positive (the raw NPCOrGO field is signed, but we strip
 // the sign here and surface the type via `kind` instead — matching the
@@ -77,10 +80,11 @@ static int __fastcall Script_GetQuestLogLeaderBoardID(void *L) {
     if (record == nullptr)
         return 0;
 
+    // The event line takes index 1 and has no ID.
     int matched = 0;
+    if (Quest::Cache::HasEventLeaderBoard(record) && ++matched == objIdx)
+        return 0;
 
-    // NPC/GO array. Engine's iteration at 0x004E04A4 skips zero slots
-    // when counting toward objIdx, so we do too.
     const auto *npcOrGo = reinterpret_cast<const int32_t *>(
         record + Quest::Cache::OFF_REQUIRED_NPC_OR_GO);
     for (int i = 0; i < Quest::Cache::OBJECTIVE_COUNT; ++i) {
@@ -95,10 +99,10 @@ static int __fastcall Script_GetQuestLogLeaderBoardID(void *L) {
         }
     }
 
-    const auto *items = reinterpret_cast<const uint32_t *>(
+    const auto *items = reinterpret_cast<const int32_t *>(
         record + Quest::Cache::OFF_REQUIRED_ITEM);
     for (int i = 0; i < Quest::Cache::OBJECTIVE_COUNT; ++i) {
-        if (items[i] == 0)
+        if (!Quest::Cache::IsItemLeaderBoard(record, i))
             continue;
         if (++matched == objIdx) {
             Game::Lua::PushNumber(L, static_cast<double>(items[i]));

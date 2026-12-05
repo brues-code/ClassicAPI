@@ -26383,7 +26383,7 @@ Like `GetTitleForQuestID`, this is a pure cache probe — pair it with
 | `poi` | table \| absent | Point-of-interest marker (`{mapID, x, y, opt}`). Set on quests with a server-supplied "go here" location; omitted when `mapID == 0`. |
 | `rewardItems` | array of `{id, count}` | Items the quest gives unconditionally on turn-in. Empty when there are no fixed rewards. |
 | `choiceItems` | array of `{id, count}` | "Pick one" reward items. Empty when none. |
-| `requirements` | array of `{kind, id, count, text}` | Objectives. `kind` is `"monster"` (creature), `"object"` (gameobject), or `"item"` (collect / interact). `text` is the questgiver's per-objective override (e.g. `"Investigate the cave"` instead of the auto-generated `"Mor'shan Bear: 0/8"`); empty string means use the auto-format. Order: NPC/GO objectives first, then item objectives, both 1-indexed. Only non-empty slots included. |
+| `requirements` | array of `{kind, id, count, text}` | Objectives. `kind` is `"monster"` (creature), `"object"` (gameobject), or `"item"` (collect / interact). `text` is the questgiver's per-objective override (e.g. `"Investigate the cave"` instead of the auto-generated `"Mor'shan Bear: 0/8"`); empty string means use the auto-format. Item objectives always have an empty `text`. Order: NPC/GO objectives first, then item objectives, both 1-indexed. Only non-empty slots included. |
 
 > **Not included** — race, class, skill, time limit, and suggested-player count. The server does not send these fields to the client. The server enforces them and filters quests before it sends them. Thus the client only sees quests that the player can accept. **Addons that need that data must source it from an external scraped database** like pfQuest's.
 >
@@ -26424,13 +26424,20 @@ with `d.choiceItems = {{id=6793, count=1}, {id=6794, count=1}}`,
 
 ### `C_QuestLog.GetNumQuestObjectives(questID)`
 
-The quest's objective count — exactly the length
-`GetQuestDetails(questID).requirements` would have — read straight from
-the quest cache with **no Lua tables or strings materialized**. Returns
-`nil` when the quest isn't cached (same contract as `GetQuestDetails`).
+The number of objectives the quest log shows for the quest: the same
+number `GetNumQuestLeaderBoards` returns when the quest is in the log, and
+the range of indices `GetQuestLogLeaderBoard` and
+`GetQuestLogLeaderBoardID` accept. The count includes the quest's event
+line and its reputation objective. It does not include the item the
+quest giver gives on accept. Because of this, the count can differ from
+the length of `GetQuestDetails(questID).requirements`.
+
+The value is read from the quest cache with **no Lua tables or strings
+materialized**. Returns `nil` when the quest isn't cached (same contract
+as `GetQuestDetails`).
 
 ```lua
-local n = C_QuestLog.GetNumQuestObjectives(1467)   -- 1
+local n = C_QuestLog.GetNumQuestObjectives(questID)
 ```
 
 Use this instead of `GetQuestDetails` when only the count matters —
