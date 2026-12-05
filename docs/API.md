@@ -26465,9 +26465,6 @@ are available through `C_GossipInfo.GetAvailableQuests` /
 dialog are not covered. The getter returns nil after the quest session
 closes; save the data before then if needed.
 
-> **Field reliability:** the panel layout and publishers have been
-> checked against a 5875 executable; not yet tested in-game.
-
 #### Example
 
 ```lua
