@@ -1,0 +1,25 @@
+name: Docs
+
+on:
+  push:
+    paths:
+      - 'docs/api/**'
+      - 'tools/Update-ApiIndex.ps1'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/api/**'
+      - 'tools/Update-ApiIndex.ps1'
+      - '.github/workflows/docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docs/api/README.md index matches the page headings
+        shell: pwsh
+        run: ./tools/Update-ApiIndex.ps1 -Check
