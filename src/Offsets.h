@@ -14816,7 +14816,7 @@ enum Offsets {
     OFF_STATIC_BLIP_Y = 0x14,         // float, world Y (west)
     OFF_STATIC_BLIP_MAP = 0x1C,       // i32, Map.dbc id: the minimap's map when set
 
-    // --- Quest-greeting state (SMSG_QUESTGIVER_QUEST_LIST) -------------
+    // --- Quest-frame state / quest greeting ----------------------------
     // Vanilla's SECOND questgiver path: NPCs without a gossip menu send
     // SMSG_QUESTGIVER_QUEST_LIST, whose handler (FUN_005dbb10) fills a
     // storage entirely separate from the gossip arrays and fires
@@ -14826,15 +14826,54 @@ enum Offsets {
     // merges it in so modern-addon ports work on greeting NPCs too.
     //
     // Shared quest-session state, written by the panel-begin helper
-    // FUN_00500bd0(panelType, textID, guidLo, guidHi, ...):
-    //   VAR_QUESTGIVER_GUID  — u64, the current questgiver. Cleared by
-    //     the session-close worker FUN_00501130 (fires QUEST_FINISHED,
-    //     event 0x130). Non-zero = quest session live.
-    //   VAR_QUEST_PANEL_TYPE — i32 panel: 0 greeting, 1 detail,
-    //     2 progress, 3 reward. begin(0) also zeroes both greeting
-    //     arrays + counts + the text buffers.
+    // FUN_00500bd0:
+    //   VAR_QUESTGIVER_GUID — u64, the current questgiver, stored at
+    //     0x00500D7F / 0x00500D86. Cleared by FUN_00500af0 (reset)
+    //     and FUN_00501130 before QUEST_FINISHED (event 0x130).
+    //     Non-zero = quest session live.
+    //   VAR_QUEST_PANEL_TYPE — i32, stored at 0x00500D68: 0 greeting,
+    //     1 detail, 2 progress, 3 reward. begin(0) also zeroes both
+    //     greeting arrays + counts + the text buffers.
+    //   VAR_QUEST_PANEL_QUEST_ID — u32, stored at 0x00500D6E. Only
+    //     meaningful for kinds 1..3. (benilla ui/questpanel.)
     VAR_QUESTGIVER_GUID = 0x00BE0810,
     VAR_QUEST_PANEL_TYPE = 0x00BE0818,
+    VAR_QUEST_PANEL_QUEST_ID = 0x00BE081C,
+
+    // The details/reward publisher (0x00500EF0) splits the signed money
+    // delta into reward / wanted copper (stores at 0x00501026 /
+    // 0x00501035 and 0x0050102B / 0x0050103B). Script_GetRewardMoney
+    // (0x00501DD0) and Script_GetQuestMoneyToGet (0x00501EA0) read the
+    // two i32 cells. The progress publisher (0x00501070) writes its
+    // required copper argument unconditionally at 0x00501115, before
+    // QUEST_PROGRESS.
+    // Script_GetRewardSpell (0x00501DF0) reads the spell ID stored at
+    // 0x0050104A. The progress publisher doesn't refresh the spell.
+    VAR_QUEST_REWARD_MONEY = 0x00BE082C,
+    VAR_QUEST_REWARD_SPELL_ID = 0x00BE0830,
+    VAR_QUEST_REQUIRED_MONEY = 0x00BE083C,
+
+    // Six quest-frame item records, each containing reward, choice and
+    // required triples {u32 id, u32 displayID, u32 count}. Publishers
+    // 0x00500EF0 (reward/choice) and 0x00501070 (required) populate their
+    // own slots before firing the corresponding quest-frame event,
+    // clearing unused IDs. FUN_QUEST_ITEM_RESOLVER reads these IDs.
+    // The packet readers (0x005DBD50 / 0x005DC1E0 / 0x005DC050)
+    // have four fixed reward slots, six choice and six required.
+    VAR_QUEST_PANEL_ITEMS = 0x00BDF020,
+    QUEST_PANEL_REWARDS_MAX = 4,
+    QUEST_PANEL_ITEMS_MAX = 6,
+    QUEST_PANEL_ITEM_STRIDE = 0x24,
+    OFF_QUEST_PANEL_REWARD_ITEM = 0x00,
+    OFF_QUEST_PANEL_CHOICE_ITEM = 0x0C,
+    OFF_QUEST_PANEL_REQUIRED_ITEM = 0x18,
+    OFF_QUEST_PANEL_ITEM_COUNT = 0x08,
+
+    // Native completion predicate: int __cdecl(), no args, 0 / 1
+    // in EAX. Script_IsQuestCompletable calls it at 0x00501D43 and
+    // pushes nil / 1. Checks the request flag, player and required
+    // item counts.
+    FUN_IS_QUEST_COMPLETABLE = 0x00501230,
 
     // GUID the greeting arrays were filled for — written ONLY by the
     // SMSG_QUESTGIVER_QUEST_LIST handler. The greeting arrays are valid
@@ -14847,6 +14886,18 @@ enum Offsets {
     // Greeting text (0x200 inline, $N/$C-expanded) — what vanilla's
     // Script_GetGreetingText pushes.
     VAR_QUEST_GREETING_TEXT = 0x00BDE068,
+
+    // Expanded quest text. FUN_00500bd0 writes the narrative buffers,
+    // FUN_00500dc0 the objectives, and FUN_00500ef0 / FUN_00501070
+    // the title. Script_Get{Title,Quest,Objective,Progress,Reward}Text
+    // (0x00501A20 / 40 / 50 / 60 / 70) push these addresses. All are
+    // NUL-terminated by the bounded copy (0x0064A5A0); the limits here
+    // are the copy's capacities, not inferred from adjacent globals.
+    VAR_QUEST_DETAIL_TEXT = 0x00BDE288,    // 0x400
+    VAR_QUEST_PROGRESS_TEXT = 0x00BDF0F8,  // 0x400
+    VAR_QUEST_OBJECTIVE_TEXT = 0x00BDF500, // 0x400
+    VAR_QUEST_TITLE_TEXT = 0x00BDF900,     // 0x40
+    VAR_QUEST_REWARD_TEXT = 0x00BDF958,    // 0x400
 
     // The two greeting quest arrays: 32 entries, stride 0x4C =
     // { u32 questID @ +0, i32 level @ +4, char title[0x40] @ +8,
