@@ -18,6 +18,8 @@
 //   C_APIDocumentation.GetSystem(name)   -> one System table (Blizzard shape), or nil
 //   _classicapi_UndocumentedAPI()        -> array of registrations lacking a
 //                                           descriptor, and its count
+//   ExportAPIDocumentation [path]        -> console command: every system as
+//                                           JSON, the documentation site's data
 //
 // The registrars in Game.cpp call `Record*` (see Documentation.h). Recording
 // runs once per Lua state — the first in-game pass and the first glue pass —
@@ -46,13 +48,16 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "encoding/JSON.h"
 #include "event/Custom.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace Api::Documentation {
@@ -105,6 +110,16 @@ std::vector<Entry> g_entries;
 Env g_pass = ENV_NONE;
 unsigned g_sealed = 0;
 
+// Every name the recorder keeps, copied once. The engine copies the names it
+// registers, so a caller may pass a string that dies with the call (a local
+// `constexpr char kTable[]`); the record outlives it. Set nodes never move, so
+// the pointers stay valid as the set grows.
+std::unordered_set<std::string> g_names;
+
+const char *Intern(const char *s) {
+    return s != nullptr ? g_names.emplace(s).first->c_str() : nullptr;
+}
+
 constexpr const char *kDebugPrefix = "_classicapi_";
 
 bool IsDebugName(const char *name) {
@@ -145,8 +160,8 @@ void Record(Kind kind, const char *table, const char *name, const void *registry
     Entry e{};
     e.kind = kind;
     e.env = g_pass;
-    e.table = table;
-    e.name = name;
+    e.table = Intern(table);
+    e.name = Intern(name);
     e.registry = registry;
     e.doc = doc;
     g_entries.push_back(e);
@@ -623,6 +638,81 @@ int __fastcall Script_UndocumentedAPI(void *L) {
     return 2;
 }
 
+// ---- File export --------------------------------------------------------------
+
+constexpr const char *kExportDefaultPath = "APIDocumentation.json";
+
+// `ExportAPIDocumentation [path]`: writes every system, sorted by name, as a
+// JSON array of the same tables `C_APIDocumentation.GetSystem` returns, so
+// the file holds exactly what the in-game browser shows. The documentation
+// site reads this file. Both Lua states must have run their first
+// registration pass (the glue pass at launch, the in-game pass on entering
+// the world); before that the file would silently lack one environment.
+int __fastcall Console_ExportAPIDocumentation(const char * /*command*/, const char *args) {
+    if (g_sealed != (ENV_GAME | ENV_GLUE)) {
+        Game::Console::Write("ExportAPIDocumentation: enter the world with a character first, "
+                             "so the in-game API is recorded.",
+                             Game::Console::COLOR_ERROR);
+        return 1;
+    }
+
+    // The argument is the path, verbatim apart from surrounding blanks and quotes.
+    std::string path = args != nullptr ? args : "";
+    while (!path.empty() && (path.back() == ' ' || path.back() == '\t' || path.back() == '"'))
+        path.pop_back();
+    const size_t start = path.find_first_not_of(" \t\"");
+    path = start == std::string::npos ? std::string(kExportDefaultPath) : path.substr(start);
+
+    std::vector<SystemInfo> systems = CollectSystems();
+    std::sort(systems.begin(), systems.end(), [](const SystemInfo &a, const SystemInfo &b) {
+        return _stricmp(a.name, b.name) < 0;
+    });
+
+    void *L = Lua::State();
+    const int top = Lua::GetTop(L);
+    Lua::CheckStack(L, 40);
+    Lua::NewTable(L);
+    for (size_t i = 0; i < systems.size(); ++i) {
+        Lua::PushNumber(L, static_cast<double>(i + 1));
+        PushSystem(L, systems[i]);
+        Lua::SetTable(L, -3);
+    }
+    std::string json, error;
+    const bool serialized = Encoding::JSON::SerializeIndented(L, Lua::GetTop(L), json, error);
+    Lua::SetTop(L, top);
+    if (!serialized) {
+        Game::Console::Printf("ExportAPIDocumentation: %s", error.c_str());
+        return 1;
+    }
+    json.push_back('\n');
+
+    std::FILE *f = nullptr;
+    if (fopen_s(&f, path.c_str(), "wb") != 0 || f == nullptr) {
+        Game::Console::Printf("ExportAPIDocumentation: cannot open %s for writing", path.c_str());
+        return 1;
+    }
+    const bool written = std::fwrite(json.data(), 1, json.size(), f) == json.size();
+    std::fclose(f);
+    if (!written) {
+        Game::Console::Printf("ExportAPIDocumentation: write to %s failed", path.c_str());
+        return 1;
+    }
+    Game::Console::Printf("ExportAPIDocumentation: wrote %u systems to %s",
+                          static_cast<unsigned>(systems.size()), path.c_str());
+    return 1;
+}
+
+// A console command is process-global, so the glue boot registration covers
+// the login screen and the world; the registrar dedups the later glue passes.
+void RegisterConsoleCommand() {
+    Game::Console::RegisterCommand(
+        "ExportAPIDocumentation", &Console_ExportAPIDocumentation, Game::Console::CATEGORY_DEBUG,
+        "Writes the ClassicAPI documentation of every system to a JSON file. "
+        "Usage: ExportAPIDocumentation [path]");
+}
+
+const Game::GlueModuleAutoRegister _consoleautoreg{&RegisterConsoleCommand};
+
 const Field kGetSystemsRets[] = {
     Game::Doc::Req("systems", "table", "Array of system Names, sorted without regard to case."),
 };
@@ -706,7 +796,7 @@ void RecordFrameMethods(const void *registry,
 void NameWidgetSystem(const void *registry, const char *system) {
     if (WidgetSystemFor(registry) != nullptr)
         return;
-    g_ownWidgetSystems.push_back({reinterpret_cast<uintptr_t>(registry), system});
+    g_ownWidgetSystems.push_back({reinterpret_cast<uintptr_t>(registry), Intern(system)});
 }
 
 namespace {
@@ -719,15 +809,15 @@ void RecordValueTable(Kind kind, const char *parent, const char *sub,
     if (Entry *e = Find(kind, parent, sub, nullptr)) {
         e->env |= g_pass;
         if (e->enumSystem == nullptr)
-            e->enumSystem = system;
+            e->enumSystem = Intern(system);
         return;
     }
     Entry e{};
     e.kind = kind;
     e.env = g_pass;
-    e.table = parent;
-    e.name = sub;
-    e.enumSystem = system;
+    e.table = Intern(parent);
+    e.name = Intern(sub);
+    e.enumSystem = Intern(system);
     e.enumEntries = entries;
     e.enumCount = count;
     g_entries.push_back(e);

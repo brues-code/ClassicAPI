@@ -44,6 +44,9 @@
 #include "Game.h"
 #include "encoding/Args.h"
 
+#include "encoding/JSON.h"
+
+#include <rapidjson/prettywriter.h>
 #include <rapidjson/reader.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
@@ -86,9 +89,12 @@ KeyCounts CountKeys(void *L, int idx) {
     return c;
 }
 
+// Templated on the rapidjson writer: SerializeJSON uses the compact
+// `Writer`, the API documentation export a `PrettyWriter` (see JSON.h).
+template <typename JsonWriter>
 struct Serializer {
     void *L;
-    rapidjson::Writer<rapidjson::StringBuffer> *writer;
+    JsonWriter *writer;
     bool ignoreErrors;
     std::vector<const void *> path; // the tables being written, sorted
     char error[128] = {};
@@ -213,11 +219,12 @@ int __fastcall Script_SerializeJSON(void *L) {
         return 0;
     }
 
-    char error[sizeof(Serializer::error)];
+    using CompactWriter = rapidjson::Writer<rapidjson::StringBuffer>;
+    char error[sizeof(Serializer<CompactWriter>::error)];
     {
         rapidjson::StringBuffer buffer;
-        rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
-        Serializer s{L, &writer, ignoreErrors};
+        CompactWriter writer(buffer);
+        Serializer<CompactWriter> s{L, &writer, ignoreErrors};
         if (s.Value(1)) {
             Game::Lua::PushLString(L, buffer.GetString(), static_cast<unsigned int>(buffer.GetSize()));
             return 1;
@@ -520,5 +527,19 @@ void Register() {
 const Game::ModuleAutoRegister _autoreg{&Register};
 
 } // namespace
+
+bool SerializeIndented(void *L, int idx, std::string &out, std::string &error) {
+    using IndentedWriter = rapidjson::PrettyWriter<rapidjson::StringBuffer>;
+    rapidjson::StringBuffer buffer;
+    IndentedWriter writer(buffer);
+    writer.SetIndent(' ', 2);
+    Serializer<IndentedWriter> s{L, &writer, false};
+    if (!s.Value(idx)) {
+        error = s.error;
+        return false;
+    }
+    out.assign(buffer.GetString(), buffer.GetSize());
+    return true;
+}
 
 } // namespace Encoding::JSON
