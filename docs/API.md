@@ -1180,6 +1180,7 @@ build instructions.
   - [`C_QuestLog.IsUnitOnQuest(unit, questID)`](#c_questlogisunitonquestunit-questid)
   - [`C_QuestLog.GetTitleForQuestID(questID)`](#c_questloggettitleforquestidquestid)
   - [`C_QuestLog.GetQuestDetails(questID)`](#c_questloggetquestdetailsquestid)
+  - [`C_QuestLog.GetQuestDialogInfo()`](#c_questloggetquestdialoginfo)
   - [`C_QuestLog.GetNumQuestObjectives(questID)`](#c_questloggetnumquestobjectivesquestid)
   - [`C_QuestLog.IsQuestDataCachedByID(questID)`](#c_questlogisquestdatacachedbyidquestid)
   - [`GetQuestLogLeaderBoardID(objectiveIndex [, questIndex])`](#getquestlogleaderboardidobjectiveindex--questindex)
@@ -26421,6 +26422,68 @@ Reagents for Reclaimers Inc.  level 40  (no tag)
 
 with `d.choiceItems = {{id=6793, count=1}, {id=6794, count=1}}`,
 `d.rewardMoney = 3500`, `d.rewardMoneyAtMaxLevel = 1920`, etc.
+
+### `C_QuestLog.GetQuestDialogInfo()`
+
+Returns a table with the data of the open quest dialog, or `nil` when
+there is no active quest session. The quest-frame counterpart of
+`GetQuestDetails(questID)`, which reads the *static quest cache* instead.
+This reads the current panel, including the quest ID and source GUID
+sent by the server, with no cache lookup or server query. The text is
+already expanded for the active player.
+
+#### Returned table
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `questID` | number \| absent | ID of the quest in the open dialog; omitted for a greeting. |
+| `questGiverGUID` | WOWGUID | Source GUID, in the same `"0x"` hex format as `UnitGUID`. May be a creature, game object, item or sharing player, not necessarily the current target. |
+| `panelType` | number | `0` greeting, `1` details, `2` progress, `3` reward. |
+| `title` | string \| absent | Title shown in the quest frame; omitted for a greeting. |
+| `text` | string | Current panel's greeting, details, progress or reward text, with tokens such as `$N` replaced. |
+| `objectives` | string \| absent | Expanded objectives text; details only. |
+| `rewardMoney` | number \| absent | Reward copper, 0 for none; details / reward. |
+| `requiredMoney` | number \| absent | Copper the player must hand in, 0 for none; details / progress / reward. Same value as `GetQuestMoneyToGet`. |
+| `rewardSpellID` | number \| absent | Reward spell ID, 0 for none; details / reward. |
+| `rewardItems` | array of `{id, count}` \| absent | Fixed rewards; details / reward. |
+| `choiceItems` | array of `{id, count}` \| absent | "Pick one" rewards; details / reward. |
+| `requiredItems` | array of `{id, count}` \| absent | Items to hand in; progress only. |
+| `isCompletable` | boolean \| absent | Result of the native `IsQuestCompletable()` as a boolean; progress only. |
+
+The item arrays use the same shape as `GetQuestDetails`, are 1-indexed,
+and are empty when there are no items. Only nonzero item IDs are
+included, even when the display ID is missing. Thus `#requiredItems`
+can differ from `GetNumQuestItems()` (which counts by display ID).
+`isCompletable` is the stock client predicate, not a guarantee that the
+server will accept the turn-in.
+
+Call during `QUEST_GREETING`, `QUEST_DETAIL`, `QUEST_PROGRESS` or
+`QUEST_COMPLETE`. The greeting returns just the source GUID, panel kind
+and text, not an individual quest ID. The available / active quest lists
+are available through `C_GossipInfo.GetAvailableQuests` /
+`GetActiveQuests`. Ordinary gossip and the separate party confirmation
+dialog are not covered. The getter returns nil after the quest session
+closes; save the data before then if needed.
+
+> **Field reliability:** the panel layout and publishers have been
+> checked against a 5875 executable; not yet tested in-game.
+
+#### Example
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("QUEST_GREETING")
+f:RegisterEvent("QUEST_DETAIL")
+f:RegisterEvent("QUEST_PROGRESS")
+f:RegisterEvent("QUEST_COMPLETE")
+f:SetScript("OnEvent", function()
+    local d = C_QuestLog.GetQuestDialogInfo()
+    if d then
+        print(d.questGiverGUID, d.panelType, d.questID or 0)
+        print(d.text)
+    end
+end)
+```
 
 ### `C_QuestLog.GetNumQuestObjectives(questID)`
 
