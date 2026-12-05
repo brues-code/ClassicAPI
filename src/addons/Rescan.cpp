@@ -25,9 +25,17 @@
 //      folder below it, 17 deep at most, through `0x141AF9560`) and adds
 //      every file with `0x142A2A2D0`, which keeps an entry already there.
 //      We do the same with 1.12's own walker: `FUN_VFS_INDEX_ADD_FOLDER`
-//      on `Interface\AddOns`, from the root the build used, so new files
+//      on `Interface\AddOns`, from the roots the build used, so new files
 //      get the keys a full build gives them. The rest of the index (the
 //      install folder and `Data\`, ~20k files) is not walked again.
+//      The walk is preceded by the engine's clear scoped to this folder:
+//      every entry keyed below `Interface\AddOns\` goes through the
+//      table's own node delete (`FUN_VFS_INDEX_DELETE_NODE`, what the
+//      clear `0x00646FC0` calls per node). So a deleted file drops out
+//      and its open falls through to the archives — the result 3.80.2
+//      gets from checking a hit on disk (1.12 does not fall back after a
+//      hit). The walk stats every file anyway; the delete and re-add
+//      cost only allocations.
 //      New files in EXISTING addons need nothing more — the per-addon
 //      loader `FUN_0051F240` re-reads the TOC from disk on every load
 //      pass, so once the files are visible they load.
@@ -39,10 +47,6 @@
 //      call is redirected to the same rules for folders below
 //      `Interface\AddOns\`. Every walk of that tree takes them, the
 //      engine's own rebuilds after its clears included.
-//      One difference remains, 1.12's own index rule: a deleted file keeps
-//      its entry, and its open fails (1.12 does not fall back to the
-//      archives after an index hit, where 3.80.2 checks the disk and
-//      does).
 //
 //   2. REGISTRY MEMBERSHIP. The addon registry is built once at login;
 //      new folders are never walked. We replay the login scan's disk
@@ -135,6 +139,7 @@ namespace {
 using IndexAddFolder_t = void(__fastcall *)(const char *root, const char *prefix, void *listing);
 using SDirOpen_t = void *(__stdcall *)(const char *path);
 using SDirClose_t = void(__stdcall *)(void *listing);
+using IndexDeleteNode_t = void(__thiscall *)(void *index, void *node);
 using ScanDiskDirs_t = int(__fastcall *)(const char *basePath,
                                          const char *pattern, void *callback,
                                          void *userParam, int includeHidden);
@@ -219,34 +224,64 @@ void __fastcall IndexSubfolder(const char *root, const char *rel, void *listing)
     reinterpret_cast<IndexAddFolder_t>(Offsets::FUN_VFS_INDEX_ADD_FOLDER)(root, rel, listing);
 }
 
-// Walks `Interface\AddOns` into the index as the build would have. Before
-// the build there is nothing to add to: the first lookup builds the whole
-// index, this folder included. The root is the build's: the base path, or
-// "." when that cannot be listed (0x00646EA0).
+// Deletes every index entry keyed below `Interface\AddOns\`, through the
+// table's own node delete — the clear `0x00646FC0` scoped to this folder.
+// The list walk reads each node's next before the delete unlinks it.
+void DropAddOnsEntries() {
+    constexpr size_t prefixLength = sizeof(kAddOnsPrefix) - 1;
+    const auto deleteNode =
+        reinterpret_cast<IndexDeleteNode_t>(Offsets::FUN_VFS_INDEX_DELETE_NODE);
+    void *const index = reinterpret_cast<void *>(static_cast<uintptr_t>(Offsets::VAR_VFS_INDEX));
+    uintptr_t node =
+        Game::Read<uintptr_t>(Offsets::VAR_VFS_INDEX + Offsets::OFF_VFS_INDEX_FIRST_NODE);
+    while (node != 0 && (node & 1) == 0) {
+        const uintptr_t next = Game::Read<uintptr_t>(node + Offsets::OFF_VFS_NODE_NEXT);
+        const char *key = Game::Read<const char *>(node + Offsets::OFF_VFS_NODE_KEY);
+        if (_strnicmp(key, kAddOnsPrefix, prefixLength) == 0)
+            deleteNode(index, reinterpret_cast<void *>(node));
+        node = next;
+    }
+}
+
+// The build's walk of `root` (0x00646EA0), cut to `root\Interface\AddOns`.
+void WalkAddOnsFolder(const char *root) {
+    char folder[260];
+    const size_t length = std::strlen(root);
+    const bool slash = length != 0 && root[length - 1] == '\\';
+    std::snprintf(folder, sizeof(folder), "%s%s%s", root, slash ? "" : "\\", kAddOnsFolder);
+    void *listing = reinterpret_cast<SDirOpen_t>(Offsets::FUN_SDIR_OPEN)(folder);
+    if (listing == nullptr)
+        return;
+    reinterpret_cast<IndexAddFolder_t>(Offsets::FUN_VFS_INDEX_ADD_FOLDER)(root, kAddOnsFolder,
+                                                                         listing);
+    reinterpret_cast<SDirClose_t>(Offsets::FUN_SDIR_CLOSE)(listing);
+}
+
+// Rebuilds the `Interface\AddOns` part of the index as a full build would
+// make it: its entries are deleted, then the build's two roots are walked
+// in the build's order — the base path (or "." when that cannot be
+// listed), then that root with the data path appended — so a deleted file
+// drops out and its open falls through to the archives, as 3.80.2's disk
+// check on a hit does. Before the build there is nothing to rebuild: the
+// first lookup builds the whole index, this folder included.
 void IndexAddOnsFolder() {
     Common::RedirectCall(Offsets::SITE_VFS_INDEX_SUBFOLDER, Offsets::FUN_VFS_INDEX_ADD_FOLDER,
                          reinterpret_cast<const void *>(&IndexSubfolder));
     if (Game::Read<uint8_t>(Offsets::VAR_VFS_INDEX_BUILT) == 0)
         return;
-    const auto open = reinterpret_cast<SDirOpen_t>(Offsets::FUN_SDIR_OPEN);
-    const auto close = reinterpret_cast<SDirClose_t>(Offsets::FUN_SDIR_CLOSE);
 
     const char *root = reinterpret_cast<const char *>(Offsets::VAR_VFS_BASE_PATH);
-    if (void *listing = open(root))
-        close(listing);
+    if (void *listing = reinterpret_cast<SDirOpen_t>(Offsets::FUN_SDIR_OPEN)(root))
+        reinterpret_cast<SDirClose_t>(Offsets::FUN_SDIR_CLOSE)(listing);
     else
         root = reinterpret_cast<const char *>(Offsets::VAR_VFS_BASE_FALLBACK);
+    char dataRoot[260];
+    std::snprintf(dataRoot, sizeof(dataRoot), "%s%s", root,
+                  reinterpret_cast<const char *>(Offsets::VAR_VFS_DATA_PATH));
 
-    char folder[260];
-    const size_t length = std::strlen(root);
-    const bool slash = length != 0 && root[length - 1] == '\\';
-    std::snprintf(folder, sizeof(folder), "%s%s%s", root, slash ? "" : "\\", kAddOnsFolder);
-    void *listing = open(folder);
-    if (listing == nullptr)
-        return;
-    reinterpret_cast<IndexAddFolder_t>(Offsets::FUN_VFS_INDEX_ADD_FOLDER)(root, kAddOnsFolder,
-                                                                         listing);
-    close(listing);
+    DropAddOnsEntries();
+    WalkAddOnsFolder(root);
+    WalkAddOnsFolder(dataRoot);
 }
 
 // ── Step 1.5: `##` metadata refresh (evict + re-register on change) ──

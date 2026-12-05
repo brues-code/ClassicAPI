@@ -13095,6 +13095,34 @@ enum Offsets {
     // C:\WoW\Octo\WoW.exe (0x00646EAB..0x00646EF0).
     VAR_VFS_BASE_PATH = 0x00C52418,
     VAR_VFS_BASE_FALLBACK = 0x008003D4,
+    // Storm's data path ("Data\", stored by `0x00648920` at start-up). The
+    // build's second walk is the root it used with this appended
+    // (`0x00646F07..0x00646F36`), prefix "" — so a file under
+    // `<root>Data\Interface\AddOns\` is keyed `Interface\AddOns\...` too,
+    // behind the base walk's copy of the same key.
+    VAR_VFS_DATA_PATH = 0x00C520C8,
+    // The index itself: a Storm TSHashTable (static init `0x006466D0`).
+    //   +0x00 vtable 0x0080E4C8 (slot 0 = `FUN_VFS_INDEX_DELETE_NODE`)
+    //   +0x0C the all-entries list's first node (TSList terminator
+    //         `next`; the terminator is tagged with bit 0), links at node
+    //         +0x0C, so a node's next is at `OFF_VFS_NODE_NEXT`
+    // Node: +0x00 hash, +0x04 bucket link, +0x0C list link,
+    //   +0x14 key (char *, the path below the walked root),
+    //   +0x18 value (full path), +0x1C kind.
+    // Verified from the clear (0x00646FD0..0x00646FE5 walks the list
+    // from 0x00C521D8 with link offset 0xC) and the lookup (0x00646AFD
+    // compares [node+0x14] with SStrCmpI).
+    VAR_VFS_INDEX = 0x00C521CC,
+    OFF_VFS_INDEX_FIRST_NODE = 0x0C,
+    OFF_VFS_NODE_NEXT = 0x10,
+    OFF_VFS_NODE_KEY = 0x14,
+    // `DeleteNode(node)` — __thiscall(ecx = VAR_VFS_INDEX, node), RET 4.
+    // The table's vtable slot 0, which the clear calls for every node
+    // (0x0064701D): frees the value (+0x18), destroys the key (0x0041C120),
+    // unlinks the list link (+0x0C) and the bucket link (+0x04), and
+    // frees the node. Nothing outside the table holds a node: a lookup
+    // copies the value out (0x00647F68).
+    FUN_VFS_INDEX_DELETE_NODE = 0x006490C0,
     // `IndexLooseFolder(root, prefix, listing)` — __fastcall(root /*ecx*/,
     // prefix /*edx*/, listing /*stack*/), RET 4. Lists `root\prefix\`
     // through `listing`, skips `.`, `..` and a folder whose path below root
