@@ -445,7 +445,7 @@ and other DLLs claim for custom events.
   not, so moving off a gameobject / item (which never fired a gain)
   doesn't spuriously fire. No payload either way — handlers read
   `UnitExists("mouseover")`, false at fire time on loss. See
-  [API.md](API.md#update_mouseover_unit-event-loss-fire-fix).
+  [api/Events.md](api/Events.md#update_mouseover_unit-event-loss-fire-fix).
 - **Repeated `UNIT_*` entries at low indices** (e.g. four slots named
   `UNIT_DAMAGE` at 128–131, five `UNIT_STATS` at 144–148, seven
   `UNIT_RESISTANCES` at 149–155) — these are the per-stat /
@@ -500,5 +500,5 @@ and other DLLs claim for custom events.
 Run `/script _classicapi_DumpAllEvents()` in-game with ClassicAPI
 loaded. Output goes to `WTF\Account\<acct>\debug.log`. To regenerate
 this doc after a binary update, dump fresh and strip the 11 entries
-listed in [API.md § Events](API.md#events) (plus
+listed in [api/Events.md](api/Events.md) (plus
 `MINIMAP_UPDATE_TRACKING` if VMT was loaded during the capture).

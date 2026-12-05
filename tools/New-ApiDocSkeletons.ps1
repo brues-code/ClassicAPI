@@ -9,13 +9,13 @@
     one. This script does the mechanical part of each: it finds the registered
     names in a source file, recovers the argument list from that file's
     `Usage:` strings, recovers a summary from the function's section in
-    docs/API.md, and writes a skeleton you paste into the file.
+    docs/api, and writes a skeleton you paste into the file.
 
     It writes ONLY into build/docskel. It never edits src/.
 
     Every guess it makes is marked `// TODO`. A skeleton is a starting point,
     not an answer: the `Script_*` body is the authority on the real signature,
-    and docs/API.md is stale in places. Read the body, fix the skeleton, then
+    and docs/api is stale in places. Read the body, fix the skeleton, then
     paste it.
 
 .PARAMETER Path
@@ -39,15 +39,15 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
 # ---------------------------------------------------------------------------
-# docs/API.md: heading -> first sentence of the paragraph under it.
-# Headings look like:  ### `C_Spell.GetSpellInfo(spellID)`
-# or a combined pair:  ### `IsUsableSpell(spell)` / `IsUsableSpell(slot, ...)`
+# docs/api/*.md: heading -> first sentence of the paragraph under it.
+# Headings look like:  ## `C_Spell.GetSpellInfo(spellID)`
+# or a combined pair:  ## `IsUsableSpell(spell)` / `IsUsableSpell(slot, ...)`
 # ---------------------------------------------------------------------------
 function Read-ApiSummaries {
     $summaries = @{}
-    $lines = Get-Content 'docs/API.md' -Encoding UTF8
+    $lines = Get-ChildItem 'docs/api/*.md' | ForEach-Object { Get-Content $_.FullName -Encoding UTF8 }
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -notmatch '^###\s+(.+)$') { continue }
+        if ($lines[$i] -notmatch '^##\s+(.+)$') { continue }
         $heading = $Matches[1]
 
         # Every `Name(...)` in the heading maps to the same summary.
@@ -124,7 +124,7 @@ function ConvertTo-Fields([string] $argText) {
 }
 
 $summaries = Read-ApiSummaries
-Write-Host "docs/API.md: $($summaries.Keys.Count) summaries indexed"
+Write-Host "docs/api: $($summaries.Keys.Count) summaries indexed"
 
 $files = @()
 foreach ($p in $Path) { $files += Get-ChildItem -Path $p -File -Recurse -ErrorAction SilentlyContinue }
@@ -156,7 +156,7 @@ foreach ($file in $files) {
     $out.Add('// banner, then add the `&kName` argument to each Register* call.')
     $out.Add('//')
     $out.Add('// VERIFY EVERY LINE against the Script_* body. Types and optionality are')
-    $out.Add('// guessed from the Usage: string; summaries come from docs/API.md, which')
+    $out.Add('// guessed from the Usage: string; summaries come from docs/api, which')
     $out.Add('// is stale in places. The body is the authority.')
     $out.Add('')
 
