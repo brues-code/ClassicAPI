@@ -1,0 +1,48 @@
+name: Pages
+
+# Publishes site/ (the API documentation viewer and its api.json, which the
+# in-game console command `ExportAPIDocumentation` writes) to GitHub Pages.
+# Repo settings -> Pages -> Source must be "GitHub Actions".
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the date site/api.json last changed comes from history
+      - name: Stamp the export date
+        run: |
+          exported=$(git log -1 --format=%cs -- site/api.json)
+          printf '{"exported":"%s"}\n' "$exported" > site/meta.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
