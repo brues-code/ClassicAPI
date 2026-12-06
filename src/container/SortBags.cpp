@@ -51,7 +51,8 @@
 // counterpart here, so this is a defensible order rather than a
 // reproduction of Blizzard's: hearthstone, gear, consumables, reagents,
 // trade goods, quest items, everything else by quality, junk last. Within
-// a category, by item class, subclass, name, then fuller stacks first.
+// a category, by item class, subclass, name, then fuller stacks first,
+// then more charges left first (the tooltip's "N Charges" count).
 // Gear adds two keys so like pieces sit together: the equip slot ahead of
 // the class (kSlotOrder), and quality, best first, before the name.
 //
@@ -210,6 +211,7 @@ struct Entry {
     uint32_t family; // the item's own bag family (0 = fits anywhere)
     uint32_t itemClass, subClass, quality, count;
     uint32_t maxStack;
+    uint32_t charges; // abs(Item::SpellCharges): uses left on the first spell
     const char *name;
     uint8_t category;
     uint8_t slotRank; // SlotRank(m_inventoryType)
@@ -256,8 +258,10 @@ bool Precedes(const Entry &a, const Entry &b) {
     if (byName != 0)
         return byName < 0;
     if (a.count != b.count)
-        return a.count > b.count; // fuller stacks first
-    return a.itemID < b.itemID;   // total order, so the result is stable
+        return a.count > b.count;     // fuller stacks first
+    if (a.charges != b.charges)
+        return a.charges > b.charges; // more charges left first
+    return a.itemID < b.itemID;       // total order, so the result is stable
 }
 
 const uint8_t *ItemByGuid(uint64_t guid) {
@@ -621,6 +625,8 @@ bool Place(const int *bags, int bagCount, int mergesPending) {
                 Game::Read<uint32_t>(rec, Offsets::OFF_ITEMSTATS_INVENTORY_TYPE));
             e.count = StackCount(item);
             e.maxStack = Game::Read<uint32_t>(rec, Offsets::OFF_ITEMSTATS_STACKABLE);
+            const int32_t charges = Item::SpellCharges(item);
+            e.charges = static_cast<uint32_t>(charges < 0 ? -charges : charges);
             e.name = *reinterpret_cast<const char *const *>(
                 rec + Offsets::OFF_ITEMSTATS_NAME);
             e.category = CategoryFor(e.itemID, e.itemClass, e.quality);
@@ -703,6 +709,12 @@ bool Place(const int *bags, int bagCount, int mergesPending) {
     // whichever member already occupies it. The run is contiguous because
     // identical items agree on every key ahead of count.
     //
+    // An item that stacks to one cannot merge, so the server really swaps
+    // two of them, and the trade is only a saved packet. Those members
+    // trade only when their charges match. Otherwise the trade would undo
+    // the charges order: a mana oil with 3 charges left would stay ahead
+    // of a full one.
+    //
     // The trade ignores counts, so it can leave the partial stack ahead
     // of a full one. Each run remembers the cell its emptiest member was
     // planned into — the last of the run, since fuller stacks sort first
@@ -720,6 +732,8 @@ bool Place(const int *bags, int bagCount, int mergesPending) {
                     continue; // its own destination matching is just "home"
                 if (items[n].destSlot < 0)
                     continue; // unassigned; nothing to trade
+                if (items[m].maxStack <= 1 && items[n].charges != items[m].charges)
+                    continue; // a real swap; trading would lose the charges order
                 if (items[n].destBag == items[m].curBag &&
                     items[n].destSlot == items[m].curSlot) {
                     std::swap(items[m].destBag, items[n].destBag);

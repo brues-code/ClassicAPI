@@ -29,6 +29,13 @@ const uint8_t *ObjectFields(const uint8_t *cgItem);
 // ITEM_FIELD_STACK_COUNT; 0 for a null `cgItem` or a missing descriptor.
 uint32_t StackCount(const uint8_t *cgItem);
 
+// ITEM_FIELD_SPELL_CHARGES[0]: the charges left on the item's first spell,
+// the count the tooltip's ITEM_SPELL_CHARGES line shows (0x52d9c0 reads
+// `flds+0x28+4*slot`). Signed: negative means the item is used up when the
+// charges run out (a mana oil at 3 of 5 holds -3). 0 for a null `cgItem`,
+// a missing descriptor, or an item with no charges.
+int32_t SpellCharges(const uint8_t *cgItem);
+
 // ITEM_FIELD_FLAGS (`ITEM_FLAG_*`); 0 for a null `cgItem` or a missing
 // descriptor.
 uint32_t Flags(const uint8_t *cgItem);

@@ -31,6 +31,13 @@ uint32_t StackCount(const uint8_t *cgItem) {
     return *reinterpret_cast<const uint32_t *>(fields + Offsets::OFF_DESCRIPTOR_STACK_COUNT);
 }
 
+int32_t SpellCharges(const uint8_t *cgItem) {
+    const uint8_t *fields = ObjectFields(cgItem);
+    if (fields == nullptr)
+        return 0;
+    return *reinterpret_cast<const int32_t *>(fields + Offsets::OFF_DESCRIPTOR_SPELL_CHARGES_0);
+}
+
 uint32_t Flags(const uint8_t *cgItem) {
     const uint8_t *fields = ObjectFields(cgItem);
     if (fields == nullptr)

@@ -22,14 +22,10 @@
 namespace Item::Charges {
 
 int PushChargesForItem(void *L, const uint8_t *item) {
-    if (item == nullptr)
-        return 0;
-    auto *descriptor = Item::ObjectFields(item);
-    if (descriptor == nullptr)
+    if (Item::ObjectFields(item) == nullptr)
         return 0;
     const int32_t stack = static_cast<int32_t>(Item::StackCount(item));
-    const int32_t rawCharges = *reinterpret_cast<const int32_t *>(
-        descriptor + Offsets::OFF_DESCRIPTOR_SPELL_CHARGES_0);
+    const int32_t rawCharges = Item::SpellCharges(item);
     const int32_t usesPerItem = (rawCharges < 0) ? -rawCharges : 1;
     Game::Lua::PushNumber(L, static_cast<double>(stack * usesPerItem));
     return 1;

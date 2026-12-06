@@ -716,7 +716,8 @@ starting from the first slot:
 
 Junk fills from the last slot backward, so it collects away from
 everything else. Within each group, items sort by type, then subtype,
-then name, and fuller stacks come first.
+then name. Fuller stacks come first, and then items with more charges
+left, so a mana oil with 3 of 5 charges comes after the full ones.
 
 Weapons and armor also sort by the slot that they go into. Weapons come
 first: one-hand and two-hand, then ranged. Armor follows. Shields and
