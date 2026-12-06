@@ -751,6 +751,33 @@ Each event fires one time in a frame at most.
 - `DAMAGE_METER_CURRENT_SESSION_UPDATED` fires when a new session starts.
 - `DAMAGE_METER_RESET` fires when the sessions are cleared.
 
+## `ENCHANT_SPELL_SELECTED` / `UPDATE_SPELL_TARGET_ITEM_CONTEXT` events
+
+These events have no payload.
+
+- `UPDATE_SPELL_TARGET_ITEM_CONTEXT` fires when the spell that waits for an
+  item target changes. It also fires when such a spell starts to wait. It
+  fires again when the spell stops waiting, because you chose an item or
+  cancelled the spell. When this event fires, use
+  `C_Item.DoesItemMatchTargetEnchantingSpell` on your item buttons again.
+- `ENCHANT_SPELL_SELECTED` fires immediately after
+  `UPDATE_SPELL_TARGET_ITEM_CONTEXT` when the new spell is an enchant, an
+  oil, or a stone. Use it to open the bags or the character frame.
+
+Each event fires not more than one frame after the change.
+
+```lua
+local f = CreateFrame("Frame")
+f:RegisterEvent("ENCHANT_SPELL_SELECTED")
+f:RegisterEvent("UPDATE_SPELL_TARGET_ITEM_CONTEXT")
+f:SetScript("OnEvent", function()
+    if event == "ENCHANT_SPELL_SELECTED" then
+        -- open the bags
+    end
+    -- redraw the bag buttons
+end)
+```
+
 ## `EQUIPMENT_SETS_CHANGED` event
 
 Fires (with no payload) after any mutation: `Create`, `Save`,

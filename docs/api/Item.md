@@ -40,6 +40,32 @@ if C_Item.DoesItemExist({equipmentSlotIndex = INVSLOT_HEAD}) then ... end
 if C_Item.DoesItemExistByID(6948) then ... end
 ```
 
+## `C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)`
+
+Returns `true` when the enchant, oil, or stone that waits for you to choose
+an item can go on the item at `itemLocation`. The client uses the same rule
+when you click the item. The class, subclass, and inventory type of the item
+must agree with what the spell needs. A guild charter never agrees.
+
+The function returns `false` when no enchant waits for an item (see
+[`C_Spell.TargetSpellIsEnchanting`](Spell.md#c_spelltargetspellisenchanting--c_spellgettargetspellid)).
+It also returns `false` when no item is at the location. An argument that is
+not a location raises the error
+`Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)`.
+
+A `true` result does not promise that the enchant goes on the item. The
+server makes its own checks, and it can refuse the enchant.
+
+```lua
+-- Dim each backpack slot that the oil cannot go on:
+for slot = 1, C_Container.GetContainerNumSlots(0) do
+    local loc = ItemLocation:CreateFromBagAndSlot(0, slot)
+    if C_Item.DoesItemExist(loc) and not C_Item.DoesItemMatchTargetEnchantingSpell(loc) then
+        -- dim this button
+    end
+end
+```
+
 ## `C_Item.EquipItemByName(item [, dstSlot])`
 
 Equips `item`. With `dstSlot` (a 1-based character-pane slot, 1..19),

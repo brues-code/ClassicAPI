@@ -7134,6 +7134,12 @@ enum Offsets {
     ITEM_FLAG_CONJURED = 0x2,
     ITEM_FLAG_LOOTABLE = 0x10,
     ITEM_FLAG_WRAPPER = 0x200,
+    // A guild charter (tortoise-wow ItemPrototype.h ITEM_FLAG_CHARTER). The
+    // item click validator
+    // `FUN_SPELL_TARGET_ITEM` drops an enchant click on one silently
+    // (`0x495E07 test ah,0x20` on this word, read through `0x5DA2A0`), and the
+    // link builder skips its enchant field (`0x52AEAA`).
+    ITEM_FLAG_CHARTER = 0x2000,
 
     // `Spell.dbc` `Name[9]` field at record +0x1E0 (9-locale string
     // array, indexed by `[VAR_LOCALE_INDEX]`). Used by `GetItemSpell`
@@ -14363,6 +14369,15 @@ enum Offsets {
     // ENCHANT_ITEM / _TEMPORARY (enchants), and LEARN_SPELL (Turtle's custom
     // recipes, e.g. "Steel Plate Boots" = effect 36).
     OFF_SPELL_RECORD_EFFECT = 0xF4,                   // int32[3]
+    // The item a spell needs (columns 58-60), as the enchant leg of the item
+    // click validator `FUN_SPELL_TARGET_ITEM` reads them (`0x495E10` +0xEC,
+    // `0x495E22` +0xE8, `0x495E5A` +0xF0). Verified in Spell.dbc: Sharpen Blade
+    // 2828 = class 2, subclass mask 0x81C3, no type mask; Brilliant Mana Oil
+    // 25123 = class 2, subclass mask 0, inventory-type mask 0x622000 (weapon,
+    // two-hand, main hand, off hand); Enchant Boots 7867 = class 4, 0x1F, 0x100.
+    OFF_SPELL_RECORD_EQUIPPED_ITEM_CLASS = 0xE8,          // int32, ItemClass.dbc id
+    OFF_SPELL_RECORD_EQUIPPED_ITEM_SUBCLASS_MASK = 0xEC,  // uint32, 1 << subclass
+    OFF_SPELL_RECORD_EQUIPPED_ITEM_INV_TYPE_MASK = 0xF0,  // uint32, 1 << InventoryType
     SPELL_EFFECT_SCHOOL_DAMAGE = 2,                    // direct damage (verified vs server SpellDefines.h)
     SPELL_EFFECT_APPLY_AURA = 6,                       // EffectApplyAuraName[i] then names the aura type
     SPELL_EFFECT_PERSISTENT_AREA_AURA = 27,            // vmangos SpellDefines.h

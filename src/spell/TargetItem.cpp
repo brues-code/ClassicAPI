@@ -32,12 +32,29 @@
 // FUN_SPELL_TARGET_ITEM with suppress 0, so the enchant checks and the
 // replace-enchant confirm run as they do for a click. The protected-action
 // gate both newer clients test first has no 1.12 counterpart.
+//
+// The enchant item context: `C_Spell.TargetSpellIsEnchanting`,
+// `C_Spell.GetTargetSpellID`, `C_Item.DoesItemMatchTargetEnchantingSpell` and
+// the events ENCHANT_SPELL_SELECTED / UPDATE_SPELL_TARGET_ITEM_CONTEXT, which
+// `_forever_`'s ItemButtonUtil uses to dim the slots an oil or enchant cannot
+// take. 3.80.2 compiles all of it out (its TargetSpellIsEnchanting,
+// 0x140dcafc0, always pushes false; nothing loads the three event slots), so
+// the contract is `_forever_`'s and the match is 1.12's own: the enchant leg
+// of the item click validator `FUN_SPELL_TARGET_ITEM` (0x495D60), which this
+// file cannot call because it binds or reports as it checks. See
+// docs/notes/item-context-3802.md.
 
 #include "Game.h"
 #include "Offsets.h"
+#include "event/Custom.h"
 #include "item/Arg.h"
+#include "item/ID.h"
 #include "item/Location.h"
+#include "item/Record.h"
 #include "object/Resolve.h"
+#include "spell/Lookup.h"
+#include "spell/Placement.h"
+#include "tick/FrameTick.h"
 
 #include <cstdint>
 
@@ -48,6 +65,60 @@ namespace {
 bool WantsItem() {
     using Fn = bool(__cdecl *)();
     return reinterpret_cast<Fn>(Offsets::FUN_SPELL_TARGET_WANTS_ITEM)();
+}
+
+// The spell waiting for a target, 0 when none is.
+int TargetSpellID() {
+    return Spell::Placement::IsActive() ? Game::Read<int>(Offsets::VAR_PENDING_CAST_SPELL) : 0;
+}
+
+// The validator runs its enchant checks for an ENCHANT_ITEM (53) or
+// ENCHANT_ITEM_TEMPORARY (54) effect, and only once the spell wants an item.
+// Returns the record of that spell, or nullptr.
+const uint8_t *EnchantingRecord() {
+    if (!WantsItem())
+        return nullptr;
+    const uint8_t *rec = Spell::Lookup::RecordForID(TargetSpellID());
+    if (rec == nullptr)
+        return nullptr;
+    if (!Spell::Lookup::HasEffect(rec, Offsets::SPELL_EFFECT_ENCHANT_ITEM) &&
+        !Spell::Lookup::HasEffect(rec, Offsets::SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY))
+        return nullptr;
+    return rec;
+}
+
+// The validator's enchant checks, as `0x495DF7`..`0x495E6E` make them: a
+// charter is refused; a subclass mask needs the item's class to equal the
+// spell's and its subclass bit in the mask; an inventory-type mask needs the
+// item's type bit. The engine reads the item through GetItemClass /
+// GetItemSubClass / GetItemInventoryType (0x5D9F30 / 0x5D9F90 / 0x5D9FF0) and
+// the flags thunk 0x5DA2A0, each a passive lookup of the item's cached record
+// that answers 0 when the record is missing; PeekRecord is that lookup. The
+// checks do not depend on which effect triggered them, so one pass covers a
+// spell with two enchant effects.
+bool ItemMatches(const uint8_t *spellRec, const uint8_t *item) {
+    const uint8_t *itemRec = Item::PeekRecord(static_cast<uint32_t>(Item::ID::FromCGItem(item)));
+    auto field = [itemRec](int off) {
+        return itemRec != nullptr ? Game::Read<uint32_t>(itemRec, off) : 0u;
+    };
+    if ((field(Offsets::OFF_ITEMSTATS_FLAGS) & Offsets::ITEM_FLAG_CHARTER) != 0)
+        return false;
+    const uint32_t subMask =
+        Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_SUBCLASS_MASK);
+    if (subMask != 0) {
+        const uint32_t cls =
+            Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_CLASS);
+        if (field(Offsets::OFF_ITEMSTATS_CLASS) != cls)
+            return false;
+        if ((subMask & (1u << (field(Offsets::OFF_ITEMSTATS_SUBCLASS) & 0x1F))) == 0)
+            return false;
+    }
+    const uint32_t invMask =
+        Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_INV_TYPE_MASK);
+    if (invMask != 0 &&
+        (invMask & (1u << (field(Offsets::OFF_ITEMSTATS_INVENTORY_TYPE) & 0x1F))) == 0)
+        return false;
+    return true;
 }
 
 void TargetItem(const uint8_t *item) {
@@ -76,6 +147,66 @@ int __fastcall Script_SpellTargetItem(void *L) {
     return 0;
 }
 
+int __fastcall Script_TargetSpellIsEnchanting(void *L) {
+    Game::Lua::PushBool(L, EnchantingRecord() != nullptr);
+    return 1;
+}
+
+int __fastcall Script_GetTargetSpellID(void *L) {
+    Game::Lua::PushNumber(L, TargetSpellID());
+    return 1;
+}
+
+int __fastcall Script_DoesItemMatchTargetEnchantingSpell(void *L) {
+    if (!Item::Location::IsLocationArg(L, 1)) {
+        Game::Lua::Error(L, "Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)");
+        return 0;
+    }
+    const uint8_t *spellRec = EnchantingRecord();
+    const uint8_t *item = spellRec != nullptr ? Item::Location::Resolve(L, 1) : nullptr;
+    Game::Lua::PushBool(L, item != nullptr && ItemMatches(spellRec, item));
+    return 1;
+}
+
+// --- Events -----------------------------------------------------------------
+//
+// 1.12 raises nothing when a spell starts or stops waiting for an item: the
+// arm (0x6E5250) fires CURRENT_SPELL_CAST_CHANGED, but the cancel (0x6E4940)
+// and the binder (0x6E5B40) clear the targeting word without an event. So
+// the word is read once a frame, as PollReticle reads it, after the strata
+// walk. UPDATE_SPELL_TARGET_ITEM_CONTEXT fires whenever the spell waiting for
+// an item changes, including to none; ENCHANT_SPELL_SELECTED follows when the
+// new one is an enchant.
+
+const Game::Doc::Event kSelectedDoc{"Spell",
+    "Fires when you use an enchant, oil or stone and it waits for you to choose the item.", {}};
+const Game::Doc::Event kContextDoc{"Spell",
+    "Fires when the spell waiting for an item target changes, starts or ends. Check which items it can take again.",
+    {}};
+const Event::Custom::AutoReserve kSelected{"ENCHANT_SPELL_SELECTED", &kSelectedDoc};
+const Event::Custom::AutoReserve kContext{"UPDATE_SPELL_TARGET_ITEM_CONTEXT", &kContextDoc};
+
+int s_itemSpell = 0; // the spell last seen waiting for an item, 0 = none
+
+void PollItemTarget() {
+    // While the word is set the pending spell can read 0 for a frame
+    // (PollReticle's note); that frame is not a change.
+    int spellID = 0;
+    if (WantsItem()) {
+        spellID = TargetSpellID();
+        if (spellID == 0)
+            return;
+    }
+    if (spellID == s_itemSpell)
+        return;
+    s_itemSpell = spellID;
+    Event::Custom::Fire(kContext.Slot(), "");
+    if (EnchantingRecord() != nullptr)
+        Event::Custom::Fire(kSelected.Slot(), "");
+}
+
+const Tick::FrameTick::AutoSubscribe _tick{&PollItemTarget};
+
 // --- Documentation ----------------------------------------------------------
 
 const Game::Doc::Field kCanTargetRets[] = {
@@ -94,6 +225,31 @@ const Game::Doc::Function kSpellTargetItem{
     "Casts the spell waiting for a target on an item you carry.",
     kTargetArgs, {}, "SpellGlobals"};
 
+const Game::Doc::Field kIsEnchantingRets[] = {
+    Game::Doc::Req("isEnchanting", "bool",
+                   "True while an enchant, oil or stone waits for you to choose an item."),
+};
+const Game::Doc::Function kTargetSpellIsEnchanting{
+    "Returns whether the spell waiting for a target puts an enchantment on an item.",
+    {}, kIsEnchantingRets};
+
+const Game::Doc::Field kTargetSpellIDRets[] = {
+    Game::Doc::Req("spellID", "number", "0 when no spell waits for a target."),
+};
+const Game::Doc::Function kGetTargetSpellID{
+    "Returns the spell that waits for you to choose a target.", {}, kTargetSpellIDRets};
+
+const Game::Doc::Field kMatchArgs[] = {
+    Game::Doc::Req("itemLoc", "ItemLocation", "An item location or an item GUID."),
+};
+const Game::Doc::Field kMatchRets[] = {
+    Game::Doc::Req("matchesTargetEnchantingSpell", "bool",
+                   "False when no enchant waits for an item, or the location names no item."),
+};
+const Game::Doc::Function kDoesItemMatchTargetEnchantingSpell{
+    "Returns whether the enchant, oil or stone waiting for an item can be put on this item.",
+    kMatchArgs, kMatchRets};
+
 } // namespace
 
 static void RegisterLuaFunctions() {
@@ -101,6 +257,13 @@ static void RegisterLuaFunctions() {
                                       &kSpellCanTargetItem);
     Game::Lua::RegisterGlobalFunction("SpellTargetItem", &Script_SpellTargetItem,
                                       &kSpellTargetItem);
+    Game::Lua::RegisterTableFunction("C_Spell", "TargetSpellIsEnchanting",
+                                     &Script_TargetSpellIsEnchanting, &kTargetSpellIsEnchanting);
+    Game::Lua::RegisterTableFunction("C_Spell", "GetTargetSpellID", &Script_GetTargetSpellID,
+                                     &kGetTargetSpellID);
+    Game::Lua::RegisterTableFunction("C_Item", "DoesItemMatchTargetEnchantingSpell",
+                                     &Script_DoesItemMatchTargetEnchantingSpell,
+                                     &kDoesItemMatchTargetEnchantingSpell);
 }
 
 static const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

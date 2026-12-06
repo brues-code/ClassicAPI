@@ -1552,6 +1552,29 @@ SpellCanTargetItem()                                  -- true
 SpellTargetItem(GetInventoryItemLink("player", 16))   -- enchant the main-hand weapon
 ```
 
+## `C_Spell.TargetSpellIsEnchanting()` / `C_Spell.GetTargetSpellID()`
+
+`C_Spell.TargetSpellIsEnchanting()` returns `true` while an enchant, a weapon
+oil, or a sharpening stone waits for you to choose the item. It returns
+`false` when no spell waits for a target. It also returns `false` when the
+spell that waits is not an enchant, for example Disenchant or Pick Lock.
+
+`C_Spell.GetTargetSpellID()` returns the spell ID of the spell that waits for
+you to choose a target. The target can be of any kind. When no spell waits,
+the function returns `0`.
+
+Use these functions with
+[`C_Item.DoesItemMatchTargetEnchantingSpell`](Item.md#c_itemdoesitemmatchtargetenchantingspellitemlocation)
+and the
+[`ENCHANT_SPELL_SELECTED` / `UPDATE_SPELL_TARGET_ITEM_CONTEXT` events](Events.md#enchant_spell_selected--update_spell_target_item_context-events).
+Together, they show which items an enchant can go on.
+
+```lua
+-- After you use a Brilliant Mana Oil:
+C_Spell.TargetSpellIsEnchanting()   -- true
+C_Spell.GetTargetSpellID()          -- 25123
+```
+
 ## `C_Spell.CancelSpellByID(spellID)` / `CancelSpellByName(name)`
 
 Cancel a buff on the player by spellID or by spell name. Both are

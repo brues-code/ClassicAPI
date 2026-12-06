@@ -60,6 +60,7 @@ Util\ObjectCache.lua
 Util\SpellBookItemLocation.lua
 Util\ItemUtil.lua
 Util\ContainerFrame.lua
+Util\CharacterFrame.lua
 Util\AddOnCompat.lua
 Util\AddOnUtil.lua
 Util\FunctionUtil.lua
