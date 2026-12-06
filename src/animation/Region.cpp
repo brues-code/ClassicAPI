@@ -52,7 +52,9 @@
 // engine's region color (FUN_REGION_GET_COLOR / FUN_REGION_SET_COLOR).
 // The groups update from a co-hook of CSimpleFrame::OnFrameUpdate, which the
 // engine calls for every shown frame after OnUpdate, so a hidden frame's
-// groups wait, as in 4.3.4. Groups die with their frame (Frame::Destruction).
+// groups wait, as in 4.3.4. Only the frames that something plays on, or on
+// one of their regions, do that work (g_frameWork). Groups die with their
+// frame (Frame::Destruction).
 
 #include "animation/Region.h"
 
@@ -69,6 +71,7 @@
 #include "texture/CornerStore.h"
 #include "texture/Line.h"
 #include "texture/Transform.h"
+#include "tick/FrameTick.h"
 #include "xml/Anchors.h"
 
 #include <algorithm>
@@ -113,9 +116,19 @@ std::unordered_map<void *, AnimData> g_data;
 // Font strings whose rotation or scale an update reset: checked against what
 // they were baked with once the update has run.
 std::vector<void *> g_touchedStrings;
-// Regions (not frames) with groups: their frame's update has to look at its
-// regions.
-int g_regionsWithGroups = 0;
+// Frames and regions with a playing group (State::playing not empty).
+std::vector<void *> g_playingObjects;
+// What a frame's update runs: its own groups, and the groups of its regions.
+// Built from g_playingObjects at the head of every frame pass, through each
+// region's parent at that moment: Lua SetParent moves a texture or font string
+// to another frame's region list (0x007733D0 -> 0x0077FD10), so an entry kept
+// from when the group started could name the wrong frame. A group that starts
+// during the pass is added at once; one that ends stays until the next build.
+struct FrameWork {
+    bool own = false;
+    bool regions = false;
+};
+std::unordered_map<void *, FrameWork> g_frameWork;
 
 using FrameUpdate_t = void(__fastcall *)(void *frame, void *edx, float elapsed);
 using SetFrameAlpha_t = void(__fastcall *)(void *frame, void *edx, uint32_t alpha);
@@ -334,15 +347,46 @@ void UpdateGroups(void *region, float elapsed) {
         group->OnUpdate(elapsed);
 }
 
+void AddFrameWork(void *object) {
+    if (IsFrame(object))
+        g_frameWork[object].own = true;
+    else if (void *parent = ParentOf(object))
+        g_frameWork[parent].regions = true;
+}
+
+void BuildFrameWork() {
+    g_frameWork.clear();
+    for (void *object : g_playingObjects)
+        AddFrameWork(object);
+}
+
+const Tick::FrameTick::AutoSubscribeBefore _frameWorkBuild{&BuildFrameWork};
+
+void ForgetPlaying(void *object) {
+    g_playingObjects.erase(std::remove(g_playingObjects.begin(), g_playingObjects.end(), object),
+                           g_playingObjects.end());
+}
+
+// The engine calls this for every shown frame, once per frame: only a frame
+// with something playing on it or its regions does more than one lookup.
 void __fastcall FrameUpdate_h(void *frame, void *edx, float elapsed) {
     g_origFrameUpdate(frame, edx, elapsed);
-    if (g_states.empty())
+    if (!g_frameWork.empty()) {
+        const auto it = g_frameWork.find(frame);
+        if (it != g_frameWork.end()) {
+            // A copy: a group starting in this update can add to the map.
+            const FrameWork work = it->second;
+            if (work.own)
+                UpdateGroups(frame, elapsed);
+            if (work.regions)
+                Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST,
+                                             [elapsed](void *region) { UpdateGroups(region, elapsed); });
+        }
+    }
+    // The font strings this update, or a Play outside one, turned or scaled,
+    // or put back.
+    if (g_touchedStrings.empty())
         return;
-    UpdateGroups(frame, elapsed);
-    if (g_regionsWithGroups > 0)
-        Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST,
-                                     [elapsed](void *region) { UpdateGroups(region, elapsed); });
-    // The font strings this update turned or scaled, or put back.
     for (void *fontString : g_touchedStrings)
         if (const AnimData *data = DataOf(fontString))
             RebakeIfChanged(fontString, *data);
@@ -418,8 +462,8 @@ const Game::HookAutoRegister _fontStringSizeHook{Offsets::FUN_FONTSTRING_ON_FRAM
 void DestroyGroupsOf(void *region) {
     const auto it = g_states.find(region);
     if (it != g_states.end()) {
-        if (!it->second.groups.empty() && !IsFrame(region))
-            --g_regionsWithGroups;
+        if (!it->second.playing.empty())
+            ForgetPlaying(region);
         const std::vector<Group *> groups = std::move(it->second.groups);
         g_states.erase(it);
         for (Group *group : groups)
@@ -435,6 +479,7 @@ void OnFrameDestroyed(void *frame) {
         return;
     Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [](void *region) { DestroyGroupsOf(region); });
     DestroyGroupsOf(frame);
+    g_frameWork.erase(frame);
 }
 
 const Frame::Destruction::AutoSubscribe _destructionSub{&OnFrameDestroyed};
@@ -449,7 +494,8 @@ void DropLeftovers() {
     Object::s_detached = false;
     g_states.clear();
     g_data.clear();
-    g_regionsWithGroups = 0;
+    g_playingObjects.clear();
+    g_frameWork.clear();
 }
 
 // ---- Region methods (CScriptRegion_Scripts.cpp) -------------------------------------------
@@ -565,12 +611,7 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 // ---- The CScriptRegion animation members ---------------------------------------------
 
-void RegisterGroup(void *region, Group *group) {
-    State &state = g_states[region];
-    if (state.groups.empty() && !IsFrame(region))
-        ++g_regionsWithGroups;
-    state.groups.push_back(group);
-}
+void RegisterGroup(void *region, Group *group) { g_states[region].groups.push_back(group); }
 
 void NotifyBegin(void *region, Group *group) {
     if (group == nullptr)
@@ -581,6 +622,10 @@ void NotifyBegin(void *region, Group *group) {
     const bool position = !(data != nullptr && data->hasPosition) && group->HasPositionAnim();
     const bool texCoords = !(data != nullptr && data->hasTexCoords) && group->HasTexCoordAnim();
     AnimActivated(region, alpha, position, texCoords);
+    if (state.playing.empty()) {
+        g_playingObjects.push_back(region);
+        AddFrameWork(region);
+    }
     state.playing.push_back(group);
 }
 
@@ -588,7 +633,10 @@ void NotifyEnd(void *region, Group *group) {
     State *state = Find(region);
     if (group == nullptr || state == nullptr)
         return;
+    const bool wasPlaying = !state->playing.empty();
     state->playing.erase(std::remove(state->playing.begin(), state->playing.end(), group), state->playing.end());
+    if (wasPlaying && state->playing.empty())
+        ForgetPlaying(region);
     const AnimData *data = DataOf(region);
     const bool alpha = data != nullptr && data->hasAlpha &&
                        !HasActiveAnim(region, [](const Group *g) { return g->HasAlphaAnim(); });
