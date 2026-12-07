@@ -14359,6 +14359,10 @@ enum Offsets {
     OFF_SPELL_RECORD_EFFECT_MECHANIC = 0x13C,         // int32[3]
     // EffectItemType[3] (column 103): the item a CREATE_ITEM effect makes.
     // Verified on recipes 2660 / 3275 / 2963 → items 2862 / 1251 / 2996.
+    // On an aura effect the same column is the affect mask: the
+    // SpellFamilyFlags bits of the spells the aura acts on (the server's
+    // GetSpellAffectMask falls back to it). Verified: Improved Scorch 11095
+    // holds 0x12, which overlaps Scorch 2948's flags 0x40000010.
     OFF_SPELL_RECORD_EFFECT_ITEM_TYPE = 0x19C,        // int32[3]
     SPELL_RECORD_EFFECT_COUNT = 3,
 
@@ -14718,6 +14722,12 @@ enum Offsets {
     SPELL_AURA_STATE_IMMUNITY = 38,
     SPELL_AURA_SCHOOL_IMMUNITY = 39,
     SPELL_AURA_MECHANIC_IMMUNITY = 77,
+    // A talent passive that makes its caster's affected spells cast
+    // EffectTriggerSpell[i] on each unit they hit, at a chance of the effect's
+    // amount (tortoise-wow Spell::HandleAddTargetTriggerAuras). Spell.dbc has
+    // 126 such effects: Improved Scorch 11095 → Fire Vulnerability 22959,
+    // Shadow Weaving 15257 → 15258, Frostbite 11071 → 12494.
+    SPELL_AURA_ADD_TARGET_TRIGGER = 109,
 
     // SMSG_SPELL_COOLDOWN (0x134) handler, registered by the spell-opcode
     // boot registrar FUN_006e7150 exactly like the failure/channel handlers

@@ -99,7 +99,6 @@ Util\UIParent.lua
 Util\ActionButton.lua
 Util\Cooldown.lua
 Util\WorldMap.lua
-Util\AuraDurationModifiers.lua
 Util\AuraUtil.lua
 Util\SecureUnitMenu.lua
 Util\UnitPopupRaidTargets.lua

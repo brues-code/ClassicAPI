@@ -146,6 +146,9 @@ struct Entry {
     int16_t slot;          // absolute descriptor slot, SLOT_UNBOUND until bound
     int8_t kind;           // Kind; descriptor-slot-derived, KIND_UNKNOWN if only seen via SpellGo
     bool used;
+    // The caster came from a triggered-aura arm, not a SPELL_GO, so the next
+    // application decides it again (see StoreFromApplication).
+    bool casterFromArm;
 };
 
 // Sized for the realistic worst case: a fully raid-buffed 40-man plus its
@@ -192,13 +195,18 @@ constexpr uint32_t kEvictGraceMs = 2000;
 // manager — non-throwing, returns null when the unit isn't loaded / is out of
 // range — so an out-of-range or stealthed unit reports false and its
 // fallback-only entry stays timer-reclaimable exactly as before.
+// The unit or player object for `guid` in view, or nullptr.
+const uint8_t *UnitInView(uint64_t guid) {
+    constexpr int kUnitOrPlayerMask =
+        (1 << Offsets::OBJECT_TYPE_UNIT) | (1 << Offsets::OBJECT_TYPE_PLAYER);
+    return static_cast<const uint8_t *>(
+        Object::ByGuid(kUnitOrPlayerMask, guid, nullptr, 0));
+}
+
 bool DescriptorListsAura(uint64_t guid, uint32_t spellId) {
     if (guid == 0 || spellId == 0)
         return false;
-    constexpr int kUnitOrPlayerMask =
-        (1 << Offsets::OBJECT_TYPE_UNIT) | (1 << Offsets::OBJECT_TYPE_PLAYER);
-    const auto *unit = static_cast<const uint8_t *>(
-        Object::ByGuid(kUnitOrPlayerMask, guid, nullptr, 0));
+    const uint8_t *unit = UnitInView(guid);
     if (unit == nullptr)
         return false;
     const auto *desc = Object::Fields(unit);
@@ -404,6 +412,7 @@ void StoreFromCast(uint64_t targetGuid, uint32_t spellId, uint64_t casterGuid,
     }
     e->stampMs = now; // refresh EvictAbsent grace on any touch
     e->casterGuid = casterGuid;
+    e->casterFromArm = false;
     e->expirationMs = expirationMs;
     e->durationMs = durationMs;
     // An in-place recast refresh changes no descriptor field, so the engine
@@ -424,9 +433,20 @@ void StoreFromCast(uint64_t targetGuid, uint32_t spellId, uint64_t casterGuid,
 //
 // `slot` is SLOT_UNBOUND for the out-of-range group-array path, which has no
 // descriptor at all; there the only available identity is `(target, spell)`.
+//
+// `casterFromArm` says `casterGuid` came from a triggered-aura arm. Such an
+// aura has no SPELL_GO of its own, so each application is the only word on who
+// holds it: an entry whose caster an arm decided is decided again by the next
+// application, and one with no arm behind it clears the caster. This matters
+// because the server keeps ONE holder of such an aura per target (Fire
+// Vulnerability and Shadow Weaving lack SPELL_ATTR_EX3_DOT_STACKING_RULE, so
+// tortoise-wow Unit::AddSpellAuraHolder removes the old caster's holder). A
+// second mage's proc replaces ours in the same slot, and the client sees only
+// a stack count change.
 void StoreFromApplication(uint64_t targetGuid, uint32_t spellId,
                           uint64_t casterGuid, uint32_t expirationMs,
-                          uint32_t durationMs, int slot, int8_t kind) {
+                          uint32_t durationMs, int slot, int8_t kind,
+                          bool casterFromArm) {
     if (targetGuid == 0 || spellId == 0)
         return;
     const uint32_t now = NowMs();
@@ -443,7 +463,7 @@ void StoreFromApplication(uint64_t targetGuid, uint32_t spellId,
     if (e == nullptr) {
         e = Claim(now);
         *e = {targetGuid, casterGuid, spellId, expirationMs, durationMs, now,
-              static_cast<int16_t>(slot), kind, true};
+              static_cast<int16_t>(slot), kind, true, casterFromArm};
         ConsumePendingMods(*e, now);
         return;
     }
@@ -461,10 +481,11 @@ void StoreFromApplication(uint64_t targetGuid, uint32_t spellId,
     // adopts the entry, which makes the ownership guard below keep the edited
     // value instead of the application's base-duration guess.
     ConsumePendingMods(*e, now);
-    if (e->casterGuid != 0)
+    if (e->casterGuid != 0 && !e->casterFromArm)
         return; // SpellGo owns this entry; keep its caster + talented timing
-    if (casterGuid != 0)
+    if (casterGuid != 0 || e->casterFromArm)
         e->casterGuid = casterGuid;
+    e->casterFromArm = casterFromArm;
     e->expirationMs = expirationMs;
     e->durationMs = durationMs;
 }
@@ -505,7 +526,7 @@ void StampGroupGuess(uint64_t guid, uint16_t spellId, int8_t kind, uint32_t now)
     if (base == 0)
         return;
     StoreFromApplication(guid, spellId, /*casterGuid*/ 0, now + base, base,
-                         SLOT_UNBOUND, kind);
+                         SLOT_UNBOUND, kind, /*casterFromArm*/ false);
 }
 
 // Evict the entry for an aura the engine reports gone, identified by the
@@ -537,7 +558,7 @@ void Evict(uint64_t targetGuid, uint32_t spellId, int slot) {
 // but we DO see the TRIGGERING cast's SMSG_SPELL_GO, so we mirror the
 // server's edit on the cached entry. Rules are registered two ways: the
 // family/school-matched form from Lua (`RegisterAuraDurationModifierByTrigger`,
-// e.g. Shadow Weaving), and the exact-spellID form from C++ (`AddDurationMod`),
+// for addons), and the exact-spellID form from C++ (`AddDurationMod`),
 // which src/turtle uses for the server's built-in mods. Turtle examples
 // (registered in src/turtle/DurationMods.cpp):
 //   Conflagrate  -> Immolate:    reduce 3s   (Immolate keeps ticking, -3s)
@@ -611,7 +632,7 @@ bool AffectedMatches(const uint8_t *rec, const DurationMod &m) {
 // A rule's trigger matches either by exact spellID, or (triggerSpellId == 0)
 // by the cast spell's SpellFamilyName + school index — one rule then covers
 // every rank / server-added spell of a class's school (e.g. any priest
-// shadow-school cast, for Shadow Weaving). triggerSchool < 0 = any school.
+// shadow-school cast). triggerSchool < 0 = any school.
 bool TriggerMatches(const DurationMod &m, uint32_t triggerSpellId,
                     const uint8_t *triggerRec) {
     if (m.triggerSpellId != 0)
@@ -924,9 +945,7 @@ int OpFromString(const char *s) {
 // trigger is matched by SpellFamilyName + school index instead of an exact
 // spellID — one rule covers every rank / server-added spell of a class's
 // school. triggerSchool < 0 = any school. requiredSpellID gates the rule on
-// the player knowing that spell (see DurationMod::gateSpellId). E.g. Shadow
-// Weaving: priest (6) shadow-school (5) casts refresh the target's Shadow
-// Vulnerability while the player has rank 5 (15334).
+// the player knowing that spell (see DurationMod::gateSpellId).
 int __fastcall Script_RegisterAuraDurationModifierByTrigger(void *L) {
     if (!Game::Lua::IsNumber(L, 1) || !Game::Lua::IsNumber(L, 2) ||
         !Game::Lua::IsNumber(L, 3) || !Game::Lua::IsNumber(L, 4) ||
@@ -1590,6 +1609,120 @@ void ApplyTriggeredAuras(uint64_t caster, uint32_t spellId, const uint8_t *rec,
     }
 }
 
+// ---- Target-trigger auras (SPELL_AURA_ADD_TARGET_TRIGGER) -----------------
+//
+// A talent passive with aura 109 makes the server cast EffectTriggerSpell[i]
+// on each unit its holder's affected spells hit (tortoise-wow
+// Spell::HandleAddTargetTriggerAuras): Improved Scorch → Fire Vulnerability
+// 22959, Shadow Weaving → 15258. The triggered cast has no SpellVisual, so
+// Spell::IsNeedSendToClient drops its SMSG_SPELL_GO and the aura is seated
+// caster-less by OnAuraAdded. The affected spell's SPELL_GO is visible, so
+// this mirrors the server's walk for the local player: each known talent
+// effect whose affect mask fits the cast arms the hit units, and the
+// application that follows consumes the arm through the triggered-aura arms
+// above.
+//
+// The server's check, Aura::isAffectedOnSpell: same SpellFamilyName as the
+// talent, and family flags that overlap the effect's affect mask (the server's
+// spell_affect table may override the DBC mask; the client sees only the
+// DBC). The chance roll is the server's; an arm only says the aura MAY come.
+// A proc that does not roll leaves the arm to time out, and another caster's
+// copy landing in that window would take it.
+//
+// Local player only: another player's talents are not client-knowable. The
+// known-spell walk costs one compare per 32 spell IDs, once per player cast.
+//
+// A talent effect whose chance is 100% (Improved Scorch 3/3, Shadow Weaving
+// 5/5) is no roll: the server casts the aura on every hit unit. On a unit
+// that already holds the player's copy, that cast refreshes it — both the
+// Refresh and the stack paths of Unit::AddSpellAuraHolder reset the holder to
+// its full duration. Below max stacks the stack change also reaches the
+// client, but at max stacks (or on an aura that does not stack) nothing
+// does, so the refresh is mirrored here. No arm is left then: no application
+// of ours will follow, and a waiting arm would give the player another
+// caster's copy that lands in the window.
+void RefreshCertainTrigger(uint64_t victim, uint32_t auraId,
+                           const uint8_t *auraRec, uint64_t player,
+                           uint32_t now, bool *atMax) {
+    *atMax = false;
+    Entry *mine = FindByCaster(victim, auraId, player);
+    if (mine == nullptr || mine->slot < 0)
+        return;
+    const uint8_t *unit = UnitInView(victim);
+    if (unit == nullptr || Aura::Data::ReadSpellID(unit, mine->slot) != auraId)
+        return;
+    const uint32_t durationMs = SpellDurationMs(auraRec, /*casterIsPlayer*/ true);
+    if (durationMs == 0)
+        return;
+    mine->durationMs = durationMs;
+    mine->expirationMs = now + durationMs;
+    mine->stampMs = now;
+    SignalEntryRefreshed(*mine);
+    const int maxStacks = static_cast<int>(*reinterpret_cast<const uint32_t *>(
+        auraRec + Offsets::OFF_SPELL_RECORD_STACK_AMOUNT));
+    *atMax = maxStacks <= 1 ||
+             Aura::Data::ReadStacks(unit, mine->slot) >= maxStacks;
+}
+
+// The talent effect's chance: the server's CalculateSpellDamage of it, which
+// for a talent rank is BasePoints + BaseDice. -1 when it is a die roll.
+int32_t TriggerChance(const uint8_t *talent, int i) {
+    const auto *dieSides = reinterpret_cast<const int32_t *>(
+        talent + Offsets::OFF_SPELL_RECORD_EFFECT_DIE_SIDES);
+    if (dieSides[i] > 1)
+        return -1;
+    return reinterpret_cast<const int32_t *>(
+               talent + Offsets::OFF_SPELL_RECORD_EFFECT_BASE_POINTS)[i] +
+           reinterpret_cast<const int32_t *>(
+               talent + Offsets::OFF_SPELL_RECORD_EFFECT_BASE_DICE)[i];
+}
+
+void ArmTargetTriggers(const uint8_t *rec, const uint64_t *targets,
+                       int numTargets) {
+    if (rec == nullptr || numTargets <= 0)
+        return;
+    const uint64_t player = Unit::Identity::PlayerGuid();
+    const uint32_t now = NowMs();
+    Spell::Known::ForEach([&](uint32_t knownId) {
+        const uint8_t *talent =
+            Spell::Lookup::RecordForID(static_cast<int>(knownId));
+        if (talent == nullptr)
+            return true;
+        const auto *effects = reinterpret_cast<const int32_t *>(
+            talent + Offsets::OFF_SPELL_RECORD_EFFECT);
+        const auto *auras = reinterpret_cast<const int32_t *>(
+            talent + Offsets::OFF_SPELL_RECORD_EFFECT_APPLY_AURA_NAME);
+        const auto *masks = reinterpret_cast<const uint32_t *>(
+            talent + Offsets::OFF_SPELL_RECORD_EFFECT_ITEM_TYPE);
+        const auto *triggered = reinterpret_cast<const int32_t *>(
+            talent + Offsets::OFF_SPELL_RECORD_EFFECT_TRIGGER_SPELL);
+        const uint32_t family = *reinterpret_cast<const uint32_t *>(
+            talent + Offsets::OFF_SPELL_RECORD_FAMILY_NAME);
+        for (int i = 0; i < Offsets::SPELL_RECORD_EFFECT_COUNT; ++i) {
+            if (effects[i] != Offsets::SPELL_EFFECT_APPLY_AURA ||
+                auras[i] != Offsets::SPELL_AURA_ADD_TARGET_TRIGGER ||
+                triggered[i] <= 0)
+                continue;
+            if (!Spell::Lookup::IsFitToFamily(rec, family, masks[i]))
+                continue;
+            const uint8_t *auraRec = Spell::Lookup::RecordForID(triggered[i]);
+            if (!SpellAppliesAura(auraRec))
+                continue;
+            const auto auraId = static_cast<uint32_t>(triggered[i]);
+            const bool certain = TriggerChance(talent, i) >= 100;
+            for (int t = 0; t < numTargets; ++t) {
+                bool atMax = false;
+                if (certain)
+                    RefreshCertainTrigger(targets[t], auraId, auraRec, player,
+                                          now, &atMax);
+                if (!atMax)
+                    ArmTriggeredAura(targets[t], auraId, player, now);
+            }
+        }
+        return true;
+    });
+}
+
 // The self-contained SPELL_GO processing (succeeded events, server-side
 // duration edits, aura-source caching). None of it reads engine descriptor
 // state, so it's order-independent of the engine's own SPELL_GO handler —
@@ -1638,6 +1771,12 @@ void HandleSpellGo(uint64_t caster, uint32_t spellId, const uint64_t *targets,
     if (g_trigAppCount != 0 && caster == Unit::Identity::PlayerGuid())
         for (int i = 0; i < numTargets; ++i)
             ArmTriggeredApplications(targets[i], spellId, rec);
+
+    // Target-trigger talents (Improved Scorch → Fire Vulnerability): the
+    // player's hit units may get the talent's aura, cast with no SPELL_GO.
+    // Before the aura gate — Scorch applies no aura of its own.
+    if (caster == Unit::Identity::PlayerGuid())
+        ArmTargetTriggers(rec, targets, numTargets);
 
     // The units this cast's auras land on: the hit list, or the caster itself
     // when the packet carries none (self-cast with a caster-implicit target).
@@ -1738,12 +1877,15 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
                 durationMs = 1;
         }
     }
-    // A triggered-aura arm (Pounce → Pounce Bleed): the server cast this aura
-    // off a trigger whose SPELL_GO named the caster, and this application is
-    // the proof it landed. Target-scoped, so it goes before the spell-scoped
-    // recent-cast window below, for the same reason as the nettle arm.
+    // A triggered-aura arm (Pounce → Pounce Bleed, Scorch → Fire
+    // Vulnerability): the server cast this aura off a trigger whose SPELL_GO
+    // named the caster, and this application is the proof it landed.
+    // Target-scoped, so it goes before the spell-scoped recent-cast window
+    // below, for the same reason as the nettle arm.
+    bool casterFromArm = false;
     if (caster == 0) {
         caster = ConsumeTriggeredAura(unitGuid, spellId, NowMs());
+        casterFromArm = caster != 0;
         if (caster != 0)
             durationMs =
                 SpellDurationMs(rec, caster == Unit::Identity::PlayerGuid());
@@ -1770,7 +1912,7 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
     }
     const uint32_t expirationMs = durationMs > 0 ? NowMs() + durationMs : 0;
     StoreFromApplication(unitGuid, spellId, caster, expirationMs, durationMs,
-                         slot, KindForSlot(unit, slot));
+                         slot, KindForSlot(unit, slot), casterFromArm);
 }
 
 // Bump the player-stat-inputs signal when an aura change hits the LOCAL

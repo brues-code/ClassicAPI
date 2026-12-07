@@ -92,6 +92,13 @@ by target and spell ID:
 - An aura that appears without a cast (proc and triggered auras such as
   Shadow Weaving) gets an expiration of now + base duration, with no
   caster.
+- Some of your talents cast an aura on each unit that your spell hits.
+  Improved Scorch gives Fire Vulnerability, and Shadow Weaving gives Shadow
+  Vulnerability. When such an aura appears after your spell, you are its
+  caster. Thus `sourceUnit` is `"player"`, and the aura matches the `PLAYER`
+  filter. When the copy of another player replaces your copy, the caster
+  becomes unknown again. The talents of other players are not visible, so
+  their copies have no caster.
 - When the stack count of an aura changes, its expiration restarts, so a
   climbing stacking debuff (e.g. Shadow Weaving 1→5) refreshes.
 
@@ -119,6 +126,9 @@ Implications:
   to 0 and the entry is removed. After that, `expirationTime` falls back
   to 0 (unknown) while the aura is still shown. Climbing stacks and
   single-stack refreshes (a new cast) are unaffected.
+  Your own talents that cast an aura at a 100% chance are an exception
+  (Improved Scorch 3/3, Shadow Weaving 5/5). Each hit of your affected
+  spell refreshes the aura, so its countdown stays correct at max stacks.
 - **No nampower dependency.** This works with or without nampower loaded.
 - Entries are removed once their timed aura elapses, so the cache stays
   bounded; infinite-duration auras persist until overwritten under load.
@@ -473,21 +483,9 @@ category) are built in. The built-in Turtle mods are Conflagrate shaving
 Shock, Bestial Wrath stretching the pet's Scent of Blood to its own
 length, and Carnage's roll-gated Rip/Rake refresh.
 
-One built-in rule uses this function: Shadow Weaving. The rule applies only
-while the player has rank 5 of the talent (`15334`), where the proc chance is
-100%. Then any shadow-school priest cast refreshes the Shadow Vulnerability
-(`15258`) on the target. Below 5/5 it's roll-gated and deliberately not inferred — the client
-can't see the server's roll, so inferring it would show wrong timers. One
-accepted best-effort caveat: DoT *ticks* (SW:P / Devouring Plague) also refresh
-it server-side but the client sees no cast, so a pure DoT-only phase under-counts
-slightly.
-
-```lua
--- Flags are hex; Lua 5.0 has no 0x literals, so use tonumber(hex, 16).
--- Any priest (6) shadow-school (5) cast refreshes Shadow Vulnerability
--- (affected priest 6, flag 0x4000000, icon 9) while the player knows 15334:
-C_UnitAuras.RegisterAuraDurationModifierByTrigger(6, 5, 6, tonumber("4000000", 16), 9, "refresh", nil, 15334)
-```
+Your own talents that cast an aura at a 100% chance, such as Shadow
+Weaving 5/5, do not need a rule. Each hit of an affected spell refreshes
+the aura automatically. Refer to [Caster & timing](#caster--timing).
 
 ## `C_UnitAuras.GetUnitAuras(unit [, filter [, maxCount [, sortRule [, sortDirection [, buf]]]]])`
 
