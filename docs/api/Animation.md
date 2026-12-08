@@ -159,9 +159,12 @@ glow:SetChildKey("Glow")                    -- same as SetTargetKey("$parent.$pa
 
 `Alpha` changes the region's alpha while its group plays:
 
-- When a group with an `Alpha` animation starts, the region's alpha is
-  stored. On a frame, the alpha of every frame, texture and font string
-  inside it is stored too.
+- When an `Alpha` animation first changes a region, the alpha of that
+  region is stored. Only this region is stored: the region of the group,
+  or the target of the animation.
+- An `Alpha` animation on a frame changes only the alpha of the frame. It
+  does not change the vertex color of the textures and font strings in
+  the frame.
 - On each update, the alpha becomes `from + (to - from) × progress`. A
   value that you do not set is 0. While the group plays, `GetAlpha`
   returns the animated value.
@@ -169,8 +172,10 @@ glow:SetChildKey("Glow")                    -- same as SetTargetKey("$parent.$pa
   back as about 0.498. A value out of range becomes 0 or 1.
 - When the last group with an `Alpha` animation on the region, or on a
   frame around it, stops or finishes, the stored alpha comes back.
-- A value you set with `SetAlpha` while the group plays is replaced on the
-  next update.
+- While the group plays, a value that you set with `SetAlpha` on the
+  changed region is replaced on the next update. On a texture or a font
+  string, the alpha is the alpha of the vertex color. Thus a value from
+  `SetVertexColor` is also replaced.
 - When more than one `Alpha` animation applies to one region, the last one
   wins. An earlier order keeps its end value until the current order
   replaces it.
