@@ -346,17 +346,6 @@ void Anim::SetDuration(float value, bool notify) {
         GetGroup()->ComputeDuration();
 }
 
-void Anim::SetOrder(int value, bool notify, bool wrap) {
-    const int oldOrder = order;
-    if (wrap)
-        order = value < 0 || value > 99 ? 0 : value;
-    else
-        order = value < 0 ? 0 : (value > 99 ? 99 : value);
-    // 4.3.4 compares the old order with the argument, not the clamped value.
-    if (notify && parent != nullptr && oldOrder != value)
-        GetGroup()->NotifyOrderChanged(this, oldOrder);
-}
-
 void Anim::SetSmoothing(float in, float out) {
     if ((in > 0.0f && in <= 1.0f) || (out > 0.0f && out <= 1.0f)) {
         hasSmoother = true;
@@ -371,14 +360,14 @@ bool Anim::GetSmoothing(float &in, float &out) const {
     return hasSmoother;
 }
 
-bool Anim::ChangeParent(Group *group) {
-    if (group == nullptr || parent == group)
-        return false;
+// 3.80.2's FUN_1428D00A0 for a new group: removed at the old order, the
+// clamped order written, added.
+void Anim::ChangeParent(Group *group, int newOrder) {
     if (parent != nullptr)
         GetGroup()->NotifyAnimRemoved(this);
     parent = group;
+    order = ClampOrder(newOrder);
     group->NotifyAnimAdded(this);
-    return true;
 }
 
 void Anim::Mirror() {
@@ -553,7 +542,7 @@ int __fastcall Script_SetOrder(void *L) {
     Anim *a = Self(L);
     int value;
     if (a != nullptr && MethodArg::Integer(L, 2, "Usage: self:SetOrder(newOrder)", value) && a->parent != nullptr)
-        a->SetOrder(value, true, false);
+        a->GetGroup()->SetAnimOrder(a, value);
     return 0;
 }
 // A weight pair that is all 0 ("NONE") leaves the smoothing as it is.
@@ -624,13 +613,13 @@ int __fastcall Script_SetParent(void *L) {
         Game::Lua::RaiseClientPendingError(L, name, "SetParent", "Invalid object for SetParent() call. (<unnamed>)");
         return 0;
     }
-    const int oldOrder = a->order;
     int order = a->order;
     if (!MethodArg::Missing(L, 3) && !MethodArg::Integer(L, 3, "Usage: self:SetParent(parent [, order])", order))
         return 0;
-    a->SetOrder(order, false, false);
-    if (!a->ChangeParent(group) && oldOrder != a->order)
-        group->NotifyOrderChanged(a, oldOrder);
+    if (a->parent == group)
+        group->SetAnimOrder(a, order);
+    else
+        a->ChangeParent(group, order);
     return 0;
 }
 

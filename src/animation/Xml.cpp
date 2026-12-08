@@ -386,7 +386,7 @@ void LoadAnim(Anim *anim, const void *node, void *status) {
                           anim->DisplayName(), value, 1, 100);
             ::Xml::Warn(status, "%s", message);
         }
-        anim->order = value < 0 ? 0 : (value > 99 ? 99 : value);
+        anim->order = Anim::ClampOrder(value);
     }
     LoadScripts(anim, node);
     LoadKeyValues(anim, node, status);

@@ -77,7 +77,7 @@ class Group : public Object {
     bool setToFinalAlpha = false;
 
     void NotifyAnimAdded(Anim *anim);
-    void NotifyOrderChanged(Anim *anim, int oldOrder);
+    void SetAnimOrder(Anim *anim, int value);
     void NotifyAnimRemoved(Anim *anim);
     void SortAnimations();
     void ComputeDuration();
@@ -98,10 +98,9 @@ class Group : public Object {
     std::vector<std::vector<Anim *>> animLists;  // m_animLists, by order
 
   private:
-    std::vector<Anim *> *FindAnimList(int order);
     std::vector<Anim *> *RegisterAnimList(int order);
     bool AddAnimListNode(std::vector<Anim *> *list, Anim *anim);
-    bool RemoveAnimListNode(std::vector<Anim *> *list, Anim *anim);
+    bool RemoveAnimListNode(Anim *anim);
     bool AdvanceLoopState(float elapsedSec, float remaining);
     bool DoGroupUpdateWork(float elapsedSec);
     void ResetAnims();
@@ -168,10 +167,12 @@ class Anim : public Object {
     void SetStartDelay(float delay, bool notify);
     void SetEndDelay(float delay, bool notify);
     void SetDuration(float value, bool notify);
-    void SetOrder(int value, bool notify, bool wrap);
+    static int ClampOrder(int value) { return value < 0 ? 0 : (value > 99 ? 99 : value); }
     void SetSmoothing(float in, float out);
     bool GetSmoothing(float &in, float &out) const;
-    bool ChangeParent(Group *group);
+    // SetParent to another group: out of the old group at the order it has,
+    // then into the new one at `newOrder`.
+    void ChangeParent(Group *group, int newOrder);
     // XML: 4.3.4's PostLoadXML - OnLoad.
     void PostLoadXML();
 
