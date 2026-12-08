@@ -39,9 +39,12 @@ add_subdirectory(external/minhook)
 # subsystem, HIDAPI gives the PlayStation / Switch drivers, and the sensor
 # subsystem gives gyro and accelerometer. The helper window SDL needs for
 # device notifications is in its core, not its video subsystem.
+# SDL_ASSEMBLY is its SIMD code (blit, audio and pixel conversion paths);
+# nothing gamepads reach uses it, and its nine compiler checks were most of
+# SDL's configure time.
 foreach(_sdl_off SDL_SHARED SDL_TEST_LIBRARY SDL_TESTS SDL_EXAMPLES SDL_INSTALL
                  SDL_AUDIO SDL_VIDEO SDL_GPU SDL_RENDER SDL_CAMERA SDL_HAPTIC
-                 SDL_POWER SDL_DIALOG SDL_TRAY)
+                 SDL_POWER SDL_DIALOG SDL_TRAY SDL_ASSEMBLY)
     set(${_sdl_off} OFF CACHE BOOL "" FORCE)
 endforeach()
 foreach(_sdl_on SDL_STATIC SDL_JOYSTICK SDL_HIDAPI SDL_SENSOR)
@@ -182,7 +185,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "ClassicAPI")
 # files fell into one-file batches that ran one after another. Measured on a
 # 24-core machine: a full rebuild went from 81 s (serial) to 38 s (/MP) to
 # 12 s (MultiToolTask).
-set_target_properties(${PROJECT_NAME} PROPERTIES VS_GLOBAL_UseMultiToolTask true)
+# SDL has the same repeated names (one SDL_sysjoystick.c per driver, ...).
+set_target_properties(${PROJECT_NAME} SDL3-static PROPERTIES VS_GLOBAL_UseMultiToolTask true)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MT")
 # /O1 optimizes for size: the code is mostly short glue around engine calls,
