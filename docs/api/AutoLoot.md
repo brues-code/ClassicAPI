@@ -23,6 +23,9 @@ Shift, else `0`.
 /console autoLootDefault 1
 ```
 
+You can also toggle it in game from Interface Options → Controls, right below
+Auto Self Cast (on clients whose Controls page has that option).
+
 ## `C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`
 
 Sets whether the actions above take the loot automatically. This value

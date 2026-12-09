@@ -64,6 +64,7 @@
 #include "bindings/ModifiedClick.h"
 #include "cvar/Factory.h"
 #include "lua/Arg.h"
+#include "loot/AutoLoot.h"
 
 #include <cstdint>
 
@@ -84,10 +85,7 @@ bool ReadersFlipped() {
 // (OpenItem tests the result `== 1`). Returns the byte that makes the
 // readers do what was decided.
 uint32_t __fastcall AutoLootKey_h(uint32_t /*key*/) {
-    const bool use = g_use >= 0 ? g_use != 0 : CVar::Factory::GetInt(g_default, 0) != 0;
-    const bool toggle = Bindings::ModifiedClick::IsModifiedClick("AUTOLOOTTOGGLE");
-    const bool autoLoot = use != toggle;
-    return autoLoot != ReadersFlipped() ? 1u : 0u;
+    return SweepByte();
 }
 
 constexpr const char *kUsage = "Usage: C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)";
@@ -137,5 +135,12 @@ void PrepareForReload() { g_use = -1; }
 const Game::ReloadAutoRegister _reload{&PrepareForReload};
 
 } // namespace
+
+uint8_t SweepByte() {
+    const bool use = g_use >= 0 ? g_use != 0 : CVar::Factory::GetInt(g_default, 0) != 0;
+    const bool toggle = Bindings::ModifiedClick::IsModifiedClick("AUTOLOOTTOGGLE");
+    const bool autoLoot = use != toggle;
+    return autoLoot != ReadersFlipped() ? 1u : 0u;
+}
 
 } // namespace Loot::AutoLoot

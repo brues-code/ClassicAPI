@@ -53,6 +53,7 @@
 #include "../tick/WorldTick.h"
 #include "../time/Clock.h"
 #include "Request.h"
+#include "loot/AutoLoot.h"
 #include "loot/Window.h"
 #include "unit/Identity.h"
 
@@ -282,6 +283,39 @@ void StartLoot(uint64_t guid) {
     SendCurrent();
 }
 
+// Reads the source GUID out of a loot-response struct (`lootStructPtr + 8`
+// derefs to a `{uint32 lo; uint32 hi}` block — the same shape the original
+// copies into `VAR_LOOT_GUID_LO/HI`).
+bool ReadLootSourceGuid(int lootStructPtr, uint64_t *out) {
+    if (lootStructPtr == 0 || out == nullptr)
+        return false;
+    auto *guidPtr = *reinterpret_cast<const uint32_t *const *>(
+        reinterpret_cast<const uint8_t *>(static_cast<intptr_t>(lootStructPtr)) + 8);
+    if (guidPtr == nullptr)
+        return false;
+    *out = static_cast<uint64_t>(guidPtr[0]) |
+           (static_cast<uint64_t>(guidPtr[1]) << 32);
+    return true;
+}
+
+// The loot controller is reached by two kinds of window:
+//  - engine-managed: right-clicking a lootable corpse or game object, or
+//    opening a container item. These set the player's auto-loot byte on
+//    their own (via `CGPlayer_C::SetAutoLoot`) and must be left alone.
+//  - personal: a spell cast from an action button (Pick Pocket, skinning
+//    from a button, …). Their source is a unit the server doesn't flag
+//    LOOTABLE, so the engine never writes the byte and the window always
+//    opens manually.
+// A resolvable game object (and an unresolvable source like a bag item) is
+// not personal. `Object::ByGuid` is safe from any context (RegistryReady-gated).
+bool IsPersonalLootWindow(uint64_t sourceGuid) {
+    void *unit = Object::ByGuid(Offsets::TYPEMASK_UNIT, sourceGuid);
+    if (unit != nullptr)
+        return !Loot::Request::IsLootable(unit);
+    void *go = Object::ByGuid(Offsets::TYPEMASK_GAMEOBJECT, sourceGuid);
+    return go == nullptr;
+}
+
 // === Hooks ===
 
 LootController_t s_lootController_o = nullptr;
@@ -366,6 +400,24 @@ void __fastcall LootController_h(int lootStructPtr, int coin, int unk) {
         s_scan.suppressEvents = false;
         TryStartNext();
         return;
+    }
+
+    // Spell-cast personal loot (Pick Pocket, skinning cast from a button)
+    // opens the window through here but never sets the player's auto-loot
+    // byte — only the right-click / OpenItem paths call
+    // `CGPlayer_C::SetAutoLoot`. For such windows the source is a unit that
+    // isn't flag-lootable: write the same byte the engine would have
+    // (`Loot::AutoLoot::SweepByte`) so the window sweeps or opens manually
+    // according to `autoLootDefault` and the AUTOLOOTTOGGLE modifier.
+    // Lootable corpses and game objects are handled by the engine's own
+    // byte; don't touch them. (`lootStructPtr == 0` is the recursive
+    // close call and is skipped by the ReadLootSourceGuid guard.)
+    uint64_t sourceGuid = 0;
+    if (lootStructPtr != 0 && ReadLootSourceGuid(lootStructPtr, &sourceGuid) &&
+        IsPersonalLootWindow(sourceGuid)) {
+        auto *player = const_cast<uint8_t *>(Unit::Identity::PlayerObject());
+        if (player != nullptr)
+            player[Offsets::OFF_PLAYER_AUTO_LOOT] = Loot::AutoLoot::SweepByte();
     }
 
     s_lootController_o(lootStructPtr, coin, unk);

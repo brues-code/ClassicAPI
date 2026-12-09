@@ -14590,6 +14590,14 @@ enum Offsets {
     // Verified: `cmp edx,[esi+0x1d28]` / `mov [esi+0x1d28],0` in `0x005EC090`.
     OFF_PLAYER_LOOT_TARGET_GUID = 0x1D28,
 
+    // CGPlayer_C's auto-loot byte, read by `FUN_LOOT_CONTROLLER` at
+    // `SITE_LOOT_OPEN_AUTOLOOT_JCC` (0x004C1ECF): a set byte makes it call
+    // `AutoLootAll` (0x004C1FA0) and sweep the window. Written by
+    // `CGPlayer_C::SetAutoLoot` on the right-click / OpenItem paths; a
+    // spell-cast loot window (Pick Pocket, skinning cast from a button, …)
+    // never sets it, so it always opens manually. See loot/AutoLoot.cpp.
+    OFF_PLAYER_AUTO_LOOT = 0x1D30,
+
     // `CGUnit_C::UpdateBaseAnimation` — `__thiscall(unit, uint mask)`,
     // `ret 4`. Replays the unit's stand/base animation; the release
     // response (`0x005EC090`) calls it with `-1` right after clearing the

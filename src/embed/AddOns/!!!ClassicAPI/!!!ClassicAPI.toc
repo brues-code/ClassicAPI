@@ -232,6 +232,7 @@ FrameXML\InterfaceOptions.lua
 Options\Controls.lua
 Options\Controls.xml
 Options\Panel.lua
+Options\UIOptionsFrame.lua
 
 APIDocumentation\BaseAPIMixin.lua
 APIDocumentation\FieldsAPIMixin.lua
