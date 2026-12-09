@@ -11289,11 +11289,14 @@ enum Offsets {
     // `n` field exists, else `sizes[t] = n` in the registry's weak
     // LUA_SIZES table. Found via `table.insert` (`FUN_007fb6b0`), which
     // calls it to record the new length; `luaL_getn` is `FUN_006f5050`.
-    // Needed by `table.wipe` to reset the length after clearing keys —
-    // the length is out-of-band from the keys, so a `lua_next` +
-    // `rawset(nil)` clear leaves it stale and subsequent `table.insert`
-    // appends past the wiped slots.
+    // The sizes write is bracketed by zeroing VAR_FRAMESCRIPT_EXEC_CONTEXT
+    // while the depth is nonzero, so the stored length carries no taint.
     LUAL_SETN = 0x6F4EA0,
+    // Registry integer slot of the weak-keyed LUA_SIZES table that
+    // `luaL_setn` / `luaL_getn` keep out-of-band lengths in (5.0's
+    // ARRAYSIZE_REF). Verified: their `getsizes` helper 0x006F4FC0 does
+    // `lua_rawgeti(L, REGISTRY, 2)` and creates the table there if missing.
+    LUA_REGISTRY_SIZES_REF = 2,
     // `luaL_addlstring(B, s, len)` — __fastcall (len on the stack, ret 4) —
     // and `luaL_addvalue(B)` — __fastcall, pops the string on top into B.
     // Both as called by str_gsub (0x007FD26A) and add_s (0x007FD35E).

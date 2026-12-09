@@ -13,6 +13,7 @@
 
 #include "Game.h"
 #include "HookSecureFunc.h"
+#include "Offsets.h"
 
 namespace Table::Wipe {
 
@@ -21,10 +22,25 @@ namespace Table::Wipe {
 // with `lua_next` + `rawset(k, nil)`, which is safe mid-walk because
 // `luaH_next` (0x006FA2A0) walks the node array linearly.
 //
-// The one addition: 1.12's Lua 5.0 stores the `getn` length out of band
-// (`t.n` or the registry's `sizes`), so clearing keys leaves it stale and
-// it is reset to 0. Table::Length's getn heal does not cover this: it skips
-// weak-valued tables on purpose, and it would re-heal on every read.
+// The one addition: 1.12's Lua 5.0 keeps the `getn` length out of band
+// (`t.n` or the registry's `sizes`), so clearing keys alone leaves it
+// stale. The clear removes `t.n` with the other keys; the `sizes` entry is
+// removed here too, which leaves the table as a fresh `{}` is: `luaL_getn`
+// finds no stored length and counts. Storing 0 instead pins the length at 0
+// for code that refills with `t[i] = v` (issue #173: `table.sort` then sorts
+// nothing). Table::Length's getn heal does not cover either case: it only
+// lowers a stored length, and it skips weak-valued tables on purpose.
+static void DropStoredLength(void *L) {
+    Game::Lua::RawGetI(L, Game::Lua::REGISTRY_INDEX,
+                       Offsets::LUA_REGISTRY_SIZES_REF); // [t, sizes]
+    if (Game::Lua::Type(L, -1) == Game::Lua::TYPE_TABLE) {
+        Game::Lua::PushValue(L, 1);
+        Game::Lua::PushNil(L);
+        Game::Lua::RawSet(L, -3);                         // sizes[t] = nil
+    }
+    Game::Lua::SetTop(L, -2);                             // pop sizes
+}
+
 static int __fastcall Script_table_wipe(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
         Game::Lua::Error(L, "Usage: table.wipe(table)");
@@ -39,7 +55,7 @@ static int __fastcall Script_table_wipe(void *L) {
         Game::Lua::RawSet(L, 1);     // t[key] = nil
     }
 
-    Game::Lua::SetN(L, 1, 0); // see above: inserts resume at t[1]
+    DropStoredLength(L);
 
     Game::Lua::SetTop(L, 1);  // return t
     return 1;
