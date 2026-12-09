@@ -460,6 +460,7 @@ local function RegisterBags()
 	AddCVarCheckbox(category, "dontShowEquipmentSetsOnItems", CLASSICAPI_HIDE_EQUIPMENT_SETS, CLASSICAPI_HIDE_EQUIPMENT_SETS_TOOLTIP);
 
 	AddHeader(layout, LOOT);
+	AddCVarCheckbox(category, "autoLootDefault", AUTO_LOOT_DEFAULT_TEXT, OPTION_TOOLTIP_AUTO_LOOT_DEFAULT);
 	AddKeybinding(layout, "AOELOOT");
 end
 

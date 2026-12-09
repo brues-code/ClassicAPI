@@ -11,6 +11,15 @@ These actions use auto-loot:
 - `InteractUnit` and `C_PlayerInteractionManager.InteractUnit`.
 - An item that you open from a bag.
 
+These spells also use auto-loot when you cast them:
+
+- Pick Pocket and Skinning. The setting alone controls them. The modifier
+  has no effect.
+- Disenchant. It takes the loot automatically only when the setting is on
+  and you do not hold the modifier.
+
+When you right-click a corpse to skin it, the right-click rules above apply.
+
 ## `autoLootDefault`
 
 A setting. At `1`, the loot is taken automatically, and the modifier opens
@@ -22,6 +31,8 @@ Shift, else `0`.
 ```
 /console autoLootDefault 1
 ```
+
+You can also change it in the Settings window, under Bags and Items.
 
 ## `C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`
 

@@ -2361,27 +2361,63 @@ enum Offsets {
     // an aura-334 gate and skips the target for creatures with type flag
     // 0x20000000; 1.12 has neither. nampower detours it (its offsets.hpp).
     FUN_ON_SPRITE_RIGHT_CLICK = 0x00492820,
-    // 1.12's two auto-loot decisions, both `xor ecx,ecx; call
-    // FUN_GAMEUI_IS_KEY_DOWN` (Shift held, 0/1): the right-click's argument
-    // to the object's interact (E8 at 0x00492879, `push eax` after it) and
+    // 1.12's auto-loot key reads, each `xor ecx,ecx; call
+    // FUN_GAMEUI_IS_KEY_DOWN` (Shift held, 0/1). Three decide a loot: the
+    // world right-click's argument to the object's interact (E8 at
+    // 0x00492879, `push eax` after it), DeclineQuestImpl's re-interact with
+    // the quest giver (E8 at 0x005014C8, `push eax; call [edi+0x60]`), and
     // OpenItem's (0x005EDC80) argument to CGPlayer_C::SetAutoLoot (E8 at
-    // 0x005EDCA7, the result tested `== 1`). Every other SetAutoLoot caller
-    // (unit/corpse/gameobject interact, the gathering cast) passes on the
-    // right-click's value. 3.80.2 asks one function at its decision sites
-    // (0x14169F330: autoLootDefault XOR IsModifiedClick("AUTOLOOTTOGGLE")).
+    // 0x005EDCA7, the result tested `== 1`). Four pick the hover cursor:
+    // ClassifyHoveredUnit (0x00482521, 0x00482542) and ClassifyHoveredCorpse
+    // (0x004827FA, 0x0048281A), `SetCursorMode((key ? 8 : 0) + 8 / + 0x1C)`,
+    // the auto-loot cursor while the key is down. Every other SetAutoLoot
+    // caller (unit/corpse/gameobject interact, the gathering cast) passes on
+    // the interact's value. SuperWoW (SuperWoWhook.dll, its setup at
+    // 0x10002A89..) writes all seven to call its SetAutoloot flag
+    // (0x100018F0: `movzx eax, byte [flag]; ret`). 3.80.2 asks one function
+    // at its decision sites (0x14169F330: autoLootDefault XOR
+    // IsModifiedClick("AUTOLOOTTOGGLE")).
     CALL_SPRITE_RIGHT_CLICK_AUTOLOOT_KEY = 0x00492879,
+    CALL_DECLINE_QUEST_AUTOLOOT_KEY = 0x005014C8,
     CALL_OPEN_ITEM_AUTOLOOT_KEY = 0x005EDCA7,
+    CALL_HOVER_UNIT_AUTOLOOT_KEY = 0x00482521,
+    CALL_HOVER_UNIT_FAR_AUTOLOOT_KEY = 0x00482542,
+    CALL_HOVER_CORPSE_AUTOLOOT_KEY = 0x004827FA,
+    CALL_HOVER_CORPSE_FAR_AUTOLOOT_KEY = 0x0048281A,
+    // CGPlayer_C::SetAutoLoot — `__thiscall(player, char autoLoot)`, `ret 4`.
+    // Stores the byte at OFF_PLAYER_AUTO_LOOT; when it is set and a loot
+    // window is open (OFF_PLAYER_LOOT_TARGET_GUID), it also sweeps that window
+    // (AutoLootAll 0x004C1FA0). Callers: OpenItem, the unit and game object
+    // interacts, InteractWithSpell, the unit right-click (0x0060BFE4), and
+    // AutoLootAll itself, which clears it after a sweep (`push 0` at
+    // 0x004C2217). Nothing else writes the byte except the CGPlayer_C
+    // constructor (0x005DD40F).
+    FUN_PLAYER_SET_AUTO_LOOT = 0x005DF460,
+    // CGPlayer_C::InteractWithSpell (0x005F05E0) casts the interact spell
+    // (s_interactSpells 0xB700E4: [0] the player's effect-95 Skinning spell,
+    // [1] the effect-116 one, both filled by AddSpellToBook at 0x004B262C /
+    // 0x004B263B) with CastSpellAsActivePlayer (0x006E5A90 at 0x005F06DC),
+    // THEN passes its auto-loot argument to SetAutoLoot here (E8 at
+    // 0x005F06EF, skipped when its third argument is 0). The cast's SMSG_SPELL_GO
+    // comes later, so this call marks a skinning cast whose loot is already
+    // decided.
+    CALL_INTERACT_WITH_SPELL_SET_AUTO_LOOT = 0x005F06EF,
     // The readers of that byte (CGPlayer_C +0x1D30) where a loot window
     // opens and at its last item record: `test cl,cl; jz` past the sweep
     // (0x004C1FA0), so a set byte sweeps. vanilla-tweaks' "quickloot
     // reverse" (src/main.rs, file offsets 0xC1ECF / 0xC2B25) writes 0x75
     // over both jz opcodes, and Turtle's own WoW.exe ships that way: a
-    // CLEAR byte sweeps. JCC_OPCODE_JNZ at the first one marks a flipped exe.
+    // CLEAR byte sweeps. It flips only these two: SetAutoLoot's own sweep of
+    // an open window (`test al,al; jz` at 0x005DF466) and AutoLootAll's
+    // reset to 0 keep stock meaning, so on a flipped exe a set byte both
+    // opens the window here and sweeps a window already open. The opcode
+    // byte, after `84 C9` (test cl,cl), is JCC_OPCODE_JZ on a stock exe.
     // SuperWoW (SuperWoWhook.dll) ORs its SetAutoloot flag into the byte in
     // a detour of OpenLootWindow (0x0048F3A0, loot types 2 and 4), after
     // the decision and before these reads.
     SITE_LOOT_OPEN_AUTOLOOT_JCC = 0x004C1ECF,
     SITE_LOOT_LAST_ITEM_AUTOLOOT_JCC = 0x004C2B25,
+    JCC_OPCODE_JZ = 0x74,
     JCC_OPCODE_JNZ = 0x75,
     // Current target-selection GUID (lo/hi), written by
     // `FUN_SET_SELECTION_BY_GUID` — 4.3.4's CGGameUI::m_lockedTarget. The tab
@@ -14593,6 +14629,16 @@ enum Offsets {
     // Verified: `cmp edx,[esi+0x1d28]` / `mov [esi+0x1d28],0` in `0x005EC090`.
     OFF_PLAYER_LOOT_TARGET_GUID = 0x1D28,
 
+    // CGPlayer_C's auto-loot byte (u8), written only by
+    // `FUN_PLAYER_SET_AUTO_LOOT` (`mov [ecx+0x1d30], al` at 0x005DF468) and
+    // the constructor. Read where a loot window opens (0x004C1EC7, before
+    // SITE_LOOT_OPEN_AUTOLOOT_JCC), at its last item record (0x004C2B1D),
+    // and by HandlePlayerNotice (0x005E3B0D). SuperWoW ORs its SetAutoloot
+    // flag into it at OpenLootWindow (0x0048F3A0) for loot types 2 and 4
+    // (type 2 also carries Skinning, insignia and open-lock loot: servers
+    // send LOOT_SKINNING as LOOT_PICKPOCKETING).
+    OFF_PLAYER_AUTO_LOOT = 0x1D30,
+
     // `CGUnit_C::UpdateBaseAnimation` — `__thiscall(unit, uint mask)`,
     // `ret 4`. Replays the unit's stand/base animation; the release
     // response (`0x005EC090`) calls it with `-1` right after clearing the
@@ -15064,6 +15110,14 @@ enum Offsets {
     // Verified from Spell.dbc: 13262 "Disenchant" has Effect[0] = 99 (the
     // only row carrying it). Effect 32 is TRIGGER_MISSILE, not disenchant.
     SPELL_EFFECT_DISENCHANT = 99,
+    // The loot-producing effects 3.80.2's SMSG_SPELL_GO auto-loot gate tests
+    // (0x1413D8383: 0x47 + bits 0/24/45). Verified in Spell.dbc: Pick Pocket
+    // 921 / 5967 carry 71; Skinning 8613 / 8617 / 8618 / 10768 carry 95;
+    // 22027 "Remove Insignia" carries 116. AddSpellToBook (0x004B2623 /
+    // 0x004B2632) compares 0x5F and 0x74 to fill the interact-spell table.
+    SPELL_EFFECT_PICKPOCKET = 71,
+    SPELL_EFFECT_SKINNING = 95,
+    SPELL_EFFECT_SKIN_PLAYER_CORPSE = 116,
     // A profession spell (Blacksmithing 2018, Enchanting 7411, Smelting
     // 2656): casting it opens a profession window. TryCastSpell (0x006E4B60)
     // tests Effect[0] for it (`cmp [edi+0xF4], 0x2F` at 0x006E4BCE) and

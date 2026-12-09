@@ -1,5 +1,6 @@
 if GetLocale() ~= "koKR" then return end
 
+AUTO_LOOT_DEFAULT_TEXT = "자동 전리품 획득";
 BINDING_NAME_JUMPORASCEND = "위로 뛰기/위로";
 BINDING_NAME_SITSTANDORDESCEND = "앉기/내려가기";
 ACTION_LABEL_SELECT = "선택";
@@ -53,6 +54,7 @@ OPTIONS_TOOLTIP_RAID_TARGETING_OPTIONS_HOVER_MODE = "공격대 대상 지정 중
 OPTION_MAXFPSBK_CHECK = "이 설정을 켜면 백그라운드 실행 시 최대 프레임률을 제한합니다.";
 OPTION_MAXFPS_CHECK = "이 설정을 켜면 포어그라운드 실행 시 최대 프레임률을 제한합니다.";
 OPTION_TOOLTIP_ADVANCED_COMBAT_LOGGING = "전투 메시지를 텍스트 파일에 쓸 때 추가 로그 데이터를 허용합니다. 채팅 명령어 \"combatlog\"를 사용할 때 추가적인 네트워크 랙이 발생할 수 있습니다.";
+OPTION_TOOLTIP_AUTO_LOOT_DEFAULT = "전리품을 획득할 때 자동으로 전리품을 획득하도록 합니다. (이 기능을 사용할 때는 자동 전리품 획득 키가 일반 전리품 획득 키로 작동합니다.)";
 OPTION_TOOLTIP_ENABLE_GAMEPAD_UI = "이 옵션을 켜면 게임패드 사용자 인터페이스 모드가 활성화됩니다.";
 OPTION_TOOLTIP_GAMEPAD_FOLLOW_CAMERA = "시점이 플레이어를 중앙에 두고 뒤에서 따라갑니다.";
 OPTION_TOOLTIP_GAMEPAD_FOLLOW_CAMERA_PITCH_OFFSET = "시점 따라가기 사용 시 캐릭터 중심을 기준으로 유지할 상하 각도를 도 단위로 설정합니다.";

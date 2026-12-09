@@ -24,6 +24,12 @@ bool PatchBytes(void *dst, const void *src, size_t len);
 // Idempotent, so it can run on every registration pass.
 bool RedirectCall(uintptr_t site, uintptr_t expected, const void *target);
 
+// The function the `E8 rel32` call at `site` reaches now, or 0 when `site`
+// holds no such call. With RedirectCall(site, CallTarget(site), target) a
+// caller takes over a call another DLL already redirected and keeps its
+// target to call on.
+uintptr_t CallTarget(uintptr_t site);
+
 // RedirectCall for a `0F 8x rel32` conditional jump: points the taken branch
 // at `site` to `target` when it still reaches `expected`. Same contract.
 bool RedirectJcc(uintptr_t site, uintptr_t expected, const void *target);

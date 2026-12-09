@@ -103,7 +103,6 @@ enum Effect : uint32_t {
     EFFECT_SUMMON_DEMON = 112,
     EFFECT_RESURRECT_NEW = 113,
     EFFECT_ATTACK_ME = 114,
-    EFFECT_SKIN_PLAYER_CORPSE = 116,
     EFFECT_MODIFY_THREAT_PERCENT = 125,
     EFFECT_126 = 126,
 };
@@ -262,7 +261,7 @@ bool Target(CDataStore *p, uint32_t effect, uint64_t caster, const uint8_t *spel
     case EFFECT_DISMISS_PET:
     case EFFECT_DISPEL_MECHANIC:
     case EFFECT_ATTACK_ME:
-    case EFFECT_SKIN_PLAYER_CORPSE:
+    case Offsets::SPELL_EFFECT_SKIN_PLAYER_CORPSE:
     case EFFECT_MODIFY_THREAT_PERCENT:
     case EFFECT_126:
         Read<uint64_t>(p);

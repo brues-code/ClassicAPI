@@ -48,6 +48,15 @@ bool RedirectCall(uintptr_t site, uintptr_t expected, const void *target) {
     return PatchBytes(reinterpret_cast<uint8_t *>(site) + 1, &rel, sizeof rel);
 }
 
+uintptr_t CallTarget(uintptr_t site) {
+    const auto *code = reinterpret_cast<const uint8_t *>(site);
+    if (code[0] != 0xE8)
+        return 0;
+    int32_t rel = 0;
+    std::memcpy(&rel, code + 1, sizeof rel);
+    return site + 5 + static_cast<uintptr_t>(rel);
+}
+
 bool RedirectJcc(uintptr_t site, uintptr_t expected, const void *target) {
     const auto *code = reinterpret_cast<const uint8_t *>(site);
     if (code[0] != 0x0F || (code[1] & 0xF0) != 0x80)
