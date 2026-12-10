@@ -10,6 +10,7 @@
 
 #include "FrameTick.h"
 
+#include "Common.h"
 #include "Game.h"
 #include "Offsets.h"
 
@@ -43,7 +44,42 @@ void __stdcall UIRenderRoot_h(const float *bounds, float elapsed) {
 
 } // namespace
 
+namespace {
+
+// What the drain's call site reached before it was taken: the engine's drain
+// (FUN_LAYOUT_QUEUE_DRAIN, `void __cdecl()`), or another DLL's redirect.
+uintptr_t g_beforeDrain = 0;
+
+void __cdecl AfterUpdate_h() {
+    for (auto *node = AutoSubscribeAfterUpdate::head; node != nullptr; node = node->next)
+        node->fn();
+    reinterpret_cast<void(__cdecl *)()>(g_beforeDrain)();
+}
+
+void TakeOnRegistration() { TakeAfterUpdate(); }
+
+const Game::ModuleAutoRegister _autoreg{&TakeOnRegistration};
+const Game::GlueModuleAutoRegister _glueReg{&TakeOnRegistration};
+
+} // namespace
+
 float Elapsed() { return g_elapsed; }
+
+bool TakeAfterUpdate() {
+    const auto ours = reinterpret_cast<uintptr_t>(&AfterUpdate_h);
+    const uintptr_t current = Common::CallTarget(Offsets::CALL_TOP_UPDATE_SECOND_DRAIN);
+    if (current == 0)
+        return false;
+    if (current == ours)
+        return true;
+    // Set first: the site calls the thunk as soon as it is written.
+    const uintptr_t before = g_beforeDrain;
+    g_beforeDrain = current;
+    if (Common::RedirectCall(Offsets::CALL_TOP_UPDATE_SECOND_DRAIN, current, reinterpret_cast<const void *>(ours)))
+        return true;
+    g_beforeDrain = before;
+    return false;
+}
 
 static const Game::HookAutoRegister _hook{
     Offsets::FUN_UI_RENDER_ROOT,

@@ -262,6 +262,11 @@ void Anim::Apply(float p) {
         return;
     switch (kind) {
     case KIND_ALPHA:
+        // 3.80.2's Alpha apply (0x1405B3AF0) writes nothing during the start
+        // delay (0x1405B1700): a waiting Alpha leaves the region to the
+        // animations before it in the list.
+        if (InStartDelay())
+            break;
         if (alphaRelative)
             Region::AddAnimAlpha(region, target, static_cast<int16_t>(change * p));
         else

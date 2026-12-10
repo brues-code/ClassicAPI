@@ -18703,7 +18703,8 @@ enum Offsets {
     // queue, calls every shown frame's update slot (vtable+0x38), then drains
     // again here, before the draw pass (0x007657D0): `E8 rel32` to
     // FUN_LAYOUT_QUEUE_DRAIN. Everything a frame's update changed is laid out
-    // by this call and drawn in the same frame.
+    // by this call and drawn in the same frame. Tick::FrameTick takes it for
+    // its after-update subscribers (TakeAfterUpdate).
     CALL_TOP_UPDATE_SECOND_DRAIN = 0x00765799,
     // The GetNumLinesDisplayed method, `int __fastcall(L)`: pushes
     // OFF_SCROLLINGMESSAGEFRAME_LINES_SHOWN.

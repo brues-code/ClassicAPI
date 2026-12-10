@@ -59,6 +59,23 @@ using AutoSubscribe = AutoList<struct AutoSubscribeTag, Callback>;
 // unspecified order.
 using AutoSubscribeBefore = AutoList<struct AutoSubscribeBeforeTag, Callback>;
 
+// Subscribers that run at the END of the update pass: after every shown
+// frame's update (its OnUpdate and animation groups), before the pass's
+// second layout drain and the draw pass. For upkeep that must see every
+// frame's update of this pass and still show in this frame (a font string
+// whose animation changed is re-baked here). They run from the drain's call
+// site in CSimpleTop::OnLayerUpdate (Offsets::CALL_TOP_UPDATE_SECOND_DRAIN),
+// which TakeAfterUpdate redirects. Same module pattern and unspecified order.
+using AutoSubscribeAfterUpdate = AutoList<struct AutoSubscribeAfterUpdateTag, Callback>;
+
+// Points the drain's call site at the after-update subscribers, keeping what
+// it called (the engine's drain, or another DLL's redirect of it) to call
+// after them. Runs on every registration pass, game and glue, so a site
+// another DLL takes later is taken back. Idempotent; true when the site
+// calls the subscribers. A module whose own patches depend on them calls it
+// at registration and gates on the result.
+bool TakeAfterUpdate();
+
 // The `elapsed` the current frame pass hands to every frame's per-frame
 // update — the value `OnUpdate` receives. Latched on entry to the render
 // callback, before any `OnUpdate` runs, so every reader in the pass sees its

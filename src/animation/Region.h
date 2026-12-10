@@ -31,8 +31,9 @@ void RegisterGroup(void *region, Group *group);
 // CScriptRegion::NotifyAnimBegin / NotifyAnimEnd.
 void NotifyBegin(void *region, Group *group);
 void NotifyEnd(void *region, Group *group);
-// CScriptRegion::PreOnAnimUpdate: put the animated state back to its base
-// before the animations apply themselves for this update.
+// CScriptRegion::PreOnAnimUpdate, once per UI frame: the region and every
+// region below it get their stored state back, unless a group already did
+// that in this frame. Every group on a region applies on top of one restore.
 void PreOnAnimUpdate(void *region);
 // Alpha's SetChange (4.3.4's CScriptRegion::AddAnimAlpha) on the group's
 // region: the stored alpha plus `alpha`.

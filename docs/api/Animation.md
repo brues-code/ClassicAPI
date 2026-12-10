@@ -176,9 +176,11 @@ glow:SetChildKey("Glow")                    -- same as SetTargetKey("$parent.$pa
   changed region is replaced on the next update. On a texture or a font
   string, the alpha is the alpha of the vertex color. Thus a value from
   `SetVertexColor` is also replaced.
+- During its start delay, an `Alpha` animation does not change the alpha.
 - When more than one `Alpha` animation applies to one region, the last one
-  wins. An earlier order keeps its end value until the current order
-  replaces it.
+  in the group wins. An animation that has finished keeps its end value
+  until the group ends. An earlier order keeps its end value until the
+  current order replaces it.
 - `SetChange(change)` makes the animation add `change × progress` to the
   stored alpha. `SetFromAlpha` or `SetToAlpha` sets the animation back to
   `from` and `to`.

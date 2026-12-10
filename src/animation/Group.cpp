@@ -310,18 +310,29 @@ bool Group::AdvanceLoopState(float /*elapsedSec*/, float /*remaining*/) {
 // OnUpdate scripts get the frame's step. The step's real time is the scaled
 // step over the multiplier; a multiplier that is not positive moves the
 // animations once and ends the update.
+//
+// The region is put back once per frame, by the first group to update it
+// (Region::PreOnAnimUpdate), so every group on a region applies on top of
+// the others. The orders already played apply once, before
+// the loop, as 3.80.2 does: an order that ends mid-step and starts the next
+// does not apply its end again. Started forward, the orders before the
+// current one hold their end (1); started in reverse, the orders after it
+// hold their start (0).
 bool Group::DoGroupUpdateWork(float elapsedSec) {
-    float remaining = elapsedSec < 0.0f ? 0.0f : (elapsedSec >= 60.0f ? 60.0f : elapsedSec);
-    while (true) {
-        for (Anim *anim : animLists[currentOrder]) {
-            void *region = anim->GetRegionParent();
-            if (region != nullptr)
-                Region::PreOnAnimUpdate(region);
-        }
+    if (void *region = RegionObject())
+        Region::PreOnAnimUpdate(region);
+    const int count = static_cast<int>(animLists.size());
+    if (startedReverse) {
+        for (int i = count - 1; i > currentOrder; --i)
+            for (Anim *anim : animLists[i])
+                anim->Apply(0.0f);
+    } else {
         for (int i = 0; i < currentOrder; ++i)
             for (Anim *anim : animLists[i])
                 anim->Apply(1.0f);
-
+    }
+    float remaining = elapsedSec < 0.0f ? 0.0f : (elapsedSec >= 60.0f ? 60.0f : elapsedSec);
+    while (true) {
         float maxConsumed = 0.0f;
         bool finished = true;
         const std::vector<Anim *> list = animLists[currentOrder];

@@ -36,8 +36,8 @@
 //     rebuild read each laid-out line's record through the line
 //     (OFF_SMF_LINE_RECORD), and the writer may have reused those records.
 //   - the end of the top's update pass, before the layout queue's second
-//     drain and the draw (CALL_TOP_UPDATE_SECOND_DRAIN), for messages added
-//     after the frame's update. A message added by any OnUpdate draws in the
+//     drain and the draw (Tick::FrameTick::AutoSubscribeAfterUpdate), for
+//     messages added after the frame's update. A message added by any OnUpdate draws in the
 //     same frame, as it does when the writer lays out.
 //   - RearmLines (0x00788B80), which ScrollDown, ScrollToBottom and
 //     ScrollToOffset run at the bottom instead of a layout. A layout at the
@@ -56,6 +56,7 @@
 #include "Offsets.h"
 #include "frame/Destruction.h"
 #include "scrollingmessageframe/Layout.h"
+#include "tick/FrameTick.h"
 
 #include <algorithm>
 #include <vector>
@@ -66,7 +67,6 @@ namespace {
 
 using Layout_t = void(__fastcall *)(void *smf, void *edx, int newestRecord);
 using Update_t = void(__fastcall *)(void *frame, void *edx, float elapsed);
-using Drain_t = void(__cdecl *)();
 using Smf_t = void(__fastcall *)(void *smf);
 
 struct Pending {
@@ -124,14 +124,15 @@ void __fastcall UpdateThenFlush(void *smf, void *edx, float elapsed) {
     Flush(smf);
 }
 
-// Every put-off layout, then the update pass's second drain. The frames are
-// taken from the list as it is when each runs, so one a layout's script drops
-// is not laid out; a message a script adds waits for the next update.
-void __cdecl FlushAllThenDrain() {
+// Every put-off layout, at the end of the update pass. The frames are taken
+// from the list as it is when each runs, so one a layout's script drops is
+// not laid out; a message a script adds waits for the next update.
+void FlushAll() {
     for (size_t n = g_pending.size(); n > 0 && !g_pending.empty(); --n)
         Flush(g_pending.front().smf);
-    reinterpret_cast<Drain_t>(Offsets::FUN_LAYOUT_QUEUE_DRAIN)();
 }
+
+const Tick::FrameTick::AutoSubscribeAfterUpdate _afterUpdate{&FlushAll};
 
 Smf_t g_origRearmLines = nullptr;
 
@@ -176,8 +177,7 @@ void RegisterLuaFunctions() {
     const bool flushes =
         Common::RedirectCall(Offsets::CALL_SMF_ON_UPDATE_BASE, Offsets::FUN_FRAME_ON_UPDATE,
                              reinterpret_cast<const void *>(&UpdateThenFlush)) &&
-        Common::RedirectCall(Offsets::CALL_TOP_UPDATE_SECOND_DRAIN, Offsets::FUN_LAYOUT_QUEUE_DRAIN,
-                             reinterpret_cast<const void *>(&FlushAllThenDrain));
+        Tick::FrameTick::TakeAfterUpdate();
     if (flushes)
         Common::RedirectCall(Offsets::CALL_SMF_STORE_LINE_LAYOUT, Offsets::FUN_SMF_DISPLAY_REFRESH,
                              reinterpret_cast<const void *>(&WriterLayout));
