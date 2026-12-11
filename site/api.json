@@ -23792,7 +23792,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24163,7 +24163,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID, an item string or an item link."
+              "An item ID, an item string, an item link or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24226,7 +24226,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID, an item string or an item link."
+              "An item ID, an item string, an item link or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24236,14 +24236,14 @@
         "Type": "Function",
         "Name": "GetItemIDForItemInfo",
         "Documentation": [
-          "Returns the item ID of an item ID, item string or item link."
+          "Returns the item ID of an item ID, item string, item link or the name of a carried item."
         ],
         "Returns": [
           {
             "Nilable": true,
             "Name": "itemID",
             "Documentation": [
-              "Nil for an item name or input that names no item."
+              "Nil for input that names no item, or a name that no carried item has."
             ],
             "Type": "number"
           }
@@ -24304,7 +24304,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID, an item string or an item link."
+              "An item ID, an item string, an item link or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24331,7 +24331,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID, an item string or an item link."
+              "An item ID, an item string, an item link or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24358,7 +24358,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           },
@@ -24390,7 +24390,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -24987,14 +24987,14 @@
         "Type": "Function",
         "Name": "GetItemUniqueness",
         "Documentation": [
-          "Returns how many of the item at a location you can have."
+          "Returns how many of the item you can have, and asks the server for an item that is not cached."
         ],
         "Returns": [
           {
             "Nilable": true,
             "Name": "limitCategory",
             "Documentation": [
-              "Always 0; nil for an empty slot or an item that is not cached."
+              "Always 0; nil for input that names no item or an item that is not cached."
             ],
             "Type": "number"
           },
@@ -25010,11 +25010,11 @@
         "Arguments": [
           {
             "Nilable": false,
-            "Name": "itemLocation",
+            "Name": "itemInfo",
             "Documentation": [
-              "An item location or an item GUID."
+              "An item ID, an item GUID, an item link, or the name of a carried item."
             ],
-            "Type": "ItemLocation"
+            "Type": "ItemInfo"
           }
         ]
       },
@@ -25061,11 +25061,11 @@
         "Arguments": [
           {
             "Nilable": false,
-            "Name": "itemID",
+            "Name": "itemInfo",
             "Documentation": [
-              "An item ID; an item link is not accepted."
+              "An item ID, an item GUID, an item link, or the name of a carried item."
             ],
-            "Type": "number"
+            "Type": "ItemInfo"
           }
         ]
       },
@@ -25855,7 +25855,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -25961,9 +25961,12 @@
         ],
         "Arguments": [
           {
-            "Type": "number",
-            "Name": "itemID",
-            "Nilable": false
+            "Nilable": false,
+            "Name": "item",
+            "Documentation": [
+              "An item ID, an item link or the name of a carried item."
+            ],
+            "Type": "ItemInfo"
           }
         ]
       },
@@ -25988,7 +25991,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -26134,7 +26137,7 @@
             "Nilable": false,
             "Name": "item",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
