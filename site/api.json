@@ -291,6 +291,98 @@
       },
       {
         "Type": "Function",
+        "Name": "GetPetActionInfo",
+        "Documentation": [
+          "Returns what a pet action slot holds, in the values and order of the modern client's GetPetActionInfo. Nothing for no pet, an empty slot or a slot outside 1 to 18.",
+          "ClassicAPI extension - not part of the Blizzard API."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "name",
+            "Documentation": [
+              "The spell's name, or for a command or reaction the name of its global string."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Nilable": true,
+            "Name": "texture",
+            "Documentation": [
+              "The icon, or for a command or reaction the name of its global string."
+            ],
+            "Type": "fileID"
+          },
+          {
+            "Nilable": true,
+            "Name": "isToken",
+            "Documentation": [
+              "1 for a command or reaction, else nil."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "isActive",
+            "Documentation": [
+              "True for the current command or reaction."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "autoCastAllowed",
+            "Documentation": [
+              "True when the spell can autocast."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "autoCastEnabled",
+            "Documentation": [
+              "True when the spell autocasts."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "spellID",
+            "Documentation": [
+              "The spell, for a spell slot."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "checksRange",
+            "Documentation": [
+              "True when the spell can be cast at the target, so inRange applies."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "inRange",
+            "Documentation": [
+              "True when the target is in range of the pet."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetActionLossOfControlCooldownInfo",
         "Documentation": [
           "Returns the loss-of-control effect that blocks an action's spell, as a cooldown."
@@ -300,7 +392,7 @@
             "Nilable": true,
             "Name": "lossOfControlInfo",
             "Documentation": [
-              "Nothing for a slot outside 1 to 120."
+              "Nothing for a slot outside 1 to 360."
             ],
             "Type": "SpellLossOfControlInfo"
           }
@@ -310,7 +402,7 @@
             "Nilable": false,
             "Name": "actionID",
             "Documentation": [
-              "The action slot, 1 to 120."
+              "The action slot, 1 to 360."
             ],
             "Type": "luaIndex"
           },
@@ -335,7 +427,7 @@
             "Nilable": true,
             "Name": "duration",
             "Documentation": [
-              "Nothing for a slot outside 1 to 120."
+              "Nothing for a slot outside 1 to 360."
             ],
             "Type": "LuaDurationObject"
           }
@@ -345,7 +437,7 @@
             "Nilable": false,
             "Name": "actionID",
             "Documentation": [
-              "The action slot, 1 to 120."
+              "The action slot, 1 to 360."
             ],
             "Type": "luaIndex"
           }
@@ -510,6 +602,548 @@
             "Type": "ActionBarSet"
           }
         ]
+      },
+      {
+        "Type": "Function",
+        "Name": "HasAction",
+        "Documentation": [
+          "Returns whether an action slot holds an action."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "hasAction",
+            "Documentation": [
+              "Nothing for a slot outside 1 to 360."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "actionID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionTexture",
+        "Documentation": [
+          "Returns the icon of the action in a slot."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "textureFileID",
+            "Documentation": [
+              "The icon's texture path; nil for an empty slot, nothing for a slot outside 1 to 360."
+            ],
+            "Type": "string"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "actionID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionCooldown",
+        "Documentation": [
+          "Returns the cooldown of an action: its spell's, or its item's."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "cooldownInfo",
+            "Documentation": [
+              "Nothing for a slot outside 1 to 360."
+            ],
+            "Type": "SpellCooldownInfo"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionCooldownDuration",
+        "Documentation": [
+          "Returns the cooldown of an action as a duration object."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "duration",
+            "Documentation": [
+              "Zero when no cooldown runs; nothing for a slot outside 1 to 360."
+            ],
+            "Type": "LuaDurationObject"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "ignoreGCD",
+            "Documentation": [
+              "When true, a cooldown that is only the global cooldown reads as zero."
+            ],
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionCharges",
+        "Documentation": [
+          "Returns the charges of an action."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "chargeInfo",
+            "Documentation": [
+              "Nothing for a slot outside 1 to 360."
+            ],
+            "Type": "SpellChargeInfo"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsUsableAction",
+        "Documentation": [
+          "Returns whether an action can be used now."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "isUsable",
+            "Documentation": [
+              "Nothing for a slot outside 1 to 360."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "isLackingResources",
+            "Documentation": [
+              "True when the action fails only for lack of mana, rage, energy or health."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsActionInRange",
+        "Documentation": [
+          "Returns whether an action's target is in range."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "isInRange",
+            "Documentation": [
+              "Nil when range cannot be determined, for example with no target."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": true,
+            "Name": "target",
+            "Documentation": [
+              "The unit to check against; by default the macro's unit or the target."
+            ],
+            "Type": "UnitToken"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "HasRangeRequirements",
+        "Documentation": [
+          "Returns whether an action's spell has a minimum or maximum range."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "hasRangeRequirements",
+            "Documentation": [
+              "Nothing for a slot outside 1 to 360."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionText",
+        "Documentation": [
+          "Returns the text an action button shows."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "text",
+            "Documentation": [
+              "A macro's or an equipment set's name; nothing for any other action."
+            ],
+            "Type": "string"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionUseCount",
+        "Documentation": [
+          "Returns how many of an action's item you carry."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "count",
+            "Documentation": [
+              "How many of the action's item you carry; 0 for an action with no item."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActionDisplayCount",
+        "Documentation": [
+          "Returns the count text an action button shows."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "displayCount",
+            "Documentation": [
+              "The count of a consumable or stacking item; an empty string otherwise."
+            ],
+            "Type": "string"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "maxDisplayCount",
+            "Default": 9999,
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "replacementString",
+            "Documentation": [
+              "Shown in place of a count above maxDisplayCount."
+            ],
+            "Default": "*",
+            "Type": "cstring"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsCurrentAction",
+        "Documentation": [
+          "Returns whether an action is in progress."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isCurrentAction",
+            "Documentation": [
+              "True while its spell is cast or awaits a target, its form or trade skill window is up, its item is used, or attack is on."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsAutoRepeatAction",
+        "Documentation": [
+          "Returns whether an action's spell is the one repeating now, such as Auto Shot."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isAutoRepeatAction",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsAttackAction",
+        "Documentation": [
+          "Returns whether an action is the melee Attack."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isAttackAction",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsEquippedAction",
+        "Documentation": [
+          "Returns whether an action's item is equipped."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isEquippedAction",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsConsumableAction",
+        "Documentation": [
+          "Returns whether an action uses up its item: ammunition, thrown weapons, or an item whose charges run out."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isConsumableAction",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsItemAction",
+        "Documentation": [
+          "Returns whether an action is an item."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isItemAction",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsHelpfulAction",
+        "Documentation": [
+          "Returns whether a spell or item action's spell is aimed at a friend."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isHelpful",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "useNeutral",
+            "Documentation": [
+              "When true, a spell that is neither helpful nor harmful also counts."
+            ],
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsHarmfulAction",
+        "Documentation": [
+          "Returns whether a spell, item or attack action's spell is aimed at an enemy."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isHarmful",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "actionID",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "useNeutral",
+            "Documentation": [
+              "When true, a spell that is neither helpful nor harmful also counts."
+            ],
+            "Type": "bool"
+          }
+        ]
       }
     ]
   },
@@ -557,7 +1191,7 @@
             "Nilable": false,
             "Name": "slot",
             "Documentation": [
-              "The action slot, 1 to 120."
+              "The action slot, 1 to 360."
             ],
             "Type": "luaIndex"
           }
@@ -681,6 +1315,75 @@
               "The action slot, 1 to 120."
             ],
             "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "PlaceAction",
+        "Documentation": [
+          "Puts the spell, item or macro on the cursor into an action slot; the slot's old action goes onto the cursor."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "slot",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "PickupAction",
+        "Documentation": [
+          "Puts the action in a slot onto the cursor and empties the slot; with an action already on the cursor it places that one instead."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "slot",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UseAction",
+        "Documentation": [
+          "Uses the action in a slot: casts its spell, runs its macro, or uses or equips its item."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "slot",
+            "Documentation": [
+              "The action slot, 1 to 360."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "checkCursor",
+            "Documentation": [
+              "When true and the cursor holds an action, places it instead."
+            ],
+            "Default": false,
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "onSelf",
+            "Documentation": [
+              "Casts the spell at yourself."
+            ],
+            "Default": false,
+            "Type": "bool"
           }
         ]
       },
@@ -2300,6 +3003,33 @@
   },
   {
     "Type": "System",
+    "Name": "AutoLoot",
+    "Environment": "Game",
+    "Tables": [],
+    "Events": [],
+    "Namespace": "C_AutoLoot",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "SetUseAutoLootToggle",
+        "Documentation": [
+          "Sets whether interactions and opened items auto-loot, in place of the autoLootDefault setting, until the next call."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "useAutoLootToggle",
+            "Documentation": [
+              "True to auto-loot, false to open the loot window. The auto-loot modifier still gives the opposite."
+            ],
+            "Type": "bool"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "BagConstants",
     "Environment": "All",
     "Tables": [
@@ -2854,6 +3584,39 @@
             ],
             "Default": false,
             "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "context",
+            "Documentation": [
+              "The binding context whose binding to return, active or not."
+            ],
+            "Default": 0,
+            "Type": "BindingContext"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsBindingForGamePad",
+        "Documentation": [
+          "Returns whether a key or chord is a gamepad button."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isGamePad",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "key",
+            "Documentation": [
+              "A key or chord, such as SHIFT-PAD1."
+            ],
+            "Type": "cstring"
           }
         ]
       },
@@ -2983,6 +3746,22 @@
             ],
             "Type": "any"
           }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
+    "Name": "CameraGlobals",
+    "Environment": "Game",
+    "Tables": [],
+    "Events": [],
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "CenterCamera",
+        "Documentation": [
+          "Turns the camera back to behind the character, at the normal height."
         ]
       }
     ]
@@ -3226,7 +4005,7 @@
   {
     "Type": "System",
     "Name": "ChatInfo",
-    "Environment": "All",
+    "Environment": "Game",
     "Tables": [],
     "Events": [
       {
@@ -3250,7 +4029,45 @@
         ]
       }
     ],
-    "Functions": []
+    "Namespace": "C_ChatInfo",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "SendChatMessage",
+        "Documentation": [
+          "Sends a chat message."
+        ],
+        "Arguments": [
+          {
+            "Type": "cstring",
+            "Name": "message",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "chatType",
+            "Default": 0,
+            "Type": "cstring"
+          },
+          {
+            "Nilable": true,
+            "Name": "languageID",
+            "Documentation": [
+              "A Languages.dbc id; nil speaks the race's language."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": true,
+            "Name": "target",
+            "Documentation": [
+              "The whisper target, or the channel number."
+            ],
+            "Type": "cstring"
+          }
+        ]
+      }
+    ]
   },
   {
     "Type": "System",
@@ -8114,7 +8931,7 @@
   {
     "Type": "System",
     "Name": "Cursor",
-    "Environment": "All",
+    "Environment": "Game",
     "Tables": [
       {
         "Type": "Enumeration",
@@ -8269,7 +9086,26 @@
         ]
       }
     ],
-    "Functions": []
+    "Namespace": "C_Cursor",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "GetCursorItem",
+        "Documentation": [
+          "Returns where the item on the cursor came from."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "item",
+            "Documentation": [
+              "nil when the cursor holds no item from the bags or equipment."
+            ],
+            "Type": "ItemLocation"
+          }
+        ]
+      }
+    ]
   },
   {
     "Type": "System",
@@ -11591,6 +12427,99 @@
         ]
       }
     ]
+  },
+  {
+    "Type": "System",
+    "Name": "ForbiddenAspectConstants",
+    "Environment": "All",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "ForbiddenAspect",
+        "MaxValue": 16384,
+        "Fields": [
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "SetToDefaults",
+            "EnumValue": 1
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "ScriptBindings",
+            "EnumValue": 2
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "UntrustedScriptExecution",
+            "EnumValue": 4
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "UntrustedLayoutScriptExecution",
+            "EnumValue": 8
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "EventRegistrations",
+            "EnumValue": 16
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "AlwaysPropagateInput",
+            "EnumValue": 32
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "ScriptedInput",
+            "EnumValue": 64
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "QueryFocus",
+            "EnumValue": 128
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "ChangeAnimationTarget",
+            "EnumValue": 256
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "RemoveSecretAspects",
+            "EnumValue": 512
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "ChangeParent",
+            "EnumValue": 1024
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "SetTexture",
+            "EnumValue": 2048
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "QueryRotation",
+            "EnumValue": 4096
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "QueryAnimationProgress",
+            "EnumValue": 8192
+          },
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "AddAnimations",
+            "EnumValue": 16384
+          }
+        ],
+        "NumValues": 15,
+        "MinValue": 1
+      }
+    ],
+    "Events": [],
+    "Functions": []
   },
   {
     "Type": "ScriptObject",
@@ -18485,6 +19414,1067 @@
     ]
   },
   {
+    "Type": "System",
+    "Name": "GamePad",
+    "Environment": "All",
+    "Tables": [
+      {
+        "Type": "Structure",
+        "Name": "GamePadConfig",
+        "Fields": [
+          {
+            "Type": "string",
+            "Name": "comment",
+            "Nilable": true
+          },
+          {
+            "Type": "string",
+            "Name": "name",
+            "Nilable": true
+          },
+          {
+            "Type": "GamePadConfigID",
+            "Name": "configID",
+            "Nilable": false
+          },
+          {
+            "Type": "string",
+            "Name": "labelStyle",
+            "Nilable": true
+          },
+          {
+            "Type": "table",
+            "Name": "rawButtonMappings",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "rawAxisMappings",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "axisConfigs",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "stickConfigs",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Structure",
+        "Name": "GamePadRawState",
+        "Fields": [
+          {
+            "Type": "string",
+            "Name": "name",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "vendorID",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "productID",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "rawButtonCount",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "rawAxisCount",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "rawButtons",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "rawAxes",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Structure",
+        "Name": "GamePadMappedState",
+        "Fields": [
+          {
+            "Type": "string",
+            "Name": "name",
+            "Nilable": false
+          },
+          {
+            "Type": "string",
+            "Name": "labelStyle",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "buttonCount",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "axisCount",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "stickCount",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "buttons",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "axes",
+            "Nilable": false
+          },
+          {
+            "Type": "table",
+            "Name": "sticks",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Structure",
+        "Name": "GamePadStick",
+        "Fields": [
+          {
+            "Type": "number",
+            "Name": "x",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "y",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "len",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Structure",
+        "Name": "GamePadConfigID",
+        "Fields": [
+          {
+            "Type": "number",
+            "Name": "vendorID",
+            "Nilable": true
+          },
+          {
+            "Type": "number",
+            "Name": "productID",
+            "Nilable": true
+          }
+        ]
+      },
+      {
+        "Type": "Enumeration",
+        "Name": "GamePadPowerLevel",
+        "MaxValue": 5,
+        "Fields": [
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "Critical",
+            "EnumValue": 0
+          },
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "Low",
+            "EnumValue": 1
+          },
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "Medium",
+            "EnumValue": 2
+          },
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "High",
+            "EnumValue": 3
+          },
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "Wired",
+            "EnumValue": 4
+          },
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "Unknown",
+            "EnumValue": 5
+          }
+        ],
+        "NumValues": 6,
+        "MinValue": 0
+      }
+    ],
+    "Events": [
+      {
+        "LiteralName": "GAME_PAD_CONNECTED",
+        "Type": "Event",
+        "Name": "GamePadConnected",
+        "Documentation": [
+          "Fires when a gamepad connects."
+        ]
+      },
+      {
+        "LiteralName": "GAME_PAD_DISCONNECTED",
+        "Type": "Event",
+        "Name": "GamePadDisconnected",
+        "Documentation": [
+          "Fires when a gamepad disconnects."
+        ]
+      },
+      {
+        "LiteralName": "GAME_PAD_CONFIGS_CHANGED",
+        "Type": "Event",
+        "Name": "GamePadConfigsChanged",
+        "Documentation": [
+          "Fires when the gamepad configs load: when gamepad support starts, on logout and when GamePadStickAxisButtons changes."
+        ]
+      },
+      {
+        "LiteralName": "GAME_PAD_POWER_CHANGED",
+        "Type": "Event",
+        "Name": "GamePadPowerChanged",
+        "Payload": [
+          {
+            "Nilable": false,
+            "Name": "powerLevel",
+            "Documentation": [
+              "The active gamepad's battery level."
+            ],
+            "Type": "GamePadPowerLevel"
+          }
+        ],
+        "Documentation": [
+          "Fires when the active gamepad's battery level changes."
+        ]
+      },
+      {
+        "LiteralName": "GAME_PAD_ALLOW_HOVER_EVENTS_WITH_FREE_LOOK_CHANGED",
+        "Type": "Event",
+        "Name": "GamePadAllowHoverEventsWithFreeLookChanged",
+        "Payload": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Fires when SetAllowHoverEventsWithFreeLook changes whether gamepad freelook hovers the world."
+        ]
+      },
+      {
+        "LiteralName": "GAME_PAD_ACTIVE_CHANGED",
+        "Type": "Event",
+        "Name": "GamePadActiveChanged",
+        "Payload": [
+          {
+            "Nilable": false,
+            "Name": "isActive",
+            "Documentation": [
+              "True when gamepad freelook turned on."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Documentation": [
+          "Fires when gamepad freelook turns on (a stick or a held pad button) or off (the mouse moves)."
+        ]
+      }
+    ],
+    "Namespace": "C_GamePad",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "AddSDLMapping",
+        "Documentation": [
+          "Adds an SDL mapping for a gamepad model until the client closes."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "success",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "ClientPlatformType",
+            "Name": "platform",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "mapping",
+            "Documentation": [
+              "An SDL gamepad mapping string."
+            ],
+            "Type": "cstring"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ApplyConfigs",
+        "Documentation": [
+          "Applies the configs set from Lua to every device. They are saved on logout and exit."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "AxisIndexToConfigName",
+        "Documentation": [
+          "Returns the config name of an axis index."
+        ],
+        "Returns": [
+          {
+            "Type": "cstring",
+            "Name": "configName",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "axisIndex",
+            "Documentation": [
+              "0 to 9."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ButtonBindingToIndex",
+        "Documentation": [
+          "Returns the button index of a gamepad key."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "buttonIndex",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "bindingName",
+            "Documentation": [
+              "A gamepad key, such as PAD1."
+            ],
+            "Type": "cstring"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ButtonIndexToBinding",
+        "Documentation": [
+          "Returns the gamepad key of a button index."
+        ],
+        "Returns": [
+          {
+            "Type": "cstring",
+            "Name": "bindingName",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "buttonIndex",
+            "Documentation": [
+              "0 to 31."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ButtonIndexToConfigName",
+        "Documentation": [
+          "Returns the config name of a button index."
+        ],
+        "Returns": [
+          {
+            "Type": "cstring",
+            "Name": "configName",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "buttonIndex",
+            "Documentation": [
+              "0 to 31."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ClearLedColor",
+        "Documentation": [
+          "Returns the gamepad light to its default colour."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "DeleteConfig",
+        "Documentation": [
+          "Removes a config set from Lua."
+        ],
+        "Arguments": [
+          {
+            "Type": "GamePadConfigID",
+            "Name": "configID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetActiveDeviceID",
+        "Documentation": [
+          "Returns the device gamepad input comes from: GamePadSingleActiveID, or the combined device."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "deviceID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetAllConfigIDs",
+        "Documentation": [
+          "Returns the IDs of the configs set from Lua."
+        ],
+        "Returns": [
+          {
+            "Type": "table",
+            "Name": "configIDs",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetAllDeviceIDs",
+        "Documentation": [
+          "Returns the IDs of the connected devices, the combined device included."
+        ],
+        "Returns": [
+          {
+            "Type": "table",
+            "Name": "deviceIDs",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetCombinedDeviceID",
+        "Documentation": [
+          "Returns the ID of the device that combines every gamepad."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "deviceID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetConfig",
+        "Documentation": [
+          "Returns a config set from Lua."
+        ],
+        "Returns": [
+          {
+            "Type": "GamePadConfig",
+            "Name": "config",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "GamePadConfigID",
+            "Name": "configID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetDeviceMappedState",
+        "Documentation": [
+          "Returns a device's buttons, axes and sticks after its config."
+        ],
+        "Returns": [
+          {
+            "Type": "GamePadMappedState",
+            "Name": "state",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "deviceID",
+            "Documentation": [
+              "The device; the active one when nil or 0."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetDeviceRawState",
+        "Documentation": [
+          "Returns a gamepad's raw buttons and axes."
+        ],
+        "Returns": [
+          {
+            "Type": "GamePadRawState",
+            "Name": "rawState",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "deviceID",
+            "Documentation": [
+              "The device; 0 is the active one."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetLedColor",
+        "Documentation": [
+          "Returns the colour of the gamepad light."
+        ],
+        "Returns": [
+          {
+            "Type": "colorRGB",
+            "Name": "color",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetPowerLevel",
+        "Documentation": [
+          "Returns a device's battery level."
+        ],
+        "Returns": [
+          {
+            "Type": "GamePadPowerLevel",
+            "Name": "powerLevel",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "deviceID",
+            "Documentation": [
+              "The device; the active one when nil or 0."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsEnabled",
+        "Documentation": [
+          "Returns whether gamepad support is on: GamePadEnable is set and it started."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetConfig",
+        "Documentation": [
+          "Merges a config into the configs set from Lua. ApplyConfigs makes them take effect."
+        ],
+        "Arguments": [
+          {
+            "Type": "GamePadConfig",
+            "Name": "config",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetLedColor",
+        "Documentation": [
+          "Sets the colour of the gamepad light while you are in the world."
+        ],
+        "Arguments": [
+          {
+            "Type": "colorRGB",
+            "Name": "color",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetVibration",
+        "Documentation": [
+          "Vibrates the gamepad for half a second."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "vibrationType",
+            "Documentation": [
+              "Low, High, LTrigger or RTrigger."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Nilable": false,
+            "Name": "intensity",
+            "Documentation": [
+              "0 to 1, scaled by GamePadVibrationStrength."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "StickIndexToConfigName",
+        "Documentation": [
+          "Returns the config name of a stick index."
+        ],
+        "Returns": [
+          {
+            "Type": "cstring",
+            "Name": "configName",
+            "Nilable": true
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "stickIndex",
+            "Documentation": [
+              "0 to 7."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "StopVibration",
+        "Documentation": [
+          "Stops the gamepad vibration."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetAllowHoverEventsWithFreeLook",
+        "Documentation": [
+          "Sets whether the hidden cursor's centre point hovers the world (the mouseover unit, unit tooltips) under gamepad freelook. On by default.",
+          "Available only in-game."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "enable",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetAllowHoverEventsWithFreeLook",
+        "Documentation": [
+          "Returns whether the hidden cursor's centre point hovers the world under gamepad freelook.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
+    "Name": "GamepadUI",
+    "Environment": "Game",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "GamepadPossessBarOverride",
+        "MaxValue": 12,
+        "Fields": [
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "SpecialPageTopBar",
+            "EnumValue": 1
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page1LeftBar",
+            "EnumValue": 2
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page1RightBar",
+            "EnumValue": 3
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page1BottomBar",
+            "EnumValue": 4
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page2TopBar",
+            "EnumValue": 5
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page2LeftBar",
+            "EnumValue": 6
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page2RightBar",
+            "EnumValue": 7
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page2BottomBar",
+            "EnumValue": 8
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page3TopBar",
+            "EnumValue": 9
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page3LeftBar",
+            "EnumValue": 10
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page3RightBar",
+            "EnumValue": 11
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "Page3BottomBar",
+            "EnumValue": 12
+          }
+        ],
+        "NumValues": 12,
+        "MinValue": 1
+      },
+      {
+        "Type": "Enumeration",
+        "Name": "GamepadStanceBarOverride",
+        "MaxValue": 12,
+        "Fields": [
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "None",
+            "EnumValue": 1
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page1LeftBar",
+            "EnumValue": 2
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page1RightBar",
+            "EnumValue": 3
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page1BottomBar",
+            "EnumValue": 4
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page2TopBar",
+            "EnumValue": 5
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page2LeftBar",
+            "EnumValue": 6
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page2RightBar",
+            "EnumValue": 7
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page2BottomBar",
+            "EnumValue": 8
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page3TopBar",
+            "EnumValue": 9
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page3LeftBar",
+            "EnumValue": 10
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page3RightBar",
+            "EnumValue": 11
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "Page3BottomBar",
+            "EnumValue": 12
+          }
+        ],
+        "NumValues": 12,
+        "MinValue": 1
+      },
+      {
+        "Type": "Constants",
+        "Name": "GamepadActionBarConstants",
+        "Values": [
+          {
+            "Value": 4,
+            "Type": "number",
+            "Name": "NUM_SLOTS_PER_GAMEPAD_ACTION_BAR_GROUP"
+          },
+          {
+            "Value": 2,
+            "Type": "number",
+            "Name": "NUM_GROUPS_PER_GAMEPAD_ACTION_BAR"
+          },
+          {
+            "Value": 8,
+            "Type": "number",
+            "Name": "NUM_SLOTS_PER_GAMEPAD_ACTION_BAR"
+          },
+          {
+            "Value": 4,
+            "Type": "number",
+            "Name": "NUM_PAGEABLE_BARS_IN_GAMEPAD_ACTION_BAR_PAGE_UNIT"
+          },
+          {
+            "Value": 32,
+            "Type": "number",
+            "Name": "NUM_PAGEABLE_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT_STANDARD_PAGE"
+          },
+          {
+            "Value": 4,
+            "Type": "number",
+            "Name": "NUM_RESERVED_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT"
+          },
+          {
+            "Value": 4,
+            "Type": "number",
+            "Name": "NUM_PAGES_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT"
+          },
+          {
+            "Value": 3,
+            "Type": "number",
+            "Name": "NUM_STANDARD_PAGES_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT"
+          },
+          {
+            "Value": 4,
+            "Type": "number",
+            "Name": "GAMEPAD_ACTION_BAR_PAGE_UNIT_SPECIAL_PAGE_INDEX"
+          },
+          {
+            "Value": 96,
+            "Type": "number",
+            "Name": "NUM_PAGEABLE_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT"
+          },
+          {
+            "Value": 5,
+            "Type": "number",
+            "Name": "NUM_GAMEPAD_STANCE_ACTION_BARS"
+          }
+        ]
+      }
+    ],
+    "Events": [
+      {
+        "LiteralName": "GAMEPAD_POSSESS_BAR_OVERRIDE_CHANGED",
+        "Type": "Event",
+        "Name": "GamepadPossessBarOverrideChanged",
+        "Payload": [
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "oldOverride",
+            "Nilable": false
+          },
+          {
+            "Type": "GamepadPossessBarOverride",
+            "Name": "newOverride",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Fires when the gamepad bar that the possess bar replaces changes."
+        ]
+      },
+      {
+        "LiteralName": "GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED",
+        "Type": "Event",
+        "Name": "GamepadStanceBarOverrideChanged",
+        "Payload": [
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "oldOverride",
+            "Nilable": false
+          },
+          {
+            "Type": "GamepadStanceBarOverride",
+            "Name": "newOverride",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Fires when the gamepad bar that the stance bar replaces changes."
+        ]
+      }
+    ],
+    "Namespace": "C_GamepadUI",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "GetFirstGamepadActionStorageSlotIndex",
+        "Documentation": [
+          "Returns the first action slot of the gamepad action bars' storage."
+        ],
+        "Returns": [
+          {
+            "Type": "luaIndex",
+            "Name": "firstGamepadActionStorageSlotIndex",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetFirstGamepadPetActionStorageSlotIndex",
+        "Documentation": [
+          "Returns the first pet action slot of the gamepad possess bar's storage."
+        ],
+        "Returns": [
+          {
+            "Type": "luaIndex",
+            "Name": "firstGamepadPetActionStorageSlotID",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsValidGamepadActionStorageSlotIndex",
+        "Documentation": [
+          "Returns whether an action slot is in the gamepad action bars' storage."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isValid",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "gamepadActionStorageSlotIndex",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsValidGamepadPossessBarStorageSlotIndex",
+        "Documentation": [
+          "Returns whether a pet action slot is in the gamepad possess bar's storage."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isValid",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "gamepadPossessBarStorageSlotIndex",
+            "Nilable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
     "Type": "ScriptObject",
     "Name": "GameTooltipAPI",
     "Environment": "Game",
@@ -19228,7 +21218,7 @@
             "Nilable": false,
             "Name": "slot",
             "Documentation": [
-              "For a macro with #showtooltip, the tooltip shows the spell, item, or equipment set it names."
+              "The action slot, 1 to 360. For a macro with #showtooltip, the tooltip shows the spell, item, or equipment set it names."
             ],
             "Type": "luaIndex"
           }
@@ -19370,6 +21360,33 @@
               "Texture path, e.g. \"Interface\\\\Icons\\\\INV_Misc_Bag_08\"."
             ],
             "Type": "string"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetPetAction",
+        "Documentation": [
+          "Shows the tooltip of a pet action slot."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "refresh",
+            "Documentation": [
+              "1 when the tooltip should be set again soon, while a cooldown runs; otherwise nil."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "slot",
+            "Documentation": [
+              "The pet action slot, 1 to 18."
+            ],
+            "Type": "luaIndex"
           }
         ]
       }
@@ -19973,9 +21990,91 @@
   },
   {
     "Type": "System",
+    "Name": "Input",
+    "Environment": "All",
+    "Tables": [],
+    "Events": [
+      {
+        "LiteralName": "INPUT_DEVICE_INTERFACE_TRANSITION",
+        "Type": "Event",
+        "Name": "InputDeviceInterfaceTransition",
+        "Payload": [
+          {
+            "Type": "InputDeviceInterfaceType",
+            "Name": "newMode",
+            "Nilable": false
+          },
+          {
+            "Type": "InputDeviceInterfaceType",
+            "Name": "oldMode",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Never fires: a change of InputDeviceInterfaceStyle reloads the interface instead."
+        ]
+      }
+    ],
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "IsCursorVisible",
+        "Documentation": [
+          "Returns whether the cursor is shown."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "visible",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetCursorCenterPosition",
+        "Documentation": [
+          "Returns where the centred cursor sits, the screen's middle at CursorCenteredYPos, in GetCursorPosition's units."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "posX",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "posY",
+            "Nilable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "InputConstants",
     "Environment": "All",
     "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "InputDeviceInterfaceType",
+        "MaxValue": 1,
+        "Fields": [
+          {
+            "Type": "InputDeviceInterfaceType",
+            "Name": "Mkb",
+            "EnumValue": 0
+          },
+          {
+            "Type": "InputDeviceInterfaceType",
+            "Name": "Gamepad",
+            "EnumValue": 1
+          }
+        ],
+        "NumValues": 2,
+        "MinValue": 0
+      },
       {
         "Type": "Enumeration",
         "Name": "InputContext",
@@ -20011,6 +22110,43 @@
   },
   {
     "Type": "System",
+    "Name": "InputControl",
+    "Environment": "Game",
+    "Tables": [],
+    "Events": [],
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "JumpOrAscendStart",
+        "Documentation": [
+          "Jumps; under water, swims up until AscendStop, and jumps out at the surface."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "AscendStop",
+        "Documentation": [
+          "Stops swimming up."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SitStandOrDescendStart",
+        "Documentation": [
+          "Sits or stands; under water, swims down until DescendStop."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "DescendStop",
+        "Documentation": [
+          "Stops swimming down."
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "InputGlobals",
     "Environment": "All",
     "Tables": [],
@@ -20031,6 +22167,133 @@
           {
             "Type": "number",
             "Name": "deltaY",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsGamePadFreelookEnabled",
+        "Documentation": [
+          "Returns whether gamepad freelook is on.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetGamePadFreeLook",
+        "Documentation": [
+          "Turns gamepad freelook on or off.",
+          "Available only in-game."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "enable",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsUsingGamepad",
+        "Documentation": [
+          "Returns whether the gamepad was used within GamePadOverlapMouseMs.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isUsing",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsUsingMouse",
+        "Documentation": [
+          "Returns whether the mouse moved within GamePadOverlapMouseMs.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isUsing",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "CanGamePadControlCursor",
+        "Documentation": [
+          "Returns whether the active gamepad device is connected.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "canControl",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "CanAutoSetGamePadCursorControl",
+        "Documentation": [
+          "Returns whether the interface may turn gamepad cursor control on (true) or off (false) by itself.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "canAutoSet",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "enable",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsGamePadCursorControlEnabled",
+        "Documentation": [
+          "Returns whether gamepad cursor control is on.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetGamePadCursorControl",
+        "Documentation": [
+          "Turns gamepad cursor control on or off.",
+          "Available only in-game."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "enable",
             "Nilable": false
           }
         ]
@@ -20163,6 +22426,43 @@
       },
       {
         "Type": "Function",
+        "Name": "IsKeyDown",
+        "Documentation": [
+          "Returns whether a key, mouse button or gamepad button is held.",
+          "Available only in-game."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "down",
+            "Documentation": [
+              "Nil when the name is not a key or a button."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "keyOrMouseName",
+            "Documentation": [
+              "A key name (A, SPACE, LSHIFT, F1, ...), a mouse button (LeftButton, Button4, ...) or a gamepad button (PAD1, PADLSHOULDER, ...)."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Nilable": false,
+            "Name": "excludeBindingState",
+            "Documentation": [
+              "True reads the modifier keys as held, even the ones the key binding that runs now was pressed with."
+            ],
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "IsMouseButtonDown",
         "Documentation": [
           "Returns whether a mouse button is held now.",
@@ -20247,6 +22547,30 @@
               "Nil outside a mouse-down, mouse-up or click handler."
             ],
             "Type": "cstring"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
+    "Name": "InputInterfaceStyle",
+    "Environment": "All",
+    "Tables": [],
+    "Events": [],
+    "Namespace": "C_InputInterfaceStyle",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "GetCurrentStyle",
+        "Documentation": [
+          "Returns the interface style the interface loaded with. A change of InputDeviceInterfaceStyle reloads the interface."
+        ],
+        "Returns": [
+          {
+            "Type": "InputDeviceInterfaceType",
+            "Name": "style",
+            "Nilable": false
           }
         ]
       }
@@ -21500,7 +23824,7 @@
             "Nilable": false,
             "Name": "itemInfo",
             "Documentation": [
-              "An item ID or an item link."
+              "An item ID, an item link, or the name of a carried item."
             ],
             "Type": "ItemInfo"
           }
@@ -22407,6 +24731,33 @@
             ],
             "Default": false,
             "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "DoesItemMatchTargetEnchantingSpell",
+        "Documentation": [
+          "Returns whether the enchant, oil or stone waiting for an item can be put on this item."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "matchesTargetEnchantingSpell",
+            "Documentation": [
+              "False when no enchant waits for an item, or the location names no item."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "itemLoc",
+            "Documentation": [
+              "An item location or an item GUID."
+            ],
+            "Type": "ItemLocation"
           }
         ]
       },
@@ -24407,8 +26758,67 @@
   {
     "Type": "System",
     "Name": "KeyBindings",
-    "Environment": "All",
+    "Environment": "Game",
     "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "BindingContext",
+        "MaxValue": 9,
+        "Fields": [
+          {
+            "Type": "BindingContext",
+            "Name": "None",
+            "EnumValue": 0
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditor",
+            "EnumValue": 1
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorBasicDecorMode",
+            "EnumValue": 2
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorExpertDecorMode",
+            "EnumValue": 3
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorCustomizeMode",
+            "EnumValue": 4
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorCleanupMode",
+            "EnumValue": 5
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorLayoutMode",
+            "EnumValue": 6
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorBasicAndExpertDecorMode",
+            "EnumValue": 7
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "HousingEditorExteriorCustomizationMode",
+            "EnumValue": 8
+          },
+          {
+            "Type": "BindingContext",
+            "Name": "GamepadModeInGameCore",
+            "EnumValue": 9
+          }
+        ],
+        "NumValues": 10,
+        "MinValue": 0
+      },
       {
         "Type": "Enumeration",
         "Name": "BindingSet",
@@ -24467,7 +26877,82 @@
         ]
       }
     ],
-    "Functions": []
+    "Namespace": "C_KeyBindings",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "ActivateBindingContext",
+        "Documentation": [
+          "Turns on a binding context: keys bound in it run its commands, ahead of their other bindings."
+        ],
+        "Arguments": [
+          {
+            "Type": "BindingContext",
+            "Name": "newContext",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "DeactivateBindingContext",
+        "Documentation": [
+          "Turns off a binding context."
+        ],
+        "Arguments": [
+          {
+            "Type": "BindingContext",
+            "Name": "context",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsBindingContextActive",
+        "Documentation": [
+          "Returns whether a binding context is on."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isActive",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "BindingContext",
+            "Name": "context",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetBindingContextForAction",
+        "Documentation": [
+          "Returns the binding context a key binding action belongs to."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "context",
+            "Documentation": [
+              "None when the action has no context."
+            ],
+            "Type": "BindingContext"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "cstring",
+            "Name": "action",
+            "Nilable": false
+          }
+        ]
+      }
+    ]
   },
   {
     "Type": "System",
@@ -25518,6 +28003,33 @@
             "Type": "any",
             "Name": "value",
             "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "import",
+        "Documentation": [
+          "Returns the value an addon Lua file returned."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "module",
+            "Documentation": [
+              "What the file returned."
+            ],
+            "Type": "LuaValueVariant"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "name",
+            "Documentation": [
+              "The module: the addon name and the file's path without .lua, joined with dots. A leading dot names it from the calling file's folder."
+            ],
+            "Type": "cstring"
           }
         ]
       },
@@ -30272,7 +32784,7 @@
             "Nilable": true,
             "Name": "groupType",
             "Documentation": [
-              "Ignored."
+              "LE_PARTY_CATEGORY_HOME (1) or LE_PARTY_CATEGORY_INSTANCE (2). This client has no instance group, so 2 gives false."
             ],
             "Type": "number"
           }
@@ -30296,7 +32808,34 @@
             "Nilable": true,
             "Name": "groupType",
             "Documentation": [
-              "Ignored."
+              "LE_PARTY_CATEGORY_HOME (1) or LE_PARTY_CATEGORY_INSTANCE (2). This client has no instance group, so 2 gives false."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetNumGroupMembers",
+        "Documentation": [
+          "Returns the number of players in the player's party or raid group."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "numGroupMembers",
+            "Documentation": [
+              "Includes the player. 0 when not in a group."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "groupType",
+            "Documentation": [
+              "LE_PARTY_CATEGORY_HOME (1) or LE_PARTY_CATEGORY_INSTANCE (2). This client has no instance group, so 2 gives 0."
             ],
             "Type": "number"
           }
@@ -30390,6 +32929,175 @@
       },
       {
         "Type": "Function",
+        "Name": "GetPetActionInfo",
+        "Documentation": [
+          "Returns what a pet action slot holds. All nil for no pet or an empty slot."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "name",
+            "Documentation": [
+              "The spell's name, or for a command or reaction the name of its global string."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": true,
+            "Name": "subtext",
+            "Documentation": [
+              "The spell's rank text."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": true,
+            "Name": "texture",
+            "Documentation": [
+              "The icon path, or for a command or reaction the name of its global string."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": true,
+            "Name": "isToken",
+            "Documentation": [
+              "1 for a command or reaction."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "isActive",
+            "Documentation": [
+              "1 for the current command or reaction."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "autoCastAllowed",
+            "Documentation": [
+              "1 when the spell can autocast."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "autoCastEnabled",
+            "Documentation": [
+              "1 when the spell autocasts."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18. Slots 11 to 18 are the gamepad possess bar's; each pet keeps its own."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetPetActionCooldown",
+        "Documentation": [
+          "Returns the cooldown of the spell in a pet action slot."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "start",
+            "Documentation": [
+              "When the cooldown started, in GetTime() seconds; 0 for none."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "duration",
+            "Documentation": [
+              "The cooldown's length in seconds; 0 for none."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "enable",
+            "Documentation": [
+              "1 when the cooldown is running, 0 while it waits to start."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18. Slots 11 to 18 are the gamepad possess bar's; each pet keeps its own."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "PickupPetAction",
+        "Documentation": [
+          "Drops the pet action on the cursor on a slot, or picks up the slot's action."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18. Slots 11 to 18 are the gamepad possess bar's; each pet keeps its own."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "CastPetAction",
+        "Documentation": [
+          "Drops the pet action on the cursor on a slot, or uses the slot's action on the target."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18. Slots 11 to 18 are the gamepad possess bar's; each pet keeps its own."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "TogglePetAutocast",
+        "Documentation": [
+          "Drops the pet action on the cursor on a slot, or turns the slot's spell's autocast on or off."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18. Slots 11 to 18 are the gamepad possess bar's; each pet keeps its own."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "IsPetAttackAction",
         "Documentation": [
           "Returns true if a pet bar slot holds the Attack command."
@@ -30409,13 +33117,68 @@
             "Nilable": false,
             "Name": "index",
             "Documentation": [
-              "The pet bar slot, 1 to 10."
+              "The pet action slot, 1 to 18."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetPetActionSlotUsable",
+        "Documentation": [
+          "Returns whether the action in a pet action slot can be used now."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isUsable",
+            "Documentation": [
+              "False when the pet cannot act now, or cannot pay the spell's cost. True for a slot outside 1 to 18, or with no pet."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "The pet action slot, 1 to 18."
             ],
             "Type": "number"
           }
         ]
       }
     ]
+  },
+  {
+    "Type": "System",
+    "Name": "Platform",
+    "Environment": "All",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "ClientPlatformType",
+        "MaxValue": 1,
+        "Fields": [
+          {
+            "Type": "ClientPlatformType",
+            "Name": "Windows",
+            "EnumValue": 0
+          },
+          {
+            "Type": "ClientPlatformType",
+            "Name": "Macintosh",
+            "EnumValue": 1
+          }
+        ],
+        "NumValues": 2,
+        "MinValue": 0
+      }
+    ],
+    "Events": [],
+    "Functions": []
   },
   {
     "Type": "System",
@@ -30604,89 +33367,6 @@
     "Functions": [
       {
         "Type": "Function",
-        "Name": "GetPlayerInfoByGUID",
-        "Documentation": [
-          "Returns the class, race, sex, name and realm of a player. When the client does not know the player, it asks the server and returns nothing; call again after the answer arrives."
-        ],
-        "Returns": [
-          {
-            "Nilable": true,
-            "Name": "localizedClass",
-            "Documentation": [
-              "Nil, with the rest, when no cache knows the player."
-            ],
-            "Type": "cstring"
-          },
-          {
-            "Nilable": true,
-            "Name": "englishClass",
-            "Documentation": [
-              "For example \"WARRIOR\"."
-            ],
-            "Type": "cstring"
-          },
-          {
-            "Type": "cstring",
-            "Name": "localizedRace",
-            "Nilable": true
-          },
-          {
-            "Nilable": true,
-            "Name": "englishRace",
-            "Documentation": [
-              "For example \"NightElf\"."
-            ],
-            "Type": "cstring"
-          },
-          {
-            "Nilable": true,
-            "Name": "sex",
-            "Documentation": [
-              "2 for male, 3 for female."
-            ],
-            "Type": "number"
-          },
-          {
-            "Type": "string",
-            "Name": "name",
-            "Nilable": true
-          },
-          {
-            "Nilable": true,
-            "Name": "realmName",
-            "Documentation": [
-              "Empty for a player whose name came with no realm."
-            ],
-            "Type": "cstring"
-          }
-        ],
-        "Arguments": [
-          {
-            "Type": "WOWGUID",
-            "Name": "guid",
-            "Nilable": false
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "GetPlayerFacing",
-        "Documentation": [
-          "Returns the direction the player faces."
-        ],
-        "Returns": [
-          {
-            "Nilable": true,
-            "Name": "result",
-            "Documentation": [
-              "Radians from 0 to 2*pi, counter-clockwise from north; nil when there is no player."
-            ],
-            "Type": "number"
-          }
-        ]
-      },
-      {
-        "Type": "Function",
         "Name": "IsMounted",
         "Documentation": [
           "Returns whether you are mounted."
@@ -30766,6 +33446,89 @@
             "Type": "bool",
             "Name": "result",
             "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetPlayerInfoByGUID",
+        "Documentation": [
+          "Returns the class, race, sex, name and realm of a player. When the client does not know the player, it asks the server and returns nothing; call again after the answer arrives."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "localizedClass",
+            "Documentation": [
+              "Nil, with the rest, when no cache knows the player."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Nilable": true,
+            "Name": "englishClass",
+            "Documentation": [
+              "For example \"WARRIOR\"."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Type": "cstring",
+            "Name": "localizedRace",
+            "Nilable": true
+          },
+          {
+            "Nilable": true,
+            "Name": "englishRace",
+            "Documentation": [
+              "For example \"NightElf\"."
+            ],
+            "Type": "cstring"
+          },
+          {
+            "Nilable": true,
+            "Name": "sex",
+            "Documentation": [
+              "2 for male, 3 for female."
+            ],
+            "Type": "number"
+          },
+          {
+            "Type": "string",
+            "Name": "name",
+            "Nilable": true
+          },
+          {
+            "Nilable": true,
+            "Name": "realmName",
+            "Documentation": [
+              "Empty for a player whose name came with no realm."
+            ],
+            "Type": "cstring"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "WOWGUID",
+            "Name": "guid",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetPlayerFacing",
+        "Documentation": [
+          "Returns the direction the player faces."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "result",
+            "Documentation": [
+              "Radians from 0 to 2*pi, counter-clockwise from north; nil when there is no player."
+            ],
+            "Type": "number"
           }
         ]
       },
@@ -33196,6 +35959,84 @@
   },
   {
     "Type": "System",
+    "Name": "RaidMarker",
+    "Environment": "Game",
+    "Tables": [
+      {
+        "Type": "Constants",
+        "Name": "RaidMarkerConsts",
+        "Values": [
+          {
+            "Value": 8,
+            "Type": "number",
+            "Name": "MAX_RAID_TARGETS_USER"
+          },
+          {
+            "Value": 8,
+            "Type": "number",
+            "Name": "MAX_RAID_TARGETS_RESTRICTED"
+          },
+          {
+            "Value": 0,
+            "Type": "number",
+            "Name": "MAX_VALID_RAID_TARGETS"
+          },
+          {
+            "Value": 8,
+            "Type": "number",
+            "Name": "MAX_RAID_MARKERS"
+          }
+        ]
+      }
+    ],
+    "Events": [],
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "GetNextAvailableRaidTargetMarkerIndex",
+        "Documentation": [
+          "Returns the first raid target marker from startIndex that nobody wears."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "nextAvailableRaidTargetMarkerIndex",
+            "Documentation": [
+              "0 when no marker is available."
+            ],
+            "Type": "luaIndex"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "startIndex",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "reverseSearch",
+            "Default": false,
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "wrapSearch",
+            "Default": false,
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "treatDeadNonFriendlyAsAvailable",
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "Reputation",
     "Environment": "Game",
     "Tables": [
@@ -33896,6 +36737,54 @@
         ]
       }
     ]
+  },
+  {
+    "Type": "System",
+    "Name": "RestrictedActionsConstants",
+    "Environment": "All",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "AddOnRestrictionType",
+        "MaxValue": 5,
+        "Fields": [
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "Combat",
+            "EnumValue": 0
+          },
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "Encounter",
+            "EnumValue": 1
+          },
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "ChallengeMode",
+            "EnumValue": 2
+          },
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "PvPMatch",
+            "EnumValue": 3
+          },
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "Map",
+            "EnumValue": 4
+          },
+          {
+            "Type": "AddOnRestrictionType",
+            "Name": "Chat",
+            "EnumValue": 5
+          }
+        ],
+        "NumValues": 6,
+        "MinValue": 0
+      }
+    ],
+    "Events": [],
+    "Functions": []
   },
   {
     "Type": "System",
@@ -34711,6 +37600,35 @@
           {
             "Type": "bool",
             "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetReadOnly",
+        "Documentation": [
+          "Sets whether the edit box is read-only: typing, cutting, pasting and deleting do nothing, while selecting, copying and SetText still work."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "readOnly",
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsReadOnly",
+        "Documentation": [
+          "Returns whether the edit box is read-only."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "readOnly",
             "Nilable": false
           }
         ]
@@ -36010,6 +38928,64 @@
       },
       {
         "Type": "Function",
+        "Name": "EnableGamePadButton",
+        "Documentation": [
+          "Sets whether the frame gets gamepad buttons: OnGamePadButtonDown and OnGamePadButtonUp."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "enable",
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsGamePadButtonEnabled",
+        "Documentation": [
+          "Returns whether the frame gets gamepad buttons."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "EnableGamePadStick",
+        "Documentation": [
+          "Sets whether the frame gets gamepad sticks: OnGamePadStick."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "enable",
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsGamePadStickEnabled",
+        "Documentation": [
+          "Returns whether the frame gets gamepad sticks."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "SetUsingParentLevel",
         "Documentation": [
           "Sets whether the frame uses its parent's frame level."
@@ -36480,6 +39456,48 @@
             "Name": "propagate",
             "Nilable": false
           }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetHighlightLocked",
+        "Documentation": [
+          "Sets whether the frame's HIGHLIGHT layer stays shown whether or not the cursor is over it."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "locked",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsHighlightLocked",
+        "Documentation": [
+          "Returns whether the frame's highlight is locked on."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "locked",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "LockHighlight",
+        "Documentation": [
+          "Locks the frame's highlight on."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UnlockHighlight",
+        "Documentation": [
+          "Unlocks the frame's highlight; it stays shown only while the cursor is over the frame."
         ]
       },
       {
@@ -37837,6 +40855,20 @@
       },
       {
         "Type": "Function",
+        "Name": "AddForbiddenAspects",
+        "Documentation": [
+          "Takes forbidden aspects and keeps none: this client restricts no script object."
+        ],
+        "Arguments": [
+          {
+            "Type": "ForbiddenAspect",
+            "Name": "aspects",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetSourceLocation",
         "Documentation": [
           "Returns where the region was created: the script file and line of the call that created it, or the XML file and line of its element."
@@ -37849,6 +40881,72 @@
               "\"file:line\" of the call that created the region, or of the XML element that defines it; nil when neither did."
             ],
             "Type": "string"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "FocusEnter",
+        "Documentation": [
+          "Runs what the cursor entering the object runs: OnEnter, and a button's highlight and label."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "fromMouseMotion",
+            "Documentation": [
+              "The motion argument OnEnter and OnLeave get."
+            ],
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "FocusExit",
+        "Documentation": [
+          "Runs what the cursor leaving the object runs: OnLeave, and a button's highlight unless it is locked."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "fromMouseMotion",
+            "Documentation": [
+              "The motion argument OnEnter and OnLeave get."
+            ],
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "MouseDown",
+        "Documentation": [
+          "Presses a mouse button on the object, as a click on its centre does."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "button",
+            "Default": "LeftButton",
+            "Type": "cstring"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "MouseUp",
+        "Documentation": [
+          "Releases a mouse button on the object, as a click on its centre does. After MouseDown it clicks a button."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "button",
+            "Default": "LeftButton",
+            "Type": "cstring"
           }
         ]
       },
@@ -38294,6 +41392,34 @@
           {
             "Type": "bool",
             "Name": "isDragging",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetIgnoreParentAlpha",
+        "Documentation": [
+          "Sets whether the object draws at its own alpha only, not multiplied by its parent frame's."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "ignore",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsIgnoringParentAlpha",
+        "Documentation": [
+          "Returns whether the object ignores its parent frame's alpha."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isIgnoring",
             "Nilable": false
           }
         ]
@@ -39779,6 +42905,153 @@
       },
       {
         "Type": "Function",
+        "Name": "SetRadialProgressBarPercent",
+        "Documentation": [
+          "Sets the fill percentage of the radial progress bar (0 to 1) and draws the texture as one."
+        ],
+        "Arguments": [
+          {
+            "Type": "normalizedValue",
+            "Name": "percent",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetRadialProgressBarPercent",
+        "Documentation": [
+          "Returns the fill percentage of the radial progress bar (0 to 1)."
+        ],
+        "Returns": [
+          {
+            "Type": "normalizedValue",
+            "Name": "percent",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetRadialProgressBarStartOffset",
+        "Documentation": [
+          "Sets the start angle offset of the radial progress bar as a normalized value (0 to 1), where 0 is at the bottom."
+        ],
+        "Arguments": [
+          {
+            "Type": "normalizedValue",
+            "Name": "offset",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetRadialProgressBarStartOffset",
+        "Documentation": [
+          "Returns the start angle offset of the radial progress bar as a normalized value (0 to 1)."
+        ],
+        "Returns": [
+          {
+            "Type": "normalizedValue",
+            "Name": "offset",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetRadialProgressBarEndOffset",
+        "Documentation": [
+          "Sets the end angle offset of the radial progress bar as a normalized value (0 to 1): a full bar sweeps 1 - offset of a turn."
+        ],
+        "Arguments": [
+          {
+            "Type": "normalizedValue",
+            "Name": "offset",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetRadialProgressBarEndOffset",
+        "Documentation": [
+          "Returns the end angle offset of the radial progress bar as a normalized value (0 to 1)."
+        ],
+        "Returns": [
+          {
+            "Type": "normalizedValue",
+            "Name": "offset",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetRadialProgressBarReverse",
+        "Documentation": [
+          "Sets whether the radial progress bar fills in reverse (counterclockwise) direction."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "reverse",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetRadialProgressBarReverse",
+        "Documentation": [
+          "Returns whether the radial progress bar fills in reverse (counterclockwise) direction."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "reverse",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetRadialProgressBarFeather",
+        "Documentation": [
+          "Sets the feather/blur amount applied to the radial progress bar edge (higher = more gradual falloff)."
+        ],
+        "Arguments": [
+          {
+            "Type": "normalizedValue",
+            "Name": "feather",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetRadialProgressBarFeather",
+        "Documentation": [
+          "Returns the feather/blur amount applied to the radial progress bar edge."
+        ],
+        "Returns": [
+          {
+            "Type": "normalizedValue",
+            "Name": "feather",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ClearRadialProgressBar",
+        "Documentation": [
+          "Disable radial progress bar rendering and restore standard texture display."
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "SetMask",
         "Documentation": [
           "Clips the texture to the shape of a mask file."
@@ -40379,6 +43652,44 @@
         ]
       }
     ]
+  },
+  {
+    "Type": "System",
+    "Name": "SoftTargetConstants",
+    "Environment": "All",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "SoftTargetEnableFlags",
+        "MaxValue": 3,
+        "Fields": [
+          {
+            "Type": "SoftTargetEnableFlags",
+            "Name": "None",
+            "EnumValue": 0
+          },
+          {
+            "Type": "SoftTargetEnableFlags",
+            "Name": "Gamepad",
+            "EnumValue": 1
+          },
+          {
+            "Type": "SoftTargetEnableFlags",
+            "Name": "Kbm",
+            "EnumValue": 2
+          },
+          {
+            "Type": "SoftTargetEnableFlags",
+            "Name": "Any",
+            "EnumValue": 3
+          }
+        ],
+        "NumValues": 4,
+        "MinValue": 0
+      }
+    ],
+    "Events": [],
+    "Functions": []
   },
   {
     "Type": "System",
@@ -41587,6 +44898,14 @@
           },
           {
             "Nilable": false,
+            "Name": "isActive",
+            "Documentation": [
+              "True while the cooldown is enabled and has a start time and a duration."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
             "Name": "modRate",
             "Documentation": [
               "Always 1."
@@ -41594,10 +44913,10 @@
             "Type": "number"
           },
           {
-            "Nilable": false,
+            "Nilable": true,
             "Name": "isOnGCD",
             "Documentation": [
-              "True when the reported cooldown is the global cooldown."
+              "True when the reported cooldown is the global cooldown; nil for an item."
             ],
             "Type": "bool"
           }
@@ -41771,6 +45090,63 @@
               "The effect's parameter, such as which stat a stat aura changes."
             ],
             "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Structure",
+        "Name": "SpellChargeInfo",
+        "Documentation": [
+          "The charges of a spell or action. No spell has charges here."
+        ],
+        "Fields": [
+          {
+            "Nilable": false,
+            "Name": "currentCharges",
+            "Documentation": [
+              "Always 0."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "maxCharges",
+            "Documentation": [
+              "Always 0."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "cooldownStartTime",
+            "Documentation": [
+              "Always 0."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "cooldownDuration",
+            "Documentation": [
+              "Always 0."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "chargeModRate",
+            "Documentation": [
+              "Always 1."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "isActive",
+            "Documentation": [
+              "Always false."
+            ],
+            "Type": "bool"
           }
         ]
       }
@@ -42432,6 +45808,22 @@
         ]
       },
       {
+        "LiteralName": "ENCHANT_SPELL_SELECTED",
+        "Type": "Event",
+        "Name": "EnchantSpellSelected",
+        "Documentation": [
+          "Fires when you use an enchant, oil or stone and it waits for you to choose the item."
+        ]
+      },
+      {
+        "LiteralName": "UPDATE_SPELL_TARGET_ITEM_CONTEXT",
+        "Type": "Event",
+        "Name": "UpdateSpellTargetItemContext",
+        "Documentation": [
+          "Fires when the spell waiting for an item target changes, starts or ends. Check which items it can take again."
+        ]
+      },
+      {
         "LiteralName": "SPELL_DATA_LOAD_RESULT",
         "Type": "Event",
         "Name": "SpellDataLoadResult",
@@ -42919,6 +46311,40 @@
             "Name": "spellID",
             "Documentation": [
               "The buff to cancel."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "TargetSpellIsEnchanting",
+        "Documentation": [
+          "Returns whether the spell waiting for a target puts an enchantment on an item."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isEnchanting",
+            "Documentation": [
+              "True while an enchant, oil or stone waits for you to choose an item."
+            ],
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetTargetSpellID",
+        "Documentation": [
+          "Returns the spell that waits for you to choose a target."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "spellID",
+            "Documentation": [
+              "0 when no spell waits for a target."
             ],
             "Type": "number"
           }
@@ -46019,6 +49445,43 @@
   },
   {
     "Type": "System",
+    "Name": "StableInfo",
+    "Environment": "Game",
+    "Tables": [],
+    "Events": [],
+    "Namespace": "C_StableInfo",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "GetStablePetInfo",
+        "Documentation": [
+          "Returns a stabled or the summoned pet."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "petInfo",
+            "Documentation": [
+              "icon, name, level, familyName and loyaltyName, with retail's defaults for the rest; nil for an empty slot or a pet whose creature is not cached yet."
+            ],
+            "Type": "PetInfo"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "index",
+            "Documentation": [
+              "0 or less for the summoned pet, 1 and up for a stabled one."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "string",
     "Environment": "All",
     "Tables": [],
@@ -47921,6 +51384,23 @@
             "Type": "bool"
           }
         ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetPreferredGamepadInteractTarget",
+        "Documentation": [
+          "Sets the unit that shows the gamepad interact icon in place of its cursor image."
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "unit",
+            "Documentation": [
+              "The unit the gamepad interact button acts on. Nil for none."
+            ],
+            "Type": "UnitToken"
+          }
+        ]
       }
     ]
   },
@@ -49696,6 +53176,52 @@
     "Tables": [],
     "Events": [
       {
+        "LiteralName": "GLOBAL_REGION_MOUSE_DOWN",
+        "Type": "Event",
+        "Name": "GlobalRegionMouseDown",
+        "Payload": [
+          {
+            "Nilable": true,
+            "Name": "region",
+            "Documentation": [
+              "Nil when the click went to the world or to nothing."
+            ],
+            "Type": "ScriptRegion"
+          },
+          {
+            "Type": "cstring",
+            "Name": "button",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Fires when a mouse button is pressed, with the frame or region the press goes to."
+        ]
+      },
+      {
+        "LiteralName": "GLOBAL_REGION_MOUSE_UP",
+        "Type": "Event",
+        "Name": "GlobalRegionMouseUp",
+        "Payload": [
+          {
+            "Nilable": true,
+            "Name": "region",
+            "Documentation": [
+              "Nil when the click went to the world or to nothing."
+            ],
+            "Type": "ScriptRegion"
+          },
+          {
+            "Type": "cstring",
+            "Name": "button",
+            "Nilable": false
+          }
+        ],
+        "Documentation": [
+          "Fires when a mouse button is released, with the frame or region the release goes to."
+        ]
+      },
+      {
         "LiteralName": "GLOBAL_MOUSE_DOWN",
         "Type": "Event",
         "Name": "GlobalMouseDown",
@@ -50200,6 +53726,90 @@
     "Functions": [
       {
         "Type": "Function",
+        "Name": "UnitIsInteractable",
+        "Documentation": [
+          "Returns true if the unit is a soft target candidate you can interact with (at any range)."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "UnitToken",
+            "Name": "unit",
+            "Nilable": true
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UnitIsGameObject",
+        "Documentation": [
+          "Returns true if the unit token names a game object."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "UnitToken",
+            "Name": "unit",
+            "Nilable": true
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UnitHasLootInteraction",
+        "Documentation": [
+          "Returns true if the unit is dead and can be looted now."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "UnitToken",
+            "Name": "unit",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UnitIsInInteractRange",
+        "Documentation": [
+          "Returns true if the unit is a soft target candidate you can interact with and it is in reach."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "UnitToken",
+            "Name": "unit",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "SetUnitCursorTexture",
         "Documentation": [
           "Sets a texture to the cursor image that the mouse shows over the unit."
@@ -50246,6 +53856,43 @@
               "Also counts the normal pointer. Defaults to SoftTargetLowPriorityIcons."
             ],
             "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "preferGamepadIcon",
+            "Documentation": [
+              "Shows the gamepad interact icon for the unit SetPreferredGamepadInteractTarget named."
+            ],
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UnitInAnyGroup",
+        "Documentation": [
+          "Returns true if the unit is in one of the player's groups."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "UnitToken",
+            "Name": "unit",
+            "Nilable": true
+          },
+          {
+            "Nilable": true,
+            "Name": "partyIndex",
+            "Documentation": [
+              "1 for the home group, 2 for an instance group; both when nil."
+            ],
+            "Type": "luaIndex"
           }
         ]
       }
@@ -51810,6 +55457,34 @@
     "Functions": [
       {
         "Type": "Function",
+        "Name": "IsFalling",
+        "Documentation": [
+          "Returns whether you are jumping or falling."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsSwimming",
+        "Documentation": [
+          "Returns whether you are swimming."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "result",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "UnitInRange",
         "Documentation": [
           "Returns whether a group member is within 40 yards of you."
@@ -52148,34 +55823,6 @@
           {
             "Type": "UnitToken",
             "Name": "unit",
-            "Nilable": false
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "IsFalling",
-        "Documentation": [
-          "Returns whether you are jumping or falling."
-        ],
-        "Returns": [
-          {
-            "Type": "bool",
-            "Name": "result",
-            "Nilable": false
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "IsSwimming",
-        "Documentation": [
-          "Returns whether you are swimming."
-        ],
-        "Returns": [
-          {
-            "Type": "bool",
-            "Name": "result",
             "Nilable": false
           }
         ]
