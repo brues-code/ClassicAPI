@@ -42,9 +42,7 @@ namespace Event::Custom {
 //
 // The name pointer must outlive the engine (a string literal does).
 // Same name reserved twice is deduped (both instances resolve to the same
-// reservation); reserving more than `MAX_RESERVED` names total (see
-// Custom.cpp) silently drops the overflow — keep that cap above the
-// codebase-wide `AutoReserve` count.
+// reservation). There is no cap on the number of reservations.
 //
 // Fire through the instance: `Fire(_r.Slot(), …)`. `Slot()` is the O(1)
 // read of the reservation's current slot id — it resolves through the

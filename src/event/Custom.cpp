@@ -24,6 +24,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace Event::Custom {
 
@@ -34,24 +35,13 @@ namespace {
 // `Frame::RegisterEvent` hook) walks this list and claims a NULL slot
 // for each unclaimed entry.
 //
-// MUST stay comfortably above the total number of `AutoReserve` instances
-// across the codebase (file-scope + the lazily-registered TTS ones) — the
-// constructor SILENTLY drops any reservation past the cap, and which ones
-// overflow depends on unspecified cross-TU static-init order, so exceeding
-// it makes an arbitrary subset of custom events quietly stop firing (their
-// `Lookup` returns -1 and `Fire` no-ops). We hit exactly that at 32: ~40
-// reservations meant a shifting handful (e.g. ITEM_DATA_LOAD_RESULT /
-// GET_ITEM_INFO_RECEIVED) never claimed a slot. Grep `AutoReserve` before
-// bumping the reservation count near this ceiling.
-//
-// Hit a SECOND time at 64: the codebase reached 65 reservations (60 at file
-// scope + the 5 lazy TTS ones), so on any client without VanillaTTS — where
-// the TTS five DO construct, and construct last — the 65th
-// (VOICE_CHAT_TTS_VOICES_UPDATE) was dropped and its event never fired.
-// Count as of the 2026-10-26 live dump: 77. Raised to 128 on 2026-11-01:
-// 90 unique `AutoReserve` names + 2 `EngineName`s (which take entries here
-// too) + the four SPELL_ACTIVATION_OVERLAY_* events filled the old 96.
-constexpr int MAX_RESERVED = 128;
+// The list has no cap. It used to be a fixed array whose constructor silently
+// dropped every reservation past the end, and the dropped events never fired
+// (no slot, so `Fire` no-ops) and went missing from the API documentation.
+// That happened three times as the codebase grew: at 32, at 64, and at 128
+// (141 reservations on 2026-12-11, with PLAYER_FOCUS_CHANGED,
+// UPDATE_INVENTORY_DURABILITY and the VOICE_CHAT_TTS_* events among the 13
+// lost). The engine table is the real limit, and `Grow` handles that.
 struct Reservation {
     const char *name;
     int slot;  // -1 until claimed
@@ -62,23 +52,30 @@ struct Reservation {
     // that the engine rebuilt the table underneath a cached slot.
     const char *claimed;
 };
-Reservation g_reserved[MAX_RESERVED];
-int g_reservedCount = 0;
+// Reached through a function-local static because `AutoReserve` constructors
+// in other translation units run during static init, in an order the language
+// leaves unspecified; a namespace-scope vector might not be constructed yet
+// when the first of them appends. Indices are stable (append only), and
+// nothing holds a pointer into the vector across an append.
+std::vector<Reservation> &Reserved() {
+    static std::vector<Reservation> reserved;
+    return reserved;
+}
+
 bool g_writesEnabled = false;
 // One-shot latch so a genuinely full event table (no NULL slot left to
 // claim) is logged once per session instead of silently dropping the
 // event — the failure mode that would otherwise rot unnoticed. Re-armed on
-// `/reload` (the table is rebuilt fresh). In practice this never triggers:
-// the engine leaves ~115 claimable gaps below 549 (see `Claim`) against
-// our ~77 reservations, and `Grow` adds room past that. The log is
-// purely a backstop if some future install somehow drains the gap pool.
+// `/reload` (the table is rebuilt fresh). `Grow` makes room for every
+// reservation the ~115 claimable gaps below 549 (see `Claim`) can't hold, so
+// this is a backstop for a grow that could not run.
 bool g_warnedTableFull = false;
 
 // One grow attempt per in-game table build. Reset in `PrepareForReload`
 // (the table is rebuilt fresh on every /reload + logout). See `Grow`.
 bool g_growLatched = false;
 // Debug: force a grow on the next table build regardless of headroom, so
-// the (otherwise dormant) grow path can actually be exercised in-game.
+// the grow path can be exercised on a client with room to spare.
 // Armed by `_classicapi_ForceEventGrow`, consumed by the next `Grow`.
 bool g_forceGrowNext = false;
 
@@ -116,8 +113,8 @@ bool Claimable(const uint8_t *base, int id) {
 // Reservations that need a claimed slot (an `EngineName` has its own).
 int ClaimDemand() {
     int demand = 0;
-    for (int i = 0; i < g_reservedCount; ++i)
-        if (g_reserved[i].fixedId < 0)
+    for (const Reservation &r : Reserved())
+        if (r.fixedId < 0)
             ++demand;
     return demand;
 }
@@ -205,9 +202,9 @@ bool Stale(const Reservation &r) {
 // engine freed our name copies with its per-entry teardown, so nothing to
 // release here. Re-arms the per-build one-shots.
 void ForgetClaims() {
-    for (int i = 0; i < g_reservedCount; ++i) {
-        g_reserved[i].slot = g_reserved[i].fixedId;
-        g_reserved[i].claimed = nullptr;
+    for (Reservation &r : Reserved()) {
+        r.slot = r.fixedId;
+        r.claimed = nullptr;
     }
     g_warnedTableFull = false;
     g_growLatched = false;
@@ -226,10 +223,10 @@ void ForgetClaims() {
 // previous/glue table and always aborted — it never actually grew. The
 // realloc logic itself was fine; only the timing was broken.)
 //
-// Grows only when the claimable slots are fewer than our reservations —
-// which never happens in practice (~115 below 549 alone vs ~77
-// reservations), so this is a dormant durability valve. `g_forceGrowNext`
-// (debug) forces it so the path can be exercised. It grows by reallocating
+// Grows only when the claimable slots are fewer than our reservations.
+// That is the normal case now: ~115 slots are claimable below 549, and the
+// codebase reserves more than that (~139 claimed names on 2026-12-11).
+// `g_forceGrowNext` (debug) forces a grow even when there is room. It grows by reallocating
 // the entry buffer with the engine's own Storm allocator and swapping the
 // `{cap@0, count@4, base@8}` globals at `0x00CEEF60` — bypassing
 // SetEventCount's destructive `= 700` clamp. All consumers (RegisterEvent,
@@ -258,7 +255,7 @@ void Grow() {
     const bool force = g_forceGrowNext;
     g_forceGrowNext = false;
     if (nulls >= demand && !force)
-        return; // plenty of room — the common (only) real case
+        return; // enough room without growing
 
     // Growing moves the buffer, invalidating every entry's self-referential
     // list anchor, so it's safe ONLY while all chains are empty. We run
@@ -347,28 +344,21 @@ AutoReserve::AutoReserve(const char *name, const Game::Doc::Event *doc) {
     // A descriptor on either instance documents the one reservation (an event
     // fired from several modules is declared in a shared header, but a second
     // declaration must not silently drop its documentation).
-    for (int i = 0; i < g_reservedCount; ++i) {
-        if (std::strcmp(g_reserved[i].name, name) == 0) {
-            index_ = i;
-            if (g_reserved[i].doc == nullptr)
-                g_reserved[i].doc = doc;
+    std::vector<Reservation> &reserved = Reserved();
+    for (size_t i = 0; i < reserved.size(); ++i) {
+        if (std::strcmp(reserved[i].name, name) == 0) {
+            index_ = static_cast<int>(i);
+            if (reserved[i].doc == nullptr)
+                reserved[i].doc = doc;
             return;
         }
     }
-    if (g_reservedCount >= MAX_RESERVED)
-        return; // overflow — index_ stays -1, Slot() reports unclaimed
-    g_reserved[g_reservedCount].name = name;
-    g_reserved[g_reservedCount].slot = -1;
-    g_reserved[g_reservedCount].doc = doc;
-    g_reserved[g_reservedCount].fixedId = -1;
-    g_reserved[g_reservedCount].claimed = nullptr;
-    index_ = g_reservedCount;
-    ++g_reservedCount;
+    index_ = static_cast<int>(reserved.size());
+    reserved.push_back({name, -1, doc, -1, nullptr});
 }
 
 EngineName::EngineName(int id, const char *name, const Game::Doc::Event *doc) {
-    if (name == nullptr || id < 0 || id >= Offsets::EVENT_NAME_TABLE_STATIC_COUNT ||
-        g_reservedCount >= MAX_RESERVED)
+    if (name == nullptr || id < 0 || id >= Offsets::EVENT_NAME_TABLE_STATIC_COUNT)
         return;
     // A named unit-field slot makes FUN_0051bbb0 watch field `id`, and a
     // watcher on a field the unit's watch copy has no slot for writes past
@@ -381,22 +371,21 @@ EngineName::EngineName(int id, const char *name, const Game::Doc::Event *doc) {
     if (*slot != nullptr)
         return; // the engine names it; never take an engine event's slot
     *slot = name;
-    g_reserved[g_reservedCount] = {name, id, doc, id, nullptr};
-    ++g_reservedCount;
+    Reserved().push_back({name, id, doc, id, nullptr});
 }
 
 int AutoReserve::Slot() const {
-    return index_ >= 0 ? g_reserved[index_].slot : -1;
+    return index_ >= 0 ? Reserved()[index_].slot : -1;
 }
 
-int ReservedCount() { return g_reservedCount; }
+int ReservedCount() { return static_cast<int>(Reserved().size()); }
 
 const char *ReservedName(int index) {
-    return (index >= 0 && index < g_reservedCount) ? g_reserved[index].name : nullptr;
+    return (index >= 0 && index < ReservedCount()) ? Reserved()[index].name : nullptr;
 }
 
 const Game::Doc::Event *ReservedDoc(int index) {
-    return (index >= 0 && index < g_reservedCount) ? g_reserved[index].doc : nullptr;
+    return (index >= 0 && index < ReservedCount()) ? Reserved()[index].doc : nullptr;
 }
 
 int LookupByName(const char *name) {
@@ -519,21 +508,21 @@ void RetryClaims() {
     // that id. Check the claims against the live table and start over if any
     // moved — we run before the original registers, so no frame has joined a
     // chain in the new table yet.
-    for (int i = 0; i < g_reservedCount; ++i) {
-        if (Stale(g_reserved[i])) {
+    for (const Reservation &r : Reserved()) {
+        if (Stale(r)) {
             Debug::Log::Printf("[event] table rebuilt under cached slots — re-claiming");
             ForgetClaims();
             break;
         }
     }
-    // Grow the table first if the low gap pool is short (dormant valve).
+    // Grow the table first if the low gap pool is short.
     // Runs at most once per table build; on the first call every chain is
     // still empty (this is the first registration), which is the only safe
     // time to move the buffer.
     Grow();
-    for (int i = 0; i < g_reservedCount; ++i) {
-        if (g_reserved[i].slot < 0)
-            Claim(g_reserved[i]);
+    for (Reservation &r : Reserved()) {
+        if (r.slot < 0)
+            Claim(r);
     }
 }
 
@@ -590,8 +579,8 @@ int __fastcall Script_DumpAllEvents(void *) {
 }
 
 // `_classicapi_ForceEventGrow()` — arms a one-shot forced table grow for
-// the NEXT in-game table build, so the (otherwise dormant) grow path can be
-// exercised: call it, then `/reload`. The grow fires at the first
+// the NEXT in-game table build, even when there is room, so the grow path can
+// be exercised: call it, then `/reload`. The grow fires at the first
 // `RegisterEvent` after the rebuild (chains still empty) and logs
 // `[event] grew table N -> M (..., FORCED)`. Diagnostic only.
 int __fastcall Script_ForceEventGrow(void *) {
