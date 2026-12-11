@@ -774,9 +774,9 @@ item (potions, trinkets, scrolls, hearthstone, food/drink, etc.),
 or `nil` for items without one (vendor trash, regular gear, weapons
 with passive procs).
 
-`item` accepts the same input shapes as `GetItemInfo` — a numeric
-itemID, a chat-link `"|cffffffff|Hitem:6948:0:0:0|h[...]|h|r"`
-fragment, or a `"item:NNN"` short form.
+`item` is a numeric itemID, a chat-link
+`"|cffffffff|Hitem:6948:0:0:0|h[...]|h|r"` fragment, an `"item:NNN"`
+short form, or the name of an item you carry (case does not matter).
 
 ```lua
 C_Item.GetItemSpell(6948)

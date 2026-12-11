@@ -27,7 +27,6 @@
 
 #include "Game.h"
 #include "Offsets.h"
-#include "item/Arg.h"
 #include "item/Data.h"
 #include "item/Location.h"
 #include "item/Record.h"
@@ -44,13 +43,19 @@ const char *SpellNameForID(int spellID) {
     return ::Spell::Lookup::Name(::Spell::Lookup::RecordForID(spellID));
 }
 
-// `GetItemSpell(itemID | "item:NNN" | itemLink)` — returns
+// `GetItemSpell(itemID | "item:NNN" | itemLink | name)` — returns
 // `(spellName, spellID)` for the on-use spell, or nothing (nil) for
 // items without one. Auto-warms the cache on miss like
 // `GetItemFamily` does — first call returns nil, subsequent calls
 // after `GET_ITEM_INFO_RECEIVED` succeed.
+//
+// The argument goes through 3.3.5's `GetItemIDByName`, the same resolver
+// its IsHelpfulItem / IsHarmfulItem use, so it shares their port below
+// (`IDForArg`): a plain name is the carried item of that name.
+// /castsequence relies on this, since it asks for an item step's spell by
+// name.
 int __fastcall Script_GetItemSpell(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
     const uint8_t *record = Item::PeekRecord(static_cast<uint32_t>(itemID));
@@ -95,7 +100,8 @@ int __fastcall Script_IsHarmfulItem(void *L) {
 // --- Documentation ----------------------------------------------------------
 
 const Game::Doc::Field kGetItemSpellArgs[] = {
-    Game::Doc::Req("itemInfo", "ItemInfo", "An item ID or an item link."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item link, or the name of a carried item."),
 };
 const Game::Doc::Field kGetItemSpellRets[] = {
     Game::Doc::Opt("spellName", "cstring", nullptr,
