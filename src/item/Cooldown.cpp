@@ -28,7 +28,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
-#include "item/Arg.h"
+#include "item/Location.h"
 
 #include <cstdint>
 
@@ -78,15 +78,17 @@ void PushCooldown(void *L, int itemID) {
     Game::Lua::PushNumber(L, static_cast<double>(enable));
 }
 
-// Global `GetItemCooldown(itemInfo)` — accepts itemID, item link, or
-// numeric string, via the shared `Item::Arg::ResolveItemID`.
+// Global `GetItemCooldown(itemInfo)` — accepts itemID, item link, numeric
+// string or the name of a carried item: 3.3.5's Script_GetItemCooldown reads
+// a string through GetItemIDByName, ported as `Item::Location::IDForArg`.
 static int __fastcall Script_GetItemCooldown(void *L) {
-    PushCooldown(L, Item::Arg::ResolveItemID(L, 1));
+    PushCooldown(L, Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK));
     return 3;
 }
 
 static const Game::Doc::Field kArgs[] = {
-    Game::Doc::Req("item", "ItemInfo", "An item ID or an item link."),
+    Game::Doc::Req("item", "ItemInfo",
+                   "An item ID, an item link, or the name of a carried item."),
 };
 static const Game::Doc::Field kRets[] = {
     Game::Doc::Req("startTime", "number", "In GetTime() seconds; 0 when there is no cooldown."),

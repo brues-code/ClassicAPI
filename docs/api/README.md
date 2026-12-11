@@ -774,7 +774,7 @@ build instructions.
   - [`C_Item.GetItemStats(itemLink [, statTable])`](Item.md#c_itemgetitemstatsitemlink--stattable)
   - [`GetItemClassInfo(classID)`](Item.md#getitemclassinfoclassid)
   - [`GetItemSubClassInfo(classID, subClassID)` / `C_Item.GetItemSubClassInfo(classID, subClassID)`](Item.md#getitemsubclassinfoclassid-subclassid--c_itemgetitemsubclassinfoclassid-subclassid)
-  - [`C_Item.GetItemUniqueness(itemLocation)` / `C_Item.GetItemUniquenessByID(item)`](Item.md#c_itemgetitemuniquenessitemlocation--c_itemgetitemuniquenessbyiditem)
+  - [`C_Item.GetItemUniqueness(item)` / `C_Item.GetItemUniquenessByID(item)`](Item.md#c_itemgetitemuniquenessitem--c_itemgetitemuniquenessbyiditem)
   - [`C_Item.GetStackCount(itemLocation)`](Item.md#c_itemgetstackcountitemlocation)
   - [`C_Item.GetWeaponEnchantInfo()`](Item.md#c_itemgetweaponenchantinfo)
   - [`C_Item.GetItemTempEnchantInfo(itemLocation)`](Item.md#c_itemgetitemtempenchantinfoitemlocation)
@@ -810,7 +810,7 @@ build instructions.
   - [`GetInventoryItemRepairCost(invSlot)`](Item.md#getinventoryitemrepaircostinvslot)
   - [`GetInventoryItemsForSlot(slot, returnTable [, transmogrify])`](Item.md#getinventoryitemsforslotslot-returntable--transmogrify)
   - [`SetInventoryPortraitTexture(texture, unit, slot)`](Item.md#setinventoryportraittexturetexture-unit-slot)
-  - [`GetItemIcon(itemID)` / `C_Item.GetItemIcon(itemLocation)` / `C_Item.GetItemIconByID(item)`](Item.md#getitemiconitemid--c_itemgetitemiconitemlocation--c_itemgetitemiconbyiditem)
+  - [`GetItemIcon(item)` / `C_Item.GetItemIcon(itemLocation)` / `C_Item.GetItemIconByID(item)`](Item.md#getitemiconitem--c_itemgetitemiconitemlocation--c_itemgetitemiconbyiditem)
   - [`IsDualWielding()`](Item.md#isdualwielding)
   - [`Item` objects](Item.md#item-objects)
 

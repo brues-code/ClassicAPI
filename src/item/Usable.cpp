@@ -39,8 +39,8 @@
 
 #include "Game.h"
 #include "Offsets.h"
-#include "item/Arg.h"
 #include "item/Count.h"
+#include "item/Location.h"
 #include "item/Record.h"
 #include "item/Spell.h"
 #include "spell/Lookup.h"
@@ -98,7 +98,7 @@ Usability ComputeUsability(int itemID) {
 // 1/nil pairs, matching stock 1.12's `IsUsableAction` / our
 // `IsUsableSpell` convention.
 int __fastcall Script_IsUsableItem(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     const Usability r = ComputeUsability(itemID);
     Game::Lua::SetTop(L, 0);
     Game::Lua::PushFlag(L, r.usable);
@@ -109,7 +109,7 @@ int __fastcall Script_IsUsableItem(void *L) {
 // `C_Item.IsUsableItem(item)` — modern table-namespace form. Returns
 // proper booleans (`usable`, `noMana`) per the `C_Item.*` convention.
 int __fastcall Script_C_Item_IsUsableItem(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     const Usability r = ComputeUsability(itemID);
     Game::Lua::SetTop(L, 0);
     Game::Lua::PushBool(L, r.usable);
@@ -120,7 +120,8 @@ int __fastcall Script_C_Item_IsUsableItem(void *L) {
 // --- Documentation ----------------------------------------------------------
 
 const Game::Doc::Field kArgs[] = {
-    Game::Doc::Req("itemInfo", "ItemInfo", "An item ID or an item link."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item link, or the name of a carried item."),
 };
 const Game::Doc::Field kLegacyRets[] = {
     Game::Doc::Opt("usable", "number", nullptr,

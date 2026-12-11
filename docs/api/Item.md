@@ -335,8 +335,9 @@ bag preference). Returns `nil` if the item isn't in the cache.
 familyBitmask = C_Item.GetItemFamily(item)
 ```
 
-`item` accepts a numeric `itemID` or a string containing `"item:NNN"`
-(the bare shorthand and full chat links both parse correctly), same as
+`item` accepts a numeric `itemID`, a string containing `"item:NNN"`
+(the bare shorthand and full chat links both parse correctly), or the
+name of an item that you carry, same as
 [`C_Item.GetItemInfoInstant`](#c_itemgetiteminfoinstantitem).
 
 ```lua
@@ -448,9 +449,10 @@ end
 
 ## `C_Item.GetItemIDForItemInfo(itemInfo)`
 
-Returns the itemID for an itemID, an `"item:N"` string or an item link. It
-does not need the item's data in the cache. An item name, or input that
-names no item, returns nothing.
+Returns the itemID for an itemID, an `"item:N"` string, an item link or
+the name of an item that you carry. It does not need the item's data in
+the cache. A name that no carried item has, or input that names no item,
+returns nothing.
 
 ```lua
 /dump C_Item.GetItemIDForItemInfo("item:6948")
@@ -463,7 +465,9 @@ The full `GetItemInfo` tuple, from the client-side item cache. The namespaced
 counterpart to the stock global `GetItemInfo` (which returns only a
 short tuple); this returns the wide set.
 
-Accepts a numeric `itemID`, an `"item:NNN"` string, or a full chat link.
+Accepts a numeric `itemID`, an `"item:NNN"` string, a full chat link, or
+the name of an item that you carry. A name gives the base item, without a
+random suffix ("of the Owl").
 
 Returns 18 values:
 
@@ -506,11 +510,10 @@ depend only on classification, not on player-specific state. Synchronous,
 side-effect-free: peeks the client-side item cache and returns whatever
 it has without warming or queueing.
 
-Accepts a numeric `itemID` or a string containing `"item:NNN"` (matches both
+Accepts a numeric `itemID`, a string containing `"item:NNN"` (matches both
 the bare `"item:1234"` shorthand and full chat links like
-`"|cff...|Hitem:1234:...|h[Name]|h|r"`). Item names are not accepted —
-there is no name → ID resolver, and it's rarely the form addon code
-actually has on hand.
+`"|cff...|Hitem:1234:...|h[Name]|h|r"`), or the name of an item that you
+carry (case does not matter).
 
 Returns seven values:
 
@@ -961,11 +964,13 @@ GetItemSubClassInfo(4, 1)   -- "Cloth", true
 
 Returns `nil` if the `(classID, subClassID)` pair has no row.
 
-## `C_Item.GetItemUniqueness(itemLocation)` / `C_Item.GetItemUniquenessByID(item)`
+## `C_Item.GetItemUniqueness(item)` / `C_Item.GetItemUniquenessByID(item)`
 
-The two functions have **different signatures**:
+Both functions accept an itemID, an item GUID string, an `"item:NNN"`
+string or item link, or the name of an item that you carry. They return
+different values.
 
-`C_Item.GetItemUniqueness(itemLocation)` returns
+`C_Item.GetItemUniqueness(item)` returns
 `(limitCategory, limitMax)`:
 
 | Field | Source |
@@ -973,7 +978,7 @@ The two functions have **different signatures**:
 | `limitCategory` | Always `0` — there is no `LimitCategory.dbc`. |
 | `limitMax` | `0` = unlimited, `1` = "Unique", higher = inventory cap. |
 
-`C_Item.GetItemUniquenessByID(itemID)` returns
+`C_Item.GetItemUniquenessByID(item)` returns
 `(isUnique, limitCategoryName, limitCategoryCount, limitCategoryID)`:
 
 | Field | Source |
@@ -984,11 +989,11 @@ The two functions have **different signatures**:
 | `limitCategoryID` | Always `nil`. |
 
 Both functions return nothing (zero Lua return values) if the item
-record isn't cached. On a miss, the by-ID variant asks the server for
-the item; re-call after `GET_ITEM_INFO_RECEIVED`.
+record isn't cached. On a miss, they ask the server for the item; call
+again after `GET_ITEM_INFO_RECEIVED`.
 
 ```lua
-local _, max = C_Item.GetItemUniqueness({equipmentSlotIndex = 13})
+local _, max = C_Item.GetItemUniqueness(GetInventoryItemLink("player", 13))
 -- max = 1 for typical trinkets (Unique)
 local isUnique, _, count = C_Item.GetItemUniquenessByID(81013)
 -- isUnique = true, count = 10  (Southern Sand Crawler Leg, "Unique (10)")
@@ -1229,7 +1234,8 @@ requirements, use [`C_PlayerInfo.CanUseItem`](PlayerInfo.md#c_playerinfocanuseit
 
 The global `IsUsableItem(item)` returns `1` or `nil` for each value, like
 `IsUsableAction`. `C_Item.IsUsableItem(item)` returns booleans. `item`
-is an itemID number or an `"item:N..."` link.
+is an itemID number, an `"item:N..."` link, or the name of an item that
+you carry.
 
 ```lua
 IsUsableItem(6948)                     -- Hearthstone in your bags → 1, nil
@@ -1420,7 +1426,8 @@ reports a nonzero min or max range.
 Items with no on-use spell, or whose spell is rangeless (potions, food,
 self-buff trinkets, hearthstone), have none.
 
-`item` is an itemID, `"item:NNN"` string, or item link, same as
+`item` is an itemID, `"item:NNN"` string, item link, or the name of an
+item that you carry, same as
 [`C_Item.IsItemInRange`](#c_itemisiteminrangeitem-targetunit). Uncached
 items read as having no range and fire no load.
 
@@ -1440,9 +1447,8 @@ of range, and `nil` when the range check doesn't apply — the item has no
 on-use spell, its on-use spell is rangeless, or the item / unit can't be
 resolved. Returns `nil` for items with no range restriction.
 
-`item` is an itemID, `"item:NNN"` string, or item link (item *names*
-aren't resolvable — there is no name→ID map — and return `nil`).
-`targetUnit` is a unit token.
+`item` is an itemID, `"item:NNN"` string, item link, or the name of an
+item that you carry. `targetUnit` is a unit token.
 
 ```lua
 -- a targeted on-use item (net / bomb / thrown / targeted quest item):
@@ -2092,16 +2098,16 @@ SetInventoryPortraitTexture(myTexture, "player", 16)   -- main hand
 - A `slot` that is not an inventory slot causes an error. The error
   messages spell the name as `SetInventoryPortaitTexture`.
 
-## `GetItemIcon(itemID)` / `C_Item.GetItemIcon(itemLocation)` / `C_Item.GetItemIconByID(item)`
+## `GetItemIcon(item)` / `C_Item.GetItemIcon(itemLocation)` / `C_Item.GetItemIconByID(item)`
 
 Three accessors that all return the icon path for an item, differing only in
 how you address the item:
 
 | Function                             | Input                     |
 |--------------------------------------|---------------------------|
-| `GetItemIcon(itemID)`                | numeric itemID (global)   |
+| `GetItemIcon(item)`                  | itemID, `"item:NNN"` string, chat link, or the name of an item you carry (global) |
 | `C_Item.GetItemIcon(itemLocation)`   | `{equipmentSlotIndex=N}` or `{bagID=B, slotIndex=S}` |
-| `C_Item.GetItemIconByID(item)`       | numeric itemID OR `"item:NNN"` string (full chat links work) |
+| `C_Item.GetItemIconByID(item)`       | itemID, `"item:NNN"` string, chat link, or the name of an item you carry |
 
 All three return the icon path string (e.g. `"Interface\\Icons\\INV_Misc_Rune_01"`),
 or `nil` if the item isn't in the client-side cache, the slot is empty, or

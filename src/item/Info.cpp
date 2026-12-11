@@ -43,7 +43,7 @@ static const char *PushedOrEmpty(const char *s) { return (s != nullptr && s[0] !
 //     that need the full info should use `GetItemInfo`, which already
 //     triggers the warmup via the `Script_GetItemInfo` hook.
 static int __fastcall Script_GetItemInfoInstant(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
 
@@ -79,22 +79,23 @@ static int __fastcall Script_GetItemInfoInstant(void *L) {
 }
 
 // `C_Item.GetItemIDForItemInfo(itemInfo)` — the itemID alone, from the same
-// resolver `GetItemInfoInstant` echoes: an itemID, an `"item:N"` string or an
-// item link. ItemMixin:GetItemID falls back to it when GetItemInfoInstant
-// returns nothing. Returns nothing for input that names no item.
+// resolver `GetItemInfoInstant` echoes: an itemID, an `"item:N"` string, an
+// item link or the name of a carried item. ItemMixin:GetItemID falls back to
+// it when GetItemInfoInstant returns nothing. Returns nothing for input that
+// names no item.
 static const Game::Doc::Field kGetItemIDForItemInfoArgs[] = {
     Game::Doc::Req("itemInfo", "ItemInfo"),
 };
 static const Game::Doc::Field kGetItemIDForItemInfoRets[] = {
     Game::Doc::Opt("itemID", "number", nullptr,
-                   "Nil for an item name or input that names no item."),
+                   "Nil for input that names no item, or a name that no carried item has."),
 };
 static const Game::Doc::Function kGetItemIDForItemInfo{
-    "Returns the item ID of an item ID, item string or item link.", kGetItemIDForItemInfoArgs,
-    kGetItemIDForItemInfoRets};
+    "Returns the item ID of an item ID, item string, item link or the name of a carried item.",
+    kGetItemIDForItemInfoArgs, kGetItemIDForItemInfoRets};
 
 static int __fastcall Script_GetItemIDForItemInfo(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
     Game::Lua::PushNumber(L, static_cast<double>(itemID));
@@ -122,16 +123,13 @@ static int PushIconForItemID(void *L, int itemID) {
     return 1;
 }
 
-// `GetItemIcon(itemID)` — global, takes a numeric itemID only. Modern
-// WoW returns a fileID:number; we surface the icon path string since
-// 1.12 has no fileID system. Direct passthrough to
-// `texture:SetTexture(...)`.
+// `GetItemIcon(item)` — global. Modern WoW returns a fileID:number; we
+// surface the icon path string since 1.12 has no fileID system. Direct
+// passthrough to `texture:SetTexture(...)`. 3.3.5's Script_GetItemIcon reads
+// a number, or a string through GetItemIDByName (a link or a name), and
+// returns nothing for anything else, with no usage error.
 static int __fastcall Script_GetItemIcon(void *L) {
-    if (!Game::Lua::IsNumber(L, 1)) {
-        Game::Lua::Error(L, "Usage: GetItemIcon(itemID)");
-        return 0;
-    }
-    return PushIconForItemID(L, static_cast<int>(Game::Lua::ToNumber(L, 1)));
+    return PushIconForItemID(L, Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK));
 }
 
 // `C_Item.GetItemIcon(itemLocation)` — table-shape ItemLocation form.
@@ -146,11 +144,11 @@ static int __fastcall Script_C_Item_GetItemIcon(void *L) {
     return PushIconForItemID(L, itemID);
 }
 
-// `C_Item.GetItemIconByID(itemInfo)` — accepts numeric itemID or
-// `"item:NN"` string (full chat links work too via the same parser
-// `GetItemInfoInstant` uses).
+// `C_Item.GetItemIconByID(itemInfo)` — accepts numeric itemID, an
+// `"item:NN"` string, a full chat link or the name of a carried item (the
+// same resolver `GetItemInfoInstant` uses).
 static int __fastcall Script_C_Item_GetItemIconByID(void *L) {
-    return PushIconForItemID(L, Item::Arg::ResolveItemID(L, 1));
+    return PushIconForItemID(L, Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK));
 }
 
 // `C_Item.GetItemFamily(item)` — returns the BagFamily bitmask for an
@@ -158,8 +156,9 @@ static int __fastcall Script_C_Item_GetItemIconByID(void *L) {
 // in the cache. Used by auto-routing addons that decide which
 // specialty bag a looted item should land in.
 //
-// Accepts a numeric `itemID` or a string containing `"item:NNN"` (full
-// chat links work) — same parser as `GetItemInfoInstant`.
+// Accepts a numeric `itemID`, a string containing `"item:NNN"` (full chat
+// links work) or the name of a carried item — same resolver as
+// `GetItemInfoInstant`.
 //
 // **Auto-warmup on cache miss.** Returns nil for uncached items but
 // kicks off the cache fill in the background, so a follow-up call
@@ -186,7 +185,7 @@ static int __fastcall Script_C_Item_GetItemIconByID(void *L) {
 // a Felcloth Bag reports the Soul Shard family (0x4), a quiver 0x1, an
 // ammo pouch 0x2 — see `Item::BagFamily`.
 static int __fastcall Script_C_Item_GetItemFamily(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
     const uint8_t *record = Item::PeekRecord(static_cast<uint32_t>(itemID));
@@ -204,8 +203,9 @@ static int __fastcall Script_C_Item_GetItemFamily(void *L) {
 // `C_Item.GetItemInfo(itemInfo)` — the full modern info tuple, sourced
 // entirely from the cached `ItemStats_C` record (+ the class/subclass/invtype
 // DBC name lookups this file already does for `GetItemInfoInstant`). Accepts
-// a numeric itemID, an `"item:NNN"` string, or a full chat link — same parser
-// as `GetItemInfoInstant`.
+// a numeric itemID, an `"item:NNN"` string, a full chat link or the name of a
+// carried item — same resolver as `GetItemInfoInstant`. A name gives the base
+// item: 3.80.2's name lookup yields an item ID alone, with no suffix.
 //
 // Returns (18 values):
 //   itemName, itemLink, itemQuality, itemLevel, itemMinLevel, itemType,
@@ -220,7 +220,9 @@ static int __fastcall Script_C_Item_GetItemFamily(void *L) {
 // matching the modern async contract.
 static int __fastcall Script_C_Item_GetItemInfo(void *L) {
     const Item::Arg::Resolved arg = Item::Arg::Resolve(L, 1);
-    const int itemID = arg.itemID;
+    const int itemID = arg.itemID > 0
+                           ? arg.itemID
+                           : Item::Location::IDForName(arg.name, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
 
@@ -296,7 +298,8 @@ static int __fastcall Script_C_Item_GetItemInfo(void *L) {
 // --- Documentation ----------------------------------------------------------
 
 static const Game::Doc::Field kItemInfoArgs[] = {
-    Game::Doc::Req("itemInfo", "ItemInfo", "An item ID, an item string or an item link."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item string, an item link or the name of a carried item."),
 };
 
 static const Game::Doc::Field kGetItemInfoRets[] = {
@@ -348,7 +351,8 @@ static const Game::Doc::Field kIconRets[] = {
                    "asks the server for it."),
 };
 static const Game::Doc::Field kGetItemIconGlobalArgs[] = {
-    Game::Doc::Req("itemID", "number"),
+    Game::Doc::Req("item", "ItemInfo",
+                   "An item ID, an item link or the name of a carried item."),
 };
 static const Game::Doc::Function kGetItemIconGlobal{
     "Returns the item's icon.", kGetItemIconGlobalArgs, kIconRets, "ItemGlobals"};

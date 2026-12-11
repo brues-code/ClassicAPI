@@ -221,9 +221,13 @@ const uint8_t *Walk(WalkCallback cb, void *ctx, uint32_t flags);
 // `flags` is 0. No Lua stack.
 const uint8_t *FindForArg(const Item::Arg::Resolved &arg, uint32_t flags);
 
-// 3.3.5 / 4.3.4's `GetItemIDByName` for a Lua arg: the itemID of a number,
-// an `item:` string or a link (`Item::Arg::Resolve`), else of the carried
-// item with that name (`IDForName` with `flags`). 0 when nothing resolves.
+// The item argument every item function with an `ItemInfo` parameter reads:
+// 3.80.2's shared ItemInfo reader (0x140B0BDE0) and 3.3.5 / 4.3.4's
+// `GetItemIDByName`. The itemID of a number, of the item an item GUID string
+// names, of an `item:` string or a link (`Item::Arg::Resolve`), else of the
+// carried item with that name (`IDForName` with `flags`). 3.80.2 looks a name
+// up among every item the client knows; 1.12 has no such table, so a name
+// resolves only for an item the player carries. 0 when nothing resolves.
 int IDForArg(void *L, int idx, uint32_t flags);
 
 // Walks the player's bags (0..4 only — no equipment) looking for the

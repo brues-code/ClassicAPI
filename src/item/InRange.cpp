@@ -13,8 +13,9 @@
 
 // `C_Item.IsItemInRange(item, targetUnit)` — true if the item is in
 // range of the unit, false if out of range, nil when the range check
-// doesn't apply. `item` is an itemID, `"item:NNN"` string, or item link
-// (names aren't resolvable — vanilla has no name→ID map — and yield nil);
+// doesn't apply. `item` is an itemID, `"item:NNN"` string, item link or the
+// name of a carried item (`Item::Location::IDForArg`, the port of the name
+// lookup in 3.3.5's GetItemIDByName and 3.80.2's ItemInfo reader);
 // `targetUnit` is a unit token ("target", "mouseover", "party1", …).
 //
 // `C_Item.ItemHasRange(item)` / `ItemHasRange(item)` — whether the item
@@ -37,7 +38,8 @@
 // in bags / on the action bar and already cached.
 
 #include "Game.h"
-#include "item/Arg.h"
+#include "Offsets.h"
+#include "item/Location.h"
 #include "item/Spell.h"
 #include "spell/Range.h"
 
@@ -48,7 +50,7 @@ namespace Item::InRange {
 namespace {
 
 int __fastcall Script_C_Item_IsItemInRange(void *L) {
-    const int itemID = Item::Arg::ResolveItemID(L, 1);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     const int spellID =
         itemID > 0 ? Item::Spell::OnUseSpellIDForItemID(
                          static_cast<uint32_t>(itemID))
@@ -80,21 +82,23 @@ bool ItemHasRange(int itemID) {
 }
 
 int __fastcall Script_ItemHasRange(void *L) {
-    Game::Lua::PushFlag(L, ItemHasRange(Item::Arg::ResolveItemID(L, 1)));
+    Game::Lua::PushFlag(L, ItemHasRange(Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK)));
     return 1;
 }
 
 int __fastcall Script_C_Item_ItemHasRange(void *L) {
-    Game::Lua::PushBool(L, ItemHasRange(Item::Arg::ResolveItemID(L, 1)));
+    Game::Lua::PushBool(L, ItemHasRange(Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK)));
     return 1;
 }
 
 const Game::Doc::Field kItemArgs[] = {
-    Game::Doc::Req("itemInfo", "ItemInfo", "An item ID or an item link."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item link, or the name of a carried item."),
 };
 
 const Game::Doc::Field kIsItemInRangeArgs[] = {
-    Game::Doc::Req("itemInfo", "ItemInfo", "An item ID or an item link."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item link, or the name of a carried item."),
     Game::Doc::Req("targetToken", "UnitToken"),
 };
 const Game::Doc::Field kIsItemInRangeRets[] = {

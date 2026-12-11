@@ -181,9 +181,11 @@ required.
 **Input shapes**:
 
 Both forms accept an itemID, an `item:N` string or chat link, or a
-numeric string. An item name does not work: it returns `0, 0, 0`. The
-retail documentation of `C_Container.GetItemCooldown` says that it
-does not accept an item link, but this version accepts one.
+numeric string. `GetItemCooldown` also accepts the name of an item that
+you carry (case does not matter). `C_Container.GetItemCooldown` does not
+accept a name: it returns `0, 0, 0`. The retail documentation of
+`C_Container.GetItemCooldown` says that it does not accept an item link,
+but this version accepts one.
 
 The cooldown is the cooldown of the item's ON_USE spell.
 

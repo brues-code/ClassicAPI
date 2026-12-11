@@ -224,6 +224,11 @@ int IDForName(const char *name, uint32_t flags) {
 }
 
 int IDForArg(void *L, int idx, uint32_t flags) {
+    // 3.80.2 tests a string for an item GUID before it looks for a link.
+    uint64_t guid = 0;
+    if (Game::Lua::Type(L, idx) == Game::Lua::TYPE_STRING &&
+        ParseGUIDString(Game::Lua::ToString(L, idx), &guid))
+        return Item::ID::FromCGItem(ResolveByGUID(guid));
     const Item::Arg::Resolved arg = Item::Arg::Resolve(L, idx);
     return arg.itemID > 0 ? arg.itemID : IDForName(arg.name, flags);
 }

@@ -11,17 +11,18 @@
 // You should have received a copy of the GNU General Public License along with
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_Item.GetItemUniqueness(itemLocation)` and the `*ByID` variant
+// `C_Item.GetItemUniqueness(itemInfo)` and the `*ByID` variant
 // — uniqueness cap. Both read `ItemStats_C.m_maxCount` from the
 // item's cached record; that's the only uniqueness signal vanilla
 // carries. `1` = unique-equipped (one at a time); higher values
 // cap the inventory count; `0` = unlimited.
 //
-// Modern WoW (Classic Era 1.15.x) gives the two functions **different
-// signatures**, verified against `_classic_` BlizzardInterfaceCode's
-// `ItemDocumentation.lua`:
+// Both take an `ItemInfo` (every flavor's `ItemDocumentation.lua`, Classic
+// Era included), read by 3.80.2's shared reader, ported as
+// `Item::Location::IDForArg`: an itemID, an item GUID string, a link or the
+// name of a carried item. They differ in what they return:
 //
-//   GetItemUniqueness(itemLocation) →
+//   GetItemUniqueness(itemInfo) →
 //       limitCategory (number, non-nilable),
 //       limitMax      (number, non-nilable)
 //
@@ -40,7 +41,6 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "item/Data.h"
-#include "item/ID.h"
 #include "item/Location.h"
 #include "item/Record.h"
 
@@ -65,14 +65,9 @@ int ReadMaxCount(uint32_t itemID) {
 
 } // namespace
 
-// `GetItemUniqueness(itemLocation)` shape: `(limitCategory, limitMax)`.
+// `GetItemUniqueness(itemInfo)` shape: `(limitCategory, limitMax)`.
 static int __fastcall Script_GetItemUniqueness(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1))
-        return 0;
-    auto *item = Item::Location::Resolve(L, 1);
-    if (item == nullptr)
-        return 0;
-    const int itemID = Item::ID::FromCGItem(item);
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
     const int maxCount = ReadMaxCount(static_cast<uint32_t>(itemID));
@@ -83,12 +78,10 @@ static int __fastcall Script_GetItemUniqueness(void *L) {
     return 2;
 }
 
-// `GetItemUniquenessByID(itemID)` shape:
+// `GetItemUniquenessByID(itemInfo)` shape:
 // `(isUnique, limitCategoryName, limitCategoryCount, limitCategoryID)`.
 static int __fastcall Script_GetItemUniquenessByID(void *L) {
-    if (!Game::Lua::IsNumber(L, 1))
-        return 0;
-    const int itemID = static_cast<int>(Game::Lua::ToNumber(L, 1));
+    const int itemID = Item::Location::IDForArg(L, 1, Offsets::INVMGR_SEARCH_BANK);
     if (itemID <= 0)
         return 0;
     const int maxCount = ReadMaxCount(static_cast<uint32_t>(itemID));
@@ -107,20 +100,23 @@ static int __fastcall Script_GetItemUniquenessByID(void *L) {
 // --- Documentation ----------------------------------------------------------
 
 static const Game::Doc::Field kUniquenessArgs[] = {
-    Game::Doc::Req("itemLocation", "ItemLocation", "An item location or an item GUID."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item GUID, an item link, or the name of a carried item."),
 };
 static const Game::Doc::Field kUniquenessRets[] = {
     Game::Doc::Opt("limitCategory", "number", nullptr,
-                   "Always 0; nil for an empty slot or an item that is not cached."),
+                   "Always 0; nil for input that names no item or an item that is not cached."),
     Game::Doc::Opt("limitMax", "number", nullptr,
                    "How many of the item you can have; 0 for no limit."),
 };
 static const Game::Doc::Function kGetItemUniqueness{
-    "Returns how many of the item at a location you can have.", kUniquenessArgs,
-    kUniquenessRets};
+    "Returns how many of the item you can have, and asks the server for an item that is not "
+    "cached.",
+    kUniquenessArgs, kUniquenessRets};
 
 static const Game::Doc::Field kUniquenessByIDArgs[] = {
-    Game::Doc::Req("itemID", "number", "An item ID; an item link is not accepted."),
+    Game::Doc::Req("itemInfo", "ItemInfo",
+                   "An item ID, an item GUID, an item link, or the name of a carried item."),
 };
 static const Game::Doc::Field kUniquenessByIDRets[] = {
     Game::Doc::Opt("isUnique", "bool", nullptr,
