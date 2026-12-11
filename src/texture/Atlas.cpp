@@ -333,6 +333,30 @@ void KeptCoords(void *region, float user[8]) {
     }
 }
 
+// Ends the atlas binding on `region` and gives the engine back the addon's own
+// coordinates, which the composed rect has been standing in for. Every path that
+// drops an atlas goes through here: retail holds the addon's coordinates apart
+// from the atlas rect, so they outlive the atlas, and here they live only on the
+// entry. Erasing the entry without the write-back leaves the composed rect in
+// the engine, where the next SetAtlas's KeptCoords reads it as the addon's and
+// composes the new atlas inside the old one.
+//
+// The write goes to the engine's corner setter directly, not through the
+// SetTexCoord script path, so neither this module's composition nor the caller's
+// Lua stack is involved.
+using SetCorners_t = void(__fastcall *)(void *texture, void *edx, const float *corners);
+
+void DropAtlas(void *region) {
+    const Applied *entry = LiveEntry(region);
+    if (entry == nullptr)
+        return;
+    float user[8];
+    for (int i = 0; i < 8; ++i)
+        user[i] = entry->user[i];
+    g_applied.erase(region);
+    reinterpret_cast<SetCorners_t>(Offsets::FUN_SIMPLETEXTURE_SET_TEXCOORD_CORNERS)(region, nullptr, user);
+}
+
 // `texture:SetAtlas(atlas [, useAtlasSize, filterMode, resetTexCoords,
 //                   wrapModeHorizontal, wrapModeVertical])`
 //
@@ -358,7 +382,7 @@ int __fastcall Script_SetAtlas(void *L) {
     if (!Game::Lua::IsString(L, 2)) {
         // A nil atlas clears the binding without touching the texture, mirroring
         // the unknown-name path below.
-        g_applied.erase(region);
+        DropAtlas(region);
         return 0;
     }
 
@@ -372,8 +396,11 @@ int __fastcall Script_SetAtlas(void *L) {
         // built-in bindings a clear would make a ported frame vanish entirely and
         // give the author nothing to look at; leaving the previous texture in
         // place keeps the frame visible while the miss log says what to bind.
+        // The binding still ends, and the addon's own coordinates go back with it
+        // (DropAtlas), so the previous file shows through them until a real
+        // atlas arrives.
         RecordMiss(name);
-        g_applied.erase(region);
+        DropAtlas(region);
         return 0;
     }
 
@@ -552,33 +579,19 @@ int __fastcall GetTexCoord_h(void *L) {
 // recycled region, which is a different question and the reason this module
 // needs no region-constructor hook.
 //
-// Retail holds the addon's coordinates apart from the atlas rect, so they outlive
-// the atlas: SetTexture(file) shows the file through them, and a later SetAtlas
-// keeps them. Here the engine's one set of coordinates holds the composed rect,
-// so dropping the atlas writes the addon's own back. Left in place, the next
-// SetAtlas would read the old rect as the addon's and compose it a second time
-// (a pooled icon going atlas -> SetTexture(nil) -> atlas shows a corner of the
-// sheet), and a file set now would show only the old rect's part of itself.
-// The C setter keeps the Lua stack intact for the handler that runs after it.
+// Dropping the atlas writes the addon's own coordinates back (DropAtlas), so a
+// file set now shows through them, not through the old rect, and a pooled icon
+// going atlas -> SetTexture(nil) -> atlas composes the second atlas correctly.
+// The corner setter leaves the Lua stack intact for the handler that runs next.
 //
 // SetAtlas records its entry only after its own SetTexture call, so this running
 // first costs it nothing: the coordinates it writes back are the ones SetAtlas
 // already kept, and it composes over them.
 ScriptFn_t g_setTextureOriginal = nullptr;
 
-using SetCorners_t = void(__fastcall *)(void *texture, void *edx, const float *corners);
-
 int __fastcall SetTexture_h(void *L) {
-    if (!g_applied.empty()) {
-        void *region = Game::Lua::ResolveObject(L, 1);
-        if (const Applied *entry = LiveEntry(region)) {
-            float user[8];
-            for (int i = 0; i < 8; ++i)
-                user[i] = entry->user[i];
-            g_applied.erase(region);
-            reinterpret_cast<SetCorners_t>(Offsets::FUN_SIMPLETEXTURE_SET_TEXCOORD_CORNERS)(region, nullptr, user);
-        }
-    }
+    if (!g_applied.empty())
+        DropAtlas(Game::Lua::ResolveObject(L, 1));
     return g_setTextureOriginal(L);
 }
 
