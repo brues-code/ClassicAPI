@@ -38,8 +38,10 @@
 // Defaults: 1, which leaves 1.12's plates as they are, except
 // nameplateShowFriendlyPlayerTotems, 0, as 1.12 shows no friendly totem.
 // 3.80.2's are 0 for all of them (and SoftTargetNameplateFriend /
-// Interact 0, kept). SoftTargetNameplateEnemy is retail's (default 1); 3.80.2
-// has none (see SoftEnemyForced). Not ported: nameplateShowAll (combat-only plates),
+// Interact 0, kept). SoftTargetNameplateEnemy is retail's; 3.80.2 has none
+// (see SoftEnemyForced). Its default is 0, not retail's 1, so plates turned
+// off stay off, as with the friend and interact ones (retail's gamepad mode
+// sets it to 0 too). Not ported: nameplateShowAll (combat-only plates),
 // nameplateShowEnemyMinus (1.12 has no such classification), the hard rule
 // that hides critters, and 3.80.2's target and distance overrides.
 
@@ -263,7 +265,7 @@ void Register() {
                        "Always show nameplates for soft friend target", "0");
     g_softInteract = reg("SoftTargetNameplateInteract",
                          "Always show nameplates for soft interact target", "0");
-    g_softEnemy = reg("SoftTargetNameplateEnemy", "Always show nameplates for soft enemy target", "1");
+    g_softEnemy = reg("SoftTargetNameplateEnemy", "Always show nameplates for soft enemy target", "0");
 
     Common::RedirectCall(Offsets::CALL_NAMEPLATE_GATE_CREATURE_TYPE,
                          Offsets::FUN_UNIT_CREATURE_TYPE, reinterpret_cast<void *>(&GateCreatureType));

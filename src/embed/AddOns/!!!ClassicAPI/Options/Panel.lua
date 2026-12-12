@@ -184,6 +184,7 @@ local function RegisterActionTargeting()
 	AddDropdown(category, "SoftTargetEnemyArc", CLASSICAPI_ENEMY_DIRECTION, CLASSICAPI_UNIT_DIRECTION_TOOLTIP, ARC_CHOICES);
 	AddNumberBox(category, "SoftTargetEnemyRange", CLASSICAPI_ENEMY_RANGE, CLASSICAPI_RANGE_TOOLTIP);
 	AddCVarCheckbox(category, "SoftTargetIconEnemy", CLASSICAPI_ENEMY_ICON, CLASSICAPI_ENEMY_ICON_TOOLTIP);
+	AddCVarCheckbox(category, "SoftTargetNameplateEnemy", CLASSICAPI_ALWAYS_SHOW_NAMEPLATE, CLASSICAPI_ENEMY_NAMEPLATE_TOOLTIP);
 
 	AddHeader(layout, CLASSICAPI_FRIENDS);
 	Settings.CreateCheckbox(category, RegisterSoftTargetSetting(category, "PROXY_FRIEND_TARGETING", "SoftTargetFriend", CLASSICAPI_FRIEND_TARGETING, Enum.SoftTargetEnableFlags.None), CLASSICAPI_FRIEND_TARGETING_TOOLTIP);

@@ -55,6 +55,7 @@ CLASSICAPI_ENEMIES = "Enemies";
 CLASSICAPI_ENEMY_DIRECTION = "Enemy Direction";
 CLASSICAPI_ENEMY_ICON = "Show Enemy Icon";
 CLASSICAPI_ENEMY_ICON_TOOLTIP = "Shows an icon over the enemy that action targeting picks.";
+CLASSICAPI_ENEMY_NAMEPLATE_TOOLTIP = "Shows the nameplate of the enemy that action targeting picks when enemy nameplates are turned off.";
 CLASSICAPI_ENEMY_MINIONS = "Enemy Minions";
 CLASSICAPI_ENEMY_RANGE = "Enemy Range";
 CLASSICAPI_EXPANDED_CURSORS = "Show Expanded Cursors";

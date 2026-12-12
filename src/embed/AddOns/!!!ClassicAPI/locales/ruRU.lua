@@ -48,6 +48,7 @@ CLASSICAPI_ENEMIES = "Противники";
 CLASSICAPI_ENEMY_DIRECTION = "Направление на противника";
 CLASSICAPI_ENEMY_ICON = "Показывать значок противника";
 CLASSICAPI_ENEMY_ICON_TOOLTIP = "Показывает значок над противником, которого выбирает динамическое выделение.";
+CLASSICAPI_ENEMY_NAMEPLATE_TOOLTIP = "Показывает табличку противника, которого выбирает динамическое выделение, даже если таблички противников отключены.";
 CLASSICAPI_ENEMY_MINIONS = "Прислужники противников";
 CLASSICAPI_ENEMY_RANGE = "Дистанция до противников";
 CLASSICAPI_EXPANDED_CURSORS = "Показывать расширенные курсоры";
