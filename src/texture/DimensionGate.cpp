@@ -91,6 +91,11 @@
 //      character cache path could be handed a smaller buffer and decode past
 //      it. NPOT sizes take the engine's own uncached alloc and free, as sizes
 //      outside the cache's 8..256 window already do.
+//   8. The white fallback follows it too (always on). A failed TGA/BLP decode
+//      paints the texture white through the scratch's level table, which only
+//      a successful decode rebuilds; a larger failed texture walked a smaller
+//      texture's table into its own pixels. A pre-hook rebuilds the table for
+//      the fill's size with the engine's own init first.
 //   Minimum side (always on). The create validator refuses sides below 8; it
 //      now refuses only 0, so a 1x1 or 4x4 texture loads.
 //   5. The async fallback guard (always on). FUN_TEXTURE_FORCE_LOAD shoves a
@@ -482,6 +487,33 @@ const Game::HookAutoRegister _allocMipsHook{Offsets::FUN_TEXTURE_ALLOC_MIPS, &Al
                                             reinterpret_cast<void **>(&AllocMips_o)};
 const Game::HookAutoRegister _freeMipsHook{Offsets::FUN_TEXTURE_FREE_MIPS, &FreeMips_h,
                                            reinterpret_cast<void **>(&FreeMips_o)};
+
+// ---- layer 8: the white fallback walks a table built for its own size ----------
+
+using FillWhite_t = uint32_t **(__fastcall *)(uint32_t width, uint32_t height, uint32_t unused);
+using LevelTableInit_t = void(__fastcall *)(int format, uint32_t width, uint32_t height,
+                                            void *buffer);
+FillWhite_t FillWhite_o = nullptr;
+
+// When a TGA or BLP decode fails, the engine paints the texture white through
+// the scratch's level table — but only a successful decode rebuilds that table,
+// so it still describes the last texture decoded. A failed texture with more
+// mip levels than that one reads its own white level 0 as a level pointer and
+// writes through 0xFFFFFFFF. Stock 1.12 has the same bug, but its 512 cap kept
+// the level counts close; with larger textures allowed it is easy to hit.
+// Rebuild the table for this size first, the same call (format 2, the fill's
+// 4 bytes a pixel) the TGA decoder makes at the top of every decode. The
+// scratch already fits the texture: it was allocated through the gate above.
+uint32_t **__fastcall FillWhite_h(uint32_t width, uint32_t height, uint32_t unused) {
+    void *scratch = *reinterpret_cast<void **>(Offsets::VAR_TEXTURE_DECODE_SCRATCH);
+    if (scratch != nullptr)
+        reinterpret_cast<LevelTableInit_t>(Offsets::FUN_TEXTURE_LEVEL_TABLE_INIT)(2, width, height,
+                                                                                 scratch);
+    return FillWhite_o(width, height, unused);
+}
+
+const Game::HookAutoRegister _fillWhiteHook{Offsets::FUN_TEXTURE_FILL_WHITE, &FillWhite_h,
+                                            reinterpret_cast<void **>(&FillWhite_o)};
 
 // ---- non-power-of-two ----------------------------------------------------------
 

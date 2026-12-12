@@ -18128,6 +18128,23 @@ enum Offsets {
     // returns is precisely what the scratch slot expects — and SMemAlloc-backed,
     // so the exit teardown's SMemFree on it is valid.
     FUN_TEXTURE_DECODE_BUFFER_ALLOC = 0x005A4AF0,
+    // The level-table init itself: `__fastcall(ecx = format, edx = width,
+    // [stack] height, buffer)` (RET 8). Writes one pointer per mip level
+    // (FUN_005A4AC0's count, down to 1x1) at the head of `buffer`, the levels
+    // packed right after the table. The TGA decoder FUN_004491F0 runs it on
+    // the scratch at the top of every decode (0x0044929F); it is the only
+    // thing that rebuilds the scratch's table.
+    FUN_TEXTURE_LEVEL_TABLE_INIT = 0x005A4BB0,
+    // The decode-failure fallback: `uint32_t **__fastcall(width, height,
+    // [stack] unused)` (RET 4). Paints every mip level of the scratch opaque
+    // white (0xFFFFFFFF) through the scratch's level table and returns the
+    // table. It does NOT rebuild the table: it walks whatever the last
+    // successful decode left, so a texture with more levels than that decode
+    // reads its own freshly painted level 0 as a pointer and writes through
+    // 0xFFFFFFFF (seen in a user crash: 1024x1024 TGA, fault at 0x00448955 on
+    // level 7). Two callers, both decode failures: the TGA update callback
+    // (0x0044A2EB) and the BLP path (0x004488FA).
+    FUN_TEXTURE_FILL_WHITE = 0x00448920,
     // That recycle front and its free: a per-format cache of decoded buffers for
     // sides 8..256, bucketed by `tz(w>>3)*6 + tz(h>>3)` with no power-of-two test
     // on either side (verified, disassembly). Freeing an NPOT buffer files it
