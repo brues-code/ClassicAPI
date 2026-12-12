@@ -3271,6 +3271,9 @@ enum Offsets {
     EVENT_ZONE_CHANGED_NEW_AREA = 0xCD,
     EVENT_PLAYER_LEAVING_WORLD = 0x111,
     EVENT_QUEST_LOG_UPDATE = 0x134,
+    // Signalled by the TradeSkill mask setters (0x004FD710/30/50: `mov ecx,
+    // 0x13A; jmp FUN_FIRE_EVENT_NO_ARGS`) and the list build.
+    EVENT_TRADE_SKILL_UPDATE = 0x13A,
     EVENT_FRIENDLIST_UPDATE = 0x15F,
     // The roster signals. Both no-arg (FUN_FIRE_EVENT_NO_ARGS): the pending-name
     // countdown 0x004BAD90 ends `mov ecx,0x1F3; call 0x703E50; mov ecx,0xDA;
@@ -8815,6 +8818,9 @@ enum Offsets {
     // Script_GetTradeSkillTools bounds and indexes them (0x004FFA62).
     VAR_SPELL_FOCUS_OBJECT_RECORDS = 0x00C0D800,
     VAR_SPELL_FOCUS_OBJECT_COUNT = 0x00C0D804,
+    // char*[9] localized name, column 1 of the 10 (the extracted DBC: id 1 is
+    // "Anvil" / "Amboss" / ...).
+    OFF_SPELL_FOCUS_OBJECT_RECORD_NAME = 0x04,
     OFF_SKILL_LINE_NAME = 0x0C,
     // u32 SpellIcon.dbc ID — the spellbook tab icon (`Script_GetSpellTabInfo`
     // reads `[record + 0x54]` and looks it up in SpellIcon, 0x004B3D96).
@@ -14942,6 +14948,30 @@ enum Offsets {
     // with craft).
     VAR_TRADESKILL_ENTRIES = 0x00BDDFC0,
     VAR_TRADESKILL_COUNT = 0x00BDE04C,
+    // A TradeSkill row (0x20 bytes, benilla-re tradeskill/recipes#records):
+    // the spell ID (-1 for a header row), the difficulty (0 optimal, 1
+    // medium, 2 easy, 3 trivial, as 3.3.5's TRADESKILL_CATEGORY) and the
+    // available count, which the build clamps to 0 (3.3.5 keeps -1 for a
+    // recipe with no reagent slot).
+    OFF_TRADESKILL_ROW_SPELL = 0x00,
+    OFF_TRADESKILL_ROW_DIFFICULTY = 0x04,
+    OFF_TRADESKILL_ROW_AVAILABLE = 0x18,
+    TRADESKILL_DIFFICULTY_EASY = 2,
+    // The slot filter mask (equipment slot bits shown; starts 0xFFFFFFFF).
+    VAR_TRADESKILL_SLOT_FILTER = 0x0084DD64,
+    // `void __fastcall(int applyMasks)`: the TradeSkill visibility pass,
+    // 3.3.5's CGTradeSkillInfo::SetInvTypeFilter (0x005DCC40) without its
+    // makeable, skill-up, name and level filters. It counts each header's
+    // members that pass the slot mask, hides a recipe that fails it or whose
+    // header is hidden, collapsed or empty, then sorts. The mask setters
+    // (0x004FD710/30/50) call it with 1 and signal EVENT_TRADE_SKILL_UPDATE.
+    FUN_TRADE_SKILL_APPLY_FILTERS = 0x004FD180,
+    // The pass's two slot tests, `mov ecx,[VAR_TRADESKILL_SLOT_FILTER]`
+    // (8B 0D 64 DD 84 00) then `test [row+0x10],ecx`, both reached only for
+    // recipe rows: the header member count (row in EDX) and the row's
+    // visible flag (row in EAX). Disassembly of 0x004FD180.
+    SITE_TRADE_SKILL_FILTER_COUNT = 0x004FD242,
+    SITE_TRADE_SKILL_FILTER_VISIBLE = 0x004FD282,
     // `int __fastcall(L)`: GetTradeSkillTools(index) and GetCraftSpellFocus(index).
     // Each pushes (name, flag) pairs: the recipe's spell focus first, its flag
     // a constant 1 (`push 0x3FF00000` at 0x004FFA8B), then each totem item

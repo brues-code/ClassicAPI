@@ -170,3 +170,84 @@ When the craft window shows a profession from a link, the function returns 1
 and the name of the linked player. Otherwise, it returns nil and nil. This
 function works like [`IsTradeSkillLinked`](#istradeskilllinked). This is a
 ClassicAPI extension.
+
+## `TradeSkillOnlyShowMakeable(show)`
+
+When `show` is true, the trade-skill window shows only the recipes that you
+have the reagents for. A recipe that needs no reagents always shows. When
+`show` is false, the window shows all recipes again. If you give no
+argument, the filter turns on.
+
+When the window opens on a different profession, this filter turns off.
+After you log out, the filter turns off when the window opens again.
+
+```lua
+TradeSkillOnlyShowMakeable(true)
+print(GetNumTradeSkills())   -- the rows that you can make, with their headers
+```
+
+## `TradeSkillOnlyShowSkillUps(show)`
+
+When `show` is true, the trade-skill window hides the trivial (gray)
+recipes. These recipes give no more skill. When `show` is false, the window
+shows them again. If you give no argument, the filter turns on.
+
+This filter stays on when the window opens on a different profession.
+
+## `SetTradeSkillItemLevelFilter(minLevel, maxLevel)`
+
+The trade-skill window shows only the recipes whose item has a required level
+from `minLevel` to `maxLevel`. A value of 0 sets no limit on that side, so
+`0, 0` shows all recipes again. If the client does not have the data of the
+item yet, the recipe shows.
+
+When the window opens on a different profession, the range goes back to
+`0, 0`. After you log out, the range goes back to `0, 0` when the window
+opens again.
+
+```lua
+SetTradeSkillItemLevelFilter(20, 30)   -- items for levels 20 to 30
+SetTradeSkillItemLevelFilter(0, 0)     -- all recipes
+```
+
+## `GetTradeSkillItemLevelFilter()`
+
+Returns the range of the level filter: `minLevel`, then `maxLevel`. A value
+of 0 means no limit on that side.
+
+## `SetTradeSkillItemNameFilter(text)`
+
+The trade-skill window shows only the recipes that contain `text`. The
+search ignores case. In French, German, Spanish, and Russian clients, it
+also ignores accents. A `nil` or empty `text` shows all recipes again.
+
+A recipe matches when `text` is part of one of these:
+
+- the name of the recipe
+- the names of its reagents and tools
+- the name of its required object, for example "Anvil"
+- the description of the recipe
+- the stat and resistance lines of its item, for example "+5 Stamina"
+- the "Use:", "Equip:", and "Chance on hit:" lines of its item
+- the description of its item
+
+If the client does not have the data of an item yet, that item gives no
+text. This applies to the item of the recipe and to its reagents and tools.
+
+When the filter changes, the
+[`TRADE_SKILL_FILTER_UPDATE`](Events.md#trade_skill_filter_update-event)
+event fires. If the new text gives the same filter, the event does not
+fire. For example, "Cloth" after "cloth" does not fire it.
+
+When the window opens on a different profession, the filter clears. A
+logout also clears it. These two clears do not fire the event.
+
+```lua
+-- In the OnTextChanged script of a search box:
+SetTradeSkillItemNameFilter(this:GetText())
+```
+
+## `GetTradeSkillItemNameFilter()`
+
+Returns the text of the name filter in lowercase, or `nil` when no filter is
+set.

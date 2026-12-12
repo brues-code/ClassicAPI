@@ -52535,6 +52535,114 @@
       },
       {
         "Type": "Function",
+        "Name": "TradeSkillOnlyShowMakeable",
+        "Documentation": [
+          "Shows only the recipes that you have the reagents for in the trade-skill window, or all of them again."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "show",
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "TradeSkillOnlyShowSkillUps",
+        "Documentation": [
+          "Hides the trivial recipes, which give no more skill, in the trade-skill window, or shows them again."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "show",
+            "Default": true,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetTradeSkillItemLevelFilter",
+        "Documentation": [
+          "Shows only the recipes whose item has a required level in the range."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "minLevel",
+            "Documentation": [
+              "0 for no minimum."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "maxLevel",
+            "Documentation": [
+              "0 for no maximum."
+            ],
+            "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetTradeSkillItemLevelFilter",
+        "Documentation": [
+          "Returns the required-level range of the trade-skill window's level filter."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "minLevel",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "maxLevel",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetTradeSkillItemNameFilter",
+        "Documentation": [
+          "Shows only the recipes whose name, reagents, tools, description or created item contain the text."
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "text",
+            "Documentation": [
+              "Nil or an empty string clears the filter."
+            ],
+            "Type": "cstring"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetTradeSkillItemNameFilter",
+        "Documentation": [
+          "Returns the text of the trade-skill window's name filter."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "text",
+            "Documentation": [
+              "Lowercase; nil when no filter is set."
+            ],
+            "Type": "string"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetTradeSkillRecipeLink",
         "Documentation": [
           "Returns a link to the recipe spell in a row of the trade-skill window."
@@ -52613,6 +52721,23 @@
         ]
       }
     ]
+  },
+  {
+    "Type": "System",
+    "Name": "TradeSkillUI",
+    "Environment": "All",
+    "Tables": [],
+    "Events": [
+      {
+        "LiteralName": "TRADE_SKILL_FILTER_UPDATE",
+        "Type": "Event",
+        "Name": "TradeSkillFilterUpdate",
+        "Documentation": [
+          "Fires when the trade-skill window's name filter changes."
+        ]
+      }
+    ],
+    "Functions": []
   },
   {
     "Type": "System",

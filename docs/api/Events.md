@@ -1590,6 +1590,14 @@ When you learn or unlearn a spell while a glow is active, the events fire
 for the spells that start or stop glowing. For example, a new rank of a
 glowing spell starts to glow at once.
 
+## `TRADE_SKILL_FILTER_UPDATE` event
+
+Fires with no payload when
+[`SetTradeSkillItemNameFilter`](TradeSkillUI.md#settradeskillitemnamefiltertext)
+changes the name filter of the trade-skill window. When the window opens on
+a different profession, or after a logout, the filter clears, but this
+event does not fire.
+
 ## `UI_SCALE_CHANGED` event
 
 Fires (with no payload) each time the game applies the interface scale to
