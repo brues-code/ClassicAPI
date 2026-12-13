@@ -44,6 +44,9 @@ using LoadOne_t = unsigned int(__fastcall *)(const char *name, char flag,
 LoadOne_t s_loadOne_o = nullptr;
 
 unsigned int __fastcall LoadOne_h(const char *name, char flag, void *progressCtx) {
+    for (const AutoBeforeLoad *node = AutoBeforeLoad::head; node != nullptr; node = node->next)
+        node->fn();
+
     const int slot = g_depth;
     if (slot >= 0 && slot < kMaxDepth)
         Common::BoundedCopy(g_stack[slot], name, kMaxName);

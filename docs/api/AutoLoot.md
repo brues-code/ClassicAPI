@@ -34,6 +34,25 @@ Shift, else `0`.
 
 You can also change it in the Settings window, under Bags and Items.
 
+## SuperWoW's `SetAutoloot`
+
+An addon can control auto-loot with the `SetAutoloot` function of SuperWoW.
+After an addon calls `SetAutoloot` with a value, that value controls all of
+the actions and spells above. The addon does its own test for Shift.
+`autoLootDefault`, the `AUTOLOOTTOGGLE` modifier, and
+`C_AutoLoot.SetUseAutoLootToggle` then have no effect. `SetAutoloot()` with
+no value only reads the value, and does not change who controls auto-loot.
+
+Until an addon calls `SetAutoloot` with a value, the rules above apply.
+After a reload, the rules above apply until the addon calls `SetAutoloot`
+again.
+
+On a client that loots automatically without Shift, the value has the
+opposite meaning. `1` opens the loot window, and `0` takes the loot
+automatically. On such a client, when the value is `1`, Pick Pocket,
+Skinning, Disenchant, lock loot, and insignia loot still take the loot
+automatically.
+
 ## `C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`
 
 Sets whether the actions above take the loot automatically. This value

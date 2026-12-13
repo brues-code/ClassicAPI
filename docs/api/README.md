@@ -99,6 +99,7 @@ build instructions.
 
 - [AutoLoot](AutoLoot.md)
   - [`autoLootDefault`](AutoLoot.md#autolootdefault)
+  - [SuperWoW's `SetAutoloot`](AutoLoot.md#superwows-setautoloot)
   - [`C_AutoLoot.SetUseAutoLootToggle(useAutoLootToggle)`](AutoLoot.md#c_autolootsetuseautoloottoggleuseautoloottoggle)
 
 - [Bindings](Bindings.md)

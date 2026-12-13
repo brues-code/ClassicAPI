@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "AutoList.h"
+
 // `AddOns::LoadState` — tracks which addons are mid-load.
 //
 // The engine's own "loaded" byte (`entry+0x18`) is set at the START of a
@@ -37,5 +39,13 @@ bool AnyLoading();
 // that needs it), or nullptr when no load is running or the stack is deeper
 // than it tracks.
 const char *Current();
+
+// Called as each addon's load begins, before any of its files run, in the
+// Lua state it loads into. A DLL's Lua globals are in place by then when
+// it adds them from a hook on LoadScriptFunctions (SuperWoW, VanillaHelpers
+// and this DLL do): that call returns before the first addon loads,
+// whatever order the hooks on it were installed in. Order across
+// subscribers is unspecified.
+using AutoBeforeLoad = AutoList<struct AutoBeforeLoadTag, void (*)()>;
 
 } // namespace AddOns::LoadState

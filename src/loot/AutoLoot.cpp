@@ -68,15 +68,34 @@
 //     intent becomes autoLootDefault's default: 1 when the exe came flipped,
 //     so plain loots and the modifier opens the window, as the patch alone
 //     does. A set byte then means auto-loot to every part of the engine.
-//   - SuperWoW's SetAutoloot points all seven key reads at its flag
-//     (0x100018F0 in SuperWoWhook.dll), and ORs the flag into the byte when
-//     the loot window opens (OpenLootWindow, loot types 2 and 4: Pick Pocket
-//     and everything a server sends as it, Skinning, insignia and open-lock
-//     loot, and Disenchant). The sites are taken from it here, and the
-//     target they had is called on: when it is anything but EventIsKeyDown
-//     and answers set, the answer is auto-loot. Its flag then forces
-//     auto-loot on every exe, as its OR does, and at 0 (its default before
-//     an addon calls it) autoLootDefault and the modifier decide.
+//   - SuperWoW points all seven key reads at a reader of its flag
+//     (0x100018F0: `movzx eax, byte [0x100F1301]; ret`), from its DllMain.
+//     The flag's only writer is its Lua SetAutoloot (0x10008070:
+//     `flag = arg ~= 0`; no argument only reads it), and it starts at 0. It
+//     also ORs the flag into the byte when the loot window opens
+//     (OpenLootWindow, loot types 2 and 4: Pick Pocket and everything a
+//     server sends as it, Skinning, insignia and open-lock loot, and
+//     Disenchant). Alone, SuperWoW never auto-loots. An addon such as
+//     SuperAPI makes the whole decision through SetAutoloot, Shift
+//     included: its "Shift to toggle off" sets the flag to "Shift not
+//     held" on every frame.
+//     The flag cannot tell "no addon set it" from "an addon set 0", so the
+//     call is watched: as the first addon loads, `_G.SetAutoloot` is
+//     wrapped (AddOns::LoadState::AutoBeforeLoad, after every DLL's
+//     LoadScriptFunctions hook whatever their install order). Once an addon
+//     has set it, the reader each site had decides that site and the cast
+//     loots, and autoLootDefault, the modifier and SetUseAutoLootToggle do
+//     not apply. Before that, they decide and the flag is not read.
+//     On an exe that came with the quickloot flip, the addon chose its
+//     setting against the flipped readers, where a set byte meant the
+//     window (SuperAPI's own help says its options are reversed there), so
+//     its answer is read inverted. SuperWoW's OR still sets the byte after
+//     the decision, so on such an exe a flag of 1 auto-loots loot types 2
+//     and 4 where the flipped readers opened the window; nothing that runs
+//     after the OR and before the readers is ours to take.
+//     1.25.0 asked the reader only when its own answer was the window, so
+//     with Shift held the modifier auto-looted whatever the flag said
+//     (issue #179).
 //
 // SetUseAutoLootToggle is camelot's only (3.80.2 and retail have no
 // C_AutoLoot). Its client's code is protected (no plain reference even to
@@ -98,6 +117,7 @@
 #include "Common.h"
 #include "Game.h"
 #include "Offsets.h"
+#include "addons/LoadState.h"
 #include "bindings/ModifiedClick.h"
 #include "cvar/Factory.h"
 #include "lua/Arg.h"
@@ -117,6 +137,12 @@ CVar::Factory::Handle g_default = nullptr;
 int g_use = -1;
 // InteractWithSpell has set the byte for the Skinning cast it started.
 bool g_interactDecided = false;
+// The readers came flipped by the quickloot patch (and were put back).
+bool g_exeAutoLoots = false;
+// The SetAutoloot that `_G.SetAutoloot` held before it was wrapped.
+Game::Lua::CFunction g_setAutoloot = nullptr;
+// An addon has set the flag through SetAutoloot in this Lua state.
+bool g_addonDecides = false;
 
 using KeyRead_t = uint32_t(__fastcall *)(uint32_t key);
 
@@ -143,22 +169,62 @@ bool UseAutoLoot() {
 
 bool ToggleHeld() { return Bindings::ModifiedClick::IsModifiedClick("AUTOLOOTTOGGLE"); }
 
+// The site's previous target, when an addon's SetAutoloot answers through it.
+KeyRead_t AddonReader(const KeySite &site) {
+    if (!g_addonDecides || site.before == 0 || site.before == Offsets::FUN_GAMEUI_IS_KEY_DOWN)
+        return nullptr;
+    return reinterpret_cast<KeyRead_t>(site.before);
+}
+
+// The addon's answer from its reader, in the readers' stock meaning.
+bool AddonAutoLoots(KeyRead_t reader, uint32_t key) {
+    return (reader(key) != 0) != g_exeAutoLoots;
+}
+
 // Stands in for `EventIsKeyDown(0)` at every key site: __fastcall(key), 0 or
 // 1 (OpenItem tests the result `== 1`). The site is the caller's.
 uint32_t __fastcall AutoLootKey_h(uint32_t key) {
     const uintptr_t call = reinterpret_cast<uintptr_t>(_ReturnAddress()) - 5;
-    bool autoLoot = UseAutoLoot() != ToggleHeld();
     for (const KeySite &site : g_sites) {
         if (site.call != call)
             continue;
         if (site.decides)
             g_interactDecided = false;
-        if (!autoLoot && site.before != 0 && site.before != Offsets::FUN_GAMEUI_IS_KEY_DOWN)
-            autoLoot = reinterpret_cast<KeyRead_t>(site.before)(key) != 0;
+        if (const KeyRead_t reader = AddonReader(site))
+            return AddonAutoLoots(reader, key) ? 1u : 0u;
         break;
     }
-    return autoLoot ? 1u : 0u;
+    return UseAutoLoot() != ToggleHeld() ? 1u : 0u;
 }
+
+// Stands in for SetAutoloot: notes that an addon set the flag, then runs it.
+int __fastcall Script_SetAutoloot_h(void *L) {
+    if (Game::Lua::Type(L, 1) > Game::Lua::TYPE_NIL)
+        g_addonDecides = true;
+    return g_setAutoloot(L);
+}
+
+// Wraps `_G.SetAutoloot` when it holds another C function. Each Lua state
+// gets the other DLL's function again at its registration, so this runs
+// before every addon load and does nothing once the state is wrapped.
+void WrapSetAutoloot() {
+    void *L = Game::Lua::State();
+    if (L == nullptr)
+        return;
+    constexpr const char *kName = "SetAutoloot";
+    Game::Lua::PushString(L, kName);
+    Game::Lua::RawGet(L, Game::Lua::GLOBALS_INDEX);
+    const Game::Lua::CFunction current = Game::Lua::ToCFunction(L, -1);
+    Game::Lua::SetTop(L, -2);
+    if (current == nullptr || current == &Script_SetAutoloot_h)
+        return;
+    g_setAutoloot = current;
+    Game::Lua::PushString(L, kName);
+    Game::Lua::PushCClosure(L, &Script_SetAutoloot_h, 0);
+    Game::Lua::RawSet(L, Game::Lua::GLOBALS_INDEX);
+}
+
+const AddOns::LoadState::AutoBeforeLoad _beforeLoad{&WrapSetAutoloot};
 
 // Stands in for InteractWithSpell's `CGPlayer_C::SetAutoLoot(player,
 // autoLoot)` (__thiscall, ret 4: ECX the player, EDX unused).
@@ -175,6 +241,14 @@ void OnSpellGo(const Spell::CastPacket::Go &g) {
     if (spell == nullptr)
         return;
     using Spell::Lookup::HasEffect;
+    // An addon's SetAutoloot decides cast loots too, through the reader the
+    // sites had (all seven had the same one).
+    KeyRead_t addon = nullptr;
+    for (const KeySite &site : g_sites) {
+        addon = AddonReader(site);
+        if (addon != nullptr)
+            break;
+    }
     bool autoLoot = false;
     if (HasEffect(spell, Offsets::SPELL_EFFECT_SKINNING) ||
         HasEffect(spell, Offsets::SPELL_EFFECT_SKIN_PLAYER_CORPSE)) {
@@ -182,11 +256,11 @@ void OnSpellGo(const Spell::CastPacket::Go &g) {
             g_interactDecided = false;
             return;
         }
-        autoLoot = UseAutoLoot();
+        autoLoot = addon != nullptr ? AddonAutoLoots(addon, 0) : UseAutoLoot();
     } else if (HasEffect(spell, Offsets::SPELL_EFFECT_PICKPOCKET)) {
-        autoLoot = UseAutoLoot();
+        autoLoot = addon != nullptr ? AddonAutoLoots(addon, 0) : UseAutoLoot();
     } else if (HasEffect(spell, Offsets::SPELL_EFFECT_DISENCHANT)) {
-        autoLoot = UseAutoLoot() && !ToggleHeld();
+        autoLoot = addon != nullptr ? AddonAutoLoots(addon, 0) : UseAutoLoot() && !ToggleHeld();
     } else {
         return;
     }
@@ -236,6 +310,7 @@ void Register() {
         const bool lastItem = UnflipReader(Offsets::SITE_LOOT_LAST_ITEM_AUTOLOOT_JCC);
         return open || lastItem;
     }();
+    g_exeAutoLoots = exeAutoLoots;
     g_default = CVar::Factory::Register("autoLootDefault",
                                         "Automatically loot items when the loot window opens",
                                         Offsets::CVAR_CATEGORY_GAME, exeAutoLoots ? "1" : "0");
@@ -244,8 +319,8 @@ void Register() {
 const Game::GlueModuleAutoRegister _glue{&Register};
 
 // Takes every key site, keeping what it called before. Another DLL that
-// rewrites a site later (SuperWoW does at its own setup) is taken from on the
-// next registration pass.
+// rewrites a site after this pass (SuperWoW does from its DllMain, which a
+// loader other than VanillaFixes can run later) is taken from on the next.
 void TakeKeySites() {
     const auto ours = reinterpret_cast<uintptr_t>(&AutoLootKey_h);
     for (KeySite &site : g_sites) {
@@ -268,7 +343,10 @@ void RegisterLuaFunctions() {
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
-void PrepareForReload() { g_use = -1; }
+void PrepareForReload() {
+    g_use = -1;
+    g_addonDecides = false;
+}
 
 const Game::ReloadAutoRegister _reload{&PrepareForReload};
 
