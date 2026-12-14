@@ -114,9 +114,8 @@ an ellipse. Clipping needs the Direct3D 9 renderer; with OpenGL the call
 returns false. Some effects can show outside the circle.
 
 ```lua
-if model.SetPortraitClip and model:SetPortraitClip(true) then
-    -- The portrait is now round.
-end
+-- make the portrait from the SetPortraitZoom example round
+p:SetPortraitClip(true)
 ```
 
 ## `model:SetCamDistanceScale(scale)`
