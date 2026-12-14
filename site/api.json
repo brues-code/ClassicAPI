@@ -40333,6 +40333,28 @@
     "Functions": [
       {
         "Type": "Function",
+        "Name": "SetPortraitClip",
+        "Documentation": [
+          "Turns circular clipping of the portrait on or off.",
+          "ClassicAPI extension - not part of the Blizzard API."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "active",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "enabled",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "SetModel",
         "Documentation": [
           "Shows a model file on the frame. Raises an error when the file makes no model."

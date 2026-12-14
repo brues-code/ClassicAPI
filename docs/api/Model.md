@@ -102,6 +102,22 @@ p:SetUnit("player")
 p:SetPortraitZoom(1)
 ```
 
+## `model:SetPortraitClip(enabled)`
+
+Clips the 3D portrait to a circle. Pass true to turn clipping on and false to
+turn it off. Returns true when clipping is on, and false when it is off or the
+client cannot clip. The setting stays when the model or unit changes.
+Destroying the frame turns it off.
+
+The circle fills the frame. On a frame that is not square, the circle becomes
+an ellipse. Clipping needs the Direct3D 9 renderer; with OpenGL the call
+returns false. Some effects can show outside the circle.
+
+```lua
+-- make the portrait from the SetPortraitZoom example round
+p:SetPortraitClip(true)
+```
+
 ## `model:SetCamDistanceScale(scale)`
 
 Changes the distance of the camera from the model. `1` is the default

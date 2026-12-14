@@ -985,6 +985,7 @@ build instructions.
   - [`model:SetCreature(creatureID [, displayID])`](Model.md#modelsetcreaturecreatureid--displayid)
   - [`model:SetItem(itemID [, appearanceModID, itemVisualID])`](Model.md#modelsetitemitemid--appearancemodid-itemvisualid)
   - [`model:SetPortraitZoom(zoom)`](Model.md#modelsetportraitzoomzoom)
+  - [`model:SetPortraitClip(enabled)`](Model.md#modelsetportraitclipenabled)
   - [`model:SetCamDistanceScale(scale)`](Model.md#modelsetcamdistancescalescale)
   - [`model:RefreshCamera()`](Model.md#modelrefreshcamera)
   - [`model:SetRotation(rotation [, animate])`](Model.md#modelsetrotationrotation--animate)
