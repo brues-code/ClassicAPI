@@ -25,13 +25,12 @@
 // Frame::ScriptArgs observes every handler run. An event dispatch is a run
 // of the frame's OnEvent slot — the dispatchers are the only callers of that
 // slot. Signals are counted at each dispatcher: the engine's no-arg one
-// through Event::SignalHook, its variadic FUN_FIRE_EVENT at its inner
-// get-context call (only reached when the event has a listener), and
+// through Event::SignalHook, its variadic FUN_FIRE_EVENT where Event::Dispatch
+// begins its walk (only reached when the event has a listener), and
 // Event::Custom's own.
 
 #include "profile/ScriptTime.h"
 
-#include "Common.h"
 #include "Game.h"
 #include "Offsets.h"
 #include "event/SignalHook.h"
@@ -78,12 +77,6 @@ bool OnNoArgSignal(int /*eventID*/) {
 
 const Event::SignalHook::AutoSubscribe _noArgSignal{&OnNoArgSignal};
 
-// Stands in for FUN_FIRE_EVENT's `call FUN_FRAMESCRIPT_GET_CONTEXT`.
-void *GetContextCounted() {
-    CountSignal();
-    return Game::Read<void *>(Offsets::VAR_LUA_STATE);
-}
-
 int __fastcall Script_GetScriptCPUUsage(void *L) {
     Game::Lua::PushNumber(L, Cpu::Ms(g_scriptTime));
     return 1;
@@ -114,12 +107,6 @@ const Game::Doc::Function kGetEventCPUUsage{
     "Returns the time event handlers have run and how many events fired.",
     kEventArgs, kEventRets, "ProfilingGlobals"};
 
-void PatchCode() {
-    Common::RedirectCall(Offsets::CALL_FIRE_EVENT_GET_CONTEXT,
-                         Offsets::FUN_FRAMESCRIPT_GET_CONTEXT,
-                         reinterpret_cast<const void *>(&GetContextCounted));
-}
-
 } // namespace
 
 void CountSignal() { ++g_signals; }
@@ -134,7 +121,6 @@ static void RegisterLuaFunctions() {
     // A new state starts from zero, as 3.3.5's FrameScript_Initialize does.
     Reset();
     g_starts.clear();
-    PatchCode();
     Game::Lua::RegisterGlobalFunction("GetScriptCPUUsage", &Script_GetScriptCPUUsage,
                                       &kGetScriptCPUUsage);
     Game::Lua::RegisterGlobalFunction("GetEventCPUUsage", &Script_GetEventCPUUsage,

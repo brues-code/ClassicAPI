@@ -11907,12 +11907,31 @@ enum Offsets {
     VAR_LUA_STATE = 0x00CEEF74,
     // `FrameScript_GetContext` — `mov eax,[VAR_LUA_STATE]; ret`.
     FUN_FRAMESCRIPT_GET_CONTEXT = 0x007040D0,
-    // FUN_FIRE_EVENT's `call FUN_FRAMESCRIPT_GET_CONTEXT` (E8, 5 bytes), right
-    // after its empty-listener early-out — once per signal that has a
-    // listener. ECX/EDX are dead across it (both reloaded after). Profile::
-    // ScriptTime counts signals here rather than MinHooking FUN_FIRE_EVENT,
-    // which nampower and SuperWoWhook also target (a co-hook there crashed).
+    // The two engine event walks, FUN_FIRE_EVENT (0x00703F50, variadic) and
+    // FUN_FIRE_EVENT_NO_ARGS (0x00703E50), each make three E8 calls that
+    // `Event::Dispatch` takes over (disassembled 2026-12-14). Everything between
+    // the first and the last runs only when the event has a listener, and no
+    // path leaves in between. FUN_FIRE_EVENT is not MinHooked: nampower and
+    // SuperWoWhook also target it (a co-hook there crashed).
+    //  - `call FUN_FRAMESCRIPT_GET_CONTEXT`, right after the empty-listener
+    //    early-out: the dispatch begins. EDI = the event's table entry
+    //    (base + id * EVENT_ENTRY_STRIDE); ECX/EDX are dead across it.
+    //  - the per-listener fire, after the walk has read the next node:
+    //    variadic `call FUN_FRAME_RUN_SCRIPT_WITH_CONTEXT(frame, frame + 0xC,
+    //    fmt, va)` (cdecl, caller pops); no-arg `call FUN_FRAME_FIRE_SCRIPT`
+    //    (`__thiscall(frame, frame + 0xC)`, `ret 4`).
+    //  - `call LUA_REF_UNREF` (`__fastcall(L, t, ref)`, `ret 4`), after `_G.event`
+    //    is put back: the dispatch ends.
     CALL_FIRE_EVENT_GET_CONTEXT = 0x00703F78,
+    CALL_FIRE_EVENT_RUN_LISTENER = 0x00704002,
+    CALL_FIRE_EVENT_UNREF = 0x00704047,
+    CALL_FIRE_EVENT_NO_ARGS_GET_CONTEXT = 0x00703E73,
+    CALL_FIRE_EVENT_NO_ARGS_RUN_LISTENER = 0x00703EFB,
+    CALL_FIRE_EVENT_NO_ARGS_UNREF = 0x00703F3D,
+    // FUN_SCRIPT_OBJECT_DESTRUCT's `call FUN_FRAME_UNREGISTER_ALL_EVENTS` (E8,
+    // ECX = the object), right after it resets the vtable to the base one: the
+    // destruction path, which cannot wait for a dispatch to end.
+    CALL_SCRIPT_OBJECT_DESTRUCT_UNREGISTER_ALL = 0x00701B6C,
 
     // zlib 1.2.2, statically linked into WoW.exe (version string at
     // `0x008745F0`, copyright banners at `0x00815528`/`0x00815608`).

@@ -16,6 +16,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "debug/Log.h"
+#include "event/Dispatch.h"
 #include "frame/ScriptArgs.h"
 #include "frame/UnitEvent.h"
 #include "profile/ScriptTime.h"
@@ -464,17 +465,22 @@ void FireValues(int slot, void *L, int firstArgIdx, int nargs) {
     if (L == nullptr || !HasListeners(slot))
         return;
     // 0x00703F50: run each listener's OnEvent slot (frame + 0xC), reading the
-    // next node before the call.
+    // next node before the call. Registration changes wait for the walk to end,
+    // so that node stays alive (Event::Dispatch).
     Dispatch(slot, L, [&](const char *name) {
         // A string arg1 meets RegisterUnitEvent filters, which the engine's
         // dispatches meet at the runner this walk never calls.
         const char *unit = nargs > 0 && Game::Lua::Type(L, firstArgIdx) == Game::Lua::TYPE_STRING
                                ? Game::Lua::ToString(L, firstArgIdx)
                                : nullptr;
+        Event::Dispatch::Begin(slot);
         ForEachListener(slot, [&](uint8_t *frame) {
+            if (Event::Dispatch::Skips(frame))
+                return;
             if (unit == nullptr || Frame::UnitEvent::Accepts(frame, name, unit))
                 RunOnEvent(L, frame, firstArgIdx, nargs);
         });
+        Event::Dispatch::End();
     });
 }
 

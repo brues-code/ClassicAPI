@@ -20,6 +20,7 @@
 #include "HookSecureFunc.h"
 #include "debug/Log.h"
 #include "event/Custom.h"
+#include "event/Dispatch.h"
 #include "frame/UnitEvent.h"
 #include "player/NameCache.h"
 
@@ -86,10 +87,14 @@ static void __stdcall LoadGlueScriptFunctions_h() {
 // frame, between LoadScriptFunctions and the table build — issue #134)
 // still sees glue's 26-entry table; `RetryClaims` refuses that table and
 // re-validates its cached slots against the live one on every call.
+//
+// A register for an event being dispatched waits for the dispatch to end
+// (Event::Dispatch).
 static void __fastcall FrameRegisterEvent_h(void *frame, void *edx,
                                             const char *eventName) {
     Event::Custom::RetryClaims();
-    FrameRegisterEvent_o(frame, edx, eventName);
+    if (!Event::Dispatch::DeferRegister(frame, eventName, FrameRegisterEvent_o))
+        FrameRegisterEvent_o(frame, edx, eventName);
     Frame::UnitEvent::OnPlainRegister(frame, eventName);
 }
 

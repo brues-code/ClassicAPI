@@ -76,9 +76,11 @@
 
 #include "UnitEvent.h"
 
+#include "Common.h"
 #include "Game.h"
 #include "Offsets.h"
 #include "baselib/Ascii.h"
+#include "event/Dispatch.h"
 #include "frame/RunnerHook.h"
 #include "totem/Tracker.h"
 #include "unit/RaidTarget.h"
@@ -323,6 +325,7 @@ bool RegisterUnitEvent(void *L, void *frame, char (&error)[Game::Lua::kClientErr
     }
 
     const uint32_t countBefore = EventCount(frame);
+    const uint32_t editsBefore = Event::Dispatch::Edits();
 
     // Chain membership is the engine's: (self, event) → Script_RegisterEvent.
     // Nothing about the event table is cached across this call — the
@@ -333,14 +336,18 @@ bool RegisterUnitEvent(void *L, void *frame, char (&error)[Game::Lua::kClientErr
     Game::Lua::CallScript(Offsets::FUN_SCRIPT_FRAME_REGISTEREVENT, L);
     g_inUnitRegister = false;
 
-    // Not on the frame's list after the engine's register: an unknown event.
+    // Not on the frame's list after the engine's register, nor waiting for the
+    // event's dispatch to end: an unknown event.
     const char *canonical = RegisteredName(frame, eventName);
+    if (canonical == nullptr)
+        canonical = Event::Dispatch::QueuedRegister(frame, eventName);
     if (canonical == nullptr) {
         FormatError(error, frame, "Attempt to register unknown event \"%s\"", eventName);
         return false;
     }
-    // The engine appends to the frame's list exactly when it joins a chain.
-    bool changed = EventCount(frame) != countBefore;
+    // The engine appends to the frame's list exactly when it joins a chain;
+    // during the event's dispatch the change is queued instead.
+    bool changed = EventCount(frame) != countBefore || Event::Dispatch::Edits() != editsBefore;
 
     Filter *existing = FindFilter(frame, eventName);
     if (units.empty()) {
@@ -473,10 +480,13 @@ bool OnRun(void *frame, uint32_t *slotPtr, const char *fmt, void *varargs) {
 using UnregisterEvent_t = void(__fastcall *)(void *frame, void *edx, const char *eventName);
 UnregisterEvent_t g_origUnregisterEvent = nullptr;
 
+// For an event being dispatched the node goes when the dispatch ends
+// (Event::Dispatch); the filter goes now, and the frame hears no more of it.
 void __fastcall UnregisterEvent_h(void *frame, void *edx, const char *eventName) {
     if (frame != nullptr && !g_filters.empty())
         EraseFilter(frame, eventName);
-    g_origUnregisterEvent(frame, edx, eventName);
+    if (!Event::Dispatch::DeferUnregister(frame, eventName, g_origUnregisterEvent))
+        g_origUnregisterEvent(frame, edx, eventName);
     if (frame != nullptr && eventName != nullptr)
         for (AutoUnregister *u = AutoUnregister::head; u != nullptr; u = u->next)
             u->fn(frame, eventName);
@@ -487,13 +497,23 @@ void __fastcall UnregisterEvent_h(void *frame, void *edx, const char *eventName)
 using UnregisterAll_t = void(__fastcall *)(void *frame, void *edx);
 UnregisterAll_t g_origUnregisterAll = nullptr;
 
-void __fastcall UnregisterAllEvents_h(void *frame, void *edx) {
+void UnregisterAll(void *frame, void *edx, bool deferrable) {
     if (frame != nullptr && !g_filters.empty())
         g_filters.erase(frame);
-    g_origUnregisterAll(frame, edx);
+    if (!deferrable || !Event::Dispatch::DeferUnregisterAll(frame, g_origUnregisterEvent))
+        g_origUnregisterAll(frame, edx);
     if (frame != nullptr)
         for (AutoUnregister *u = AutoUnregister::head; u != nullptr; u = u->next)
             u->fn(frame, nullptr);
+}
+
+void __fastcall UnregisterAllEvents_h(void *frame, void *edx) { UnregisterAll(frame, edx, true); }
+
+// The script object destructor's call (CALL_SCRIPT_OBJECT_DESTRUCT_UNREGISTER_ALL):
+// the object is going, so nothing waits for a dispatch.
+void __fastcall DestructUnregisterAll(void *frame, void *edx) {
+    Event::Dispatch::Forget(frame);
+    UnregisterAll(frame, edx, false);
 }
 
 // ---- registration -----------------------------------------------------------------
@@ -532,6 +552,17 @@ const Game::Doc::Method g_frameMethodDocs[] = {
     {"RegisterUnitEvent", &kRegisterUnitEvent},
     {"IsEventRegistered", &kIsEventRegistered},
 };
+
+// Both passes, as Event::Dispatch patches the walks from the glue screen on.
+// Idempotent.
+void PatchCode() {
+    Common::RedirectCall(Offsets::CALL_SCRIPT_OBJECT_DESTRUCT_UNREGISTER_ALL,
+                         Offsets::FUN_FRAME_UNREGISTER_ALL_EVENTS,
+                         reinterpret_cast<const void *>(&DestructUnregisterAll));
+}
+
+const Game::GlueModuleAutoRegister _gluePatch{&PatchCode};
+const Game::ModuleAutoRegister _patch{&PatchCode};
 
 void RegisterLuaFunctions() {
     Game::Lua::RegisterFrameMethods(
