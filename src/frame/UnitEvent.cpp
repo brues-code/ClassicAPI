@@ -336,11 +336,12 @@ bool RegisterUnitEvent(void *L, void *frame, char (&error)[Game::Lua::kClientErr
     Game::Lua::CallScript(Offsets::FUN_SCRIPT_FRAME_REGISTEREVENT, L);
     g_inUnitRegister = false;
 
-    // Not on the frame's list after the engine's register, nor waiting for the
-    // event's dispatch to end: an unknown event.
+    // Not on the frame's list after the engine's register, nor an event being
+    // dispatched (whose register was queued, or cancelled a queued
+    // unregister): an unknown event.
     const char *canonical = RegisteredName(frame, eventName);
     if (canonical == nullptr)
-        canonical = Event::Dispatch::QueuedRegister(frame, eventName);
+        canonical = Event::Dispatch::DispatchingName(eventName);
     if (canonical == nullptr) {
         FormatError(error, frame, "Attempt to register unknown event \"%s\"", eventName);
         return false;

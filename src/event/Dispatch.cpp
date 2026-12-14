@@ -271,6 +271,17 @@ void PatchCode() {
 const Game::GlueModuleAutoRegister _gluePatch{&PatchCode};
 const Game::ModuleAutoRegister _patch{&PatchCode};
 
+// No walk is running when the UI is torn down. A walk that a Lua error left
+// between its begin and its end (an error from a _G metamethod at its
+// `event` get/set) must not keep its event queuing for good.
+void PrepareForReload() {
+    g_active.clear();
+    g_stack.clear();
+}
+
+const Game::ReloadAutoRegister _reload{&PrepareForReload};
+const Game::GlueBootAutoRegister _glueBoot{&PrepareForReload};
+
 } // namespace
 
 void Begin(int eventId) {
@@ -340,14 +351,9 @@ void Forget(const void *frame) {
 
 uint32_t Edits() { return g_edits; }
 
-const char *QueuedRegister(const void *frame, const char *eventName) {
+const char *DispatchingName(const char *eventName) {
     const Active *a = FindByName(eventName);
-    if (a == nullptr)
-        return nullptr;
-    for (const Change &c : a->queue)
-        if (c.frame == frame && !c.unregister)
-            return EventName(a->id);
-    return nullptr;
+    return a != nullptr ? EventName(a->id) : nullptr;
 }
 
 } // namespace Event::Dispatch

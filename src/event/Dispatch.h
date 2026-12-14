@@ -68,8 +68,9 @@ void Forget(const void *frame);
 // tell whether its register changed anything.
 uint32_t Edits();
 
-// The event table's name of `eventName` when `frame` has a register queued for
-// it, else null.
-const char *QueuedRegister(const void *frame, const char *eventName);
+// The event table's name of `eventName` while that event is being dispatched,
+// else null. A register for it was then queued, or cancelled a queued
+// unregister (which can leave the frame off the event, as in 3.80.2).
+const char *DispatchingName(const char *eventName);
 
 } // namespace Event::Dispatch
