@@ -18,6 +18,8 @@
 #include "model/Teardown.h"
 #include <cmath>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 // Offsets.h declares these three identifiers in global scope.
 #define D3DTOP_SELECTARG1 SDK_SELECTARG1
 #define D3DTOP_SELECTARG2 SDK_SELECTARG2
@@ -32,18 +34,18 @@ namespace {
 // Frame methods and teardown receive a pane, but the renderer receives its
 // private M2 scene. Keep both lookups independent of the number of portraits.
 std::unordered_map<void *, void *> scenesByPane;
-std::unordered_map<void *, int> statusByScene;
+std::unordered_set<void *> clippedScenes;
 
 void Forget(void *pane) {
     auto it = scenesByPane.find(pane);
     if (it == scenesByPane.end())
         return;
-    statusByScene.erase(it->second);
+    clippedScenes.erase(it->second);
     scenesByPane.erase(it);
 }
 
 bool RegisterScene(void *pane, void *scene) {
-    if (!scene || !statusByScene.try_emplace(scene, 0).second)
+    if (!scene || !clippedScenes.insert(scene).second)
         return false;
     scenesByPane.emplace(pane, scene);
     return true;
@@ -60,42 +62,48 @@ IDirect3DDevice9 *Device() {
     return Game::Read<IDirect3DDevice9 *>(dev, Offsets::OFF_GXDEVD3D_DEVICE9);
 }
 
-// Clear depth only, at the near plane outside a pixel-centred circle.
-// No state changes, render targets, resources or scene copies.
-int Clip() {
+// Clears depth to the near plane outside the ellipse inscribed in the live
+// viewport, so depth-tested geometry there fails. No state changes, render
+// targets, resources or scene copies.
+//
+// The viewport, not the frame's rect, is the right box. SimpleModelDraw
+// (0x76D240) clamps the rect to the screen for the viewport but builds the
+// projection over the unclamped rect, so a portrait partly off the screen is
+// squashed into the visible strip, not cropped. The ellipse in the viewport
+// is the circle squashed the same way; a square portrait on screen gets a
+// circle.
+void Clip() {
     auto dev = Device();
     if (!dev)
-        return -1;
+        return;
     D3DVIEWPORT9 v{};
-    if (FAILED(dev->GetViewport(&v)))
-        return -2;
-    const int w = int(v.Width), h = int(v.Height);
-    if (w < 8 || h < 8 || w > 256 || h > 256 || std::abs(w - h) > 2)
-        return -3;
-    const int x = int(v.X), y = int(v.Y);
-    D3DRECT rects[512];
+    if (FAILED(dev->GetViewport(&v)) || v.Width == 0 || v.Height == 0)
+        return;
+    const int x = int(v.X), y = int(v.Y), w = int(v.Width), h = int(v.Height);
+    // Two spans per row at most. The viewport grows with the resolution and
+    // UI scale, so the list is sized from it, not from a fixed bound.
+    static std::vector<D3DRECT> rects;
+    rects.resize(2 * size_t(h));
     DWORD count = 0;
-    const double r = 0.5 * (w < h ? w : h);
+    const double rx = 0.5 * w, ry = 0.5 * h;
     for (int i = 0; i < h; ++i) {
-        const double dy = i + 0.5 - h * 0.5;
-        const double d = r * r - dy * dy;
-        const int n = int(std::ceil(0.5 * w - (d > 0 ? std::sqrt(d) : 0) - 0.5));
+        const double t = (i + 0.5 - ry) / ry;
+        const double half = t * t < 1.0 ? rx * std::sqrt(1.0 - t * t) : 0.0;
+        const int n = int(std::ceil(rx - half - 0.5));
         if (n <= 0)
             continue;
         rects[count++] = {x, y + i, x + n, y + i + 1};
         rects[count++] = {x + w - n, y + i, x + w, y + i + 1};
     }
-    return count && SUCCEEDED(dev->Clear(count, rects, D3DCLEAR_ZBUFFER, 0, 0.0f, 0)) ? 1 : -4;
+    if (count)
+        dev->Clear(count, rects.data(), D3DCLEAR_ZBUFFER, 0, 0.0f, 0);
 }
 
 using DrawFn = void(__thiscall *)(void *, uint32_t);
 DrawFn original = nullptr;
 void __fastcall Draw(void *scene, void *, uint32_t pass) {
-    if (pass == 0 && !statusByScene.empty()) {
-        auto it = statusByScene.find(scene);
-        if (it != statusByScene.end())
-            it->second = Clip();
-    }
+    if (pass == 0 && !clippedScenes.empty() && clippedScenes.count(scene))
+        Clip();
     original(scene, pass);
 }
 const Game::HookAutoRegister drawHook{Offsets::FUN_M2SCENE_DRAW, reinterpret_cast<void *>(&Draw),
@@ -106,36 +114,24 @@ int __fastcall Enable(void *L) {
     if (!pane)
         return 0;
     Forget(pane);
-    const bool active = Game::Lua::ToBoolean(L, 2) && Device() && original &&
+    // Only the device kind gates registration: a lost device (alt-tabbed full
+    // screen) comes back, and each draw checks it again (Clip).
+    const bool active = Game::Lua::ToBoolean(L, 2) && Gx::IsD3d() && original &&
                         RegisterScene(pane, Pane::Scene(pane));
     Game::Lua::PushBool(L, active);
     return 1;
 }
 
-int __fastcall Status(void *L) {
-    auto it = scenesByPane.find(Game::Lua::ResolveModel(L));
-    if (it == scenesByPane.end())
-        return 0;
-    auto status = statusByScene.find(it->second);
-    if (status == statusByScene.end())
-        return 0;
-    Game::Lua::PushNumber(L, status->second);
-    return 1;
-}
-
-const Game::Lua::FrameMethodEntry methods[] = {{"SetPortraitClip", &Enable},
-                                               {"GetPortraitClipStatus", &Status}};
+const Game::Lua::FrameMethodEntry methods[] = {{"SetPortraitClip", &Enable}};
 const Game::Doc::Field args[] = {Game::Doc::Req("enabled", "bool")};
 const Game::Doc::Field enabled[] = {Game::Doc::Req("active", "bool")};
-const Game::Doc::Field result[] = {Game::Doc::Req("status", "number")};
-const Game::Doc::Function setDoc{"Enable experimental circular portrait depth clipping.", args,
-                                 enabled};
-const Game::Doc::Function getDoc{"Return the last depth clip result.", {}, result};
-const Game::Doc::Method docs[] = {{"SetPortraitClip", &setDoc}, {"GetPortraitClipStatus", &getDoc}};
-void Register() {
+const Game::Doc::Function setDoc{"Turns circular clipping of the portrait on or off.", args, enabled,
+                                 nullptr, true};
+const Game::Doc::Method docs[] = {{"SetPortraitClip", &setDoc}};
+void RegisterLuaFunctions() {
     Game::Lua::RegisterFrameMethods(reinterpret_cast<void *>(Offsets::VAR_MODEL_METHOD_REGISTRY),
                                     methods, docs);
 }
-const Game::ModuleAutoRegister reg{&Register};
+const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 } // namespace
 } // namespace Model::PortraitClip

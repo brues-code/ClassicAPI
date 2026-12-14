@@ -104,34 +104,20 @@ p:SetPortraitZoom(1)
 
 ## `model:SetPortraitClip(enabled)`
 
-Enable circular depth clipping on a square 3D portrait after binding its unit.
-Returns true when registered. Pass false to release the registration. Disabling
-returns false. Reapply after changing the unit. Destroying the frame releases
-the registration automatically.
+Clips the 3D portrait to a circle. Pass true to turn clipping on and false to
+turn it off. Returns true when clipping is on, and false when it is off or the
+client cannot clip. The setting stays when the model or unit changes.
+Destroying the frame turns it off.
 
-This ClassicAPI extension requires Direct3D 9. The viewport
-must be 8 to 256 pixels on each side, with at most two pixels difference
-between width and height. Only geometry that respects depth testing is clipped.
+The circle fills the frame. On a frame that is not square, the circle becomes
+an ellipse. Clipping needs the Direct3D 9 renderer; with OpenGL the call
+returns false. Some effects can show outside the circle.
 
 ```lua
 if model.SetPortraitClip and model:SetPortraitClip(true) then
-    -- Inspect model:GetPortraitClipStatus() after the next draw.
+    -- The portrait is now round.
 end
 ```
-
-## `model:GetPortraitClipStatus()`
-
-Returns no value for an unregistered frame. Otherwise returns the most recent
-draw result. A successful depth clear does not guarantee every effect was clipped.
-
-| Result | Meaning |
-| --- | --- |
-| 0 | Waiting for the first draw |
-| 1 | Depth clear accepted |
-| -1 | Device unavailable |
-| -2 | Viewport query failed |
-| -3 | Unsupported viewport size |
-| -4 | Depth clear failed |
 
 ## `model:SetCamDistanceScale(scale)`
 

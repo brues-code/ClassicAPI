@@ -986,7 +986,6 @@ build instructions.
   - [`model:SetItem(itemID [, appearanceModID, itemVisualID])`](Model.md#modelsetitemitemid--appearancemodid-itemvisualid)
   - [`model:SetPortraitZoom(zoom)`](Model.md#modelsetportraitzoomzoom)
   - [`model:SetPortraitClip(enabled)`](Model.md#modelsetportraitclipenabled)
-  - [`model:GetPortraitClipStatus()`](Model.md#modelgetportraitclipstatus)
   - [`model:SetCamDistanceScale(scale)`](Model.md#modelsetcamdistancescalescale)
   - [`model:RefreshCamera()`](Model.md#modelrefreshcamera)
   - [`model:SetRotation(rotation [, animate])`](Model.md#modelsetrotationrotation--animate)
