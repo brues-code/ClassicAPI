@@ -28,6 +28,15 @@
 // next node: queuing is what keeps that node alive. The queue is applied through
 // the engine's own RegisterEvent / UnregisterEvent (the hooks' trampolines).
 //
+// 3.80.2 keeps RegisterAllEvents frames on one separate list that every fire
+// function walks after the event's own list, with its own queue installed only
+// for that walk. So RegisterAllEvents in a handler of the event's own list adds
+// the frame at once: it hears the rest of the dispatch, and a remove queued on
+// the event's list by an earlier UnregisterAllEvents no longer matters. 1.12
+// puts such a frame on every event's chain instead (FUN_FRAME_REGISTER_ALL_EVENTS
+// skips a chain that already holds it), so RegisterAllEvents runs the engine's
+// at once and then cancels the frame's queued removes: the same outcome.
+//
 // Where we differ: the destruction path (FUN_SCRIPT_OBJECT_DESTRUCT) cannot wait,
 // so it unregisters at once, as stock 1.12 does, and drops the object's queued
 // changes. 1.12 only destroys script objects when the UI is torn down.
@@ -132,6 +141,24 @@ void EndDispatch() {
 }
 
 bool SkipsListener(const void *frame) { return Skips(frame); }
+
+// Stands in for Script_RegisterAllEvents' call. Appending never frees a node a
+// walk holds, so the engine's runs now; the frame then stays on the events
+// being dispatched (Queue keeps at most one change per frame).
+void __fastcall RegisterAllEvents(void *frame) {
+    reinterpret_cast<void(__fastcall *)(void *)>(Offsets::FUN_FRAME_REGISTER_ALL_EVENTS)(frame);
+    if (frame == nullptr)
+        return;
+    for (Active &a : g_active)
+        for (size_t i = 0; i < a.queue.size(); ++i)
+            if (a.queue[i].frame == frame) {
+                if (a.queue[i].unregister) {
+                    a.queue[i] = a.queue.back();
+                    a.queue.pop_back();
+                }
+                break;
+            }
+}
 
 // ---- the engine's walks ------------------------------------------------------
 
@@ -250,7 +277,8 @@ bool CallsEither(uintptr_t site, uintptr_t engine, const void *ours) {
 }
 
 // All three sites of a walk, or none: a begin without its end would leave the
-// event's queue open for good. Idempotent.
+// event's queue open for good. RegisterAllEvents' site stands alone: nothing is
+// queued while no walk is patched. Idempotent.
 void PatchCode() {
     const void *end = reinterpret_cast<const void *>(&EndThunk);
     for (const Walk &w : kWalks) {
@@ -266,6 +294,9 @@ void PatchCode() {
         Common::RedirectCall(w.run, w.runTarget, w.runThunk);
         Common::RedirectCall(w.end, Offsets::LUA_REF_UNREF, end);
     }
+    Common::RedirectCall(Offsets::CALL_SCRIPT_REGISTER_ALL_EVENTS,
+                         Offsets::FUN_FRAME_REGISTER_ALL_EVENTS,
+                         reinterpret_cast<const void *>(&RegisterAllEvents));
 }
 
 const Game::GlueModuleAutoRegister _gluePatch{&PatchCode};

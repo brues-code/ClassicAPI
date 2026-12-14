@@ -11932,6 +11932,10 @@ enum Offsets {
     // ECX = the object), right after it resets the vtable to the base one: the
     // destruction path, which cannot wait for a dispatch to end.
     CALL_SCRIPT_OBJECT_DESTRUCT_UNREGISTER_ALL = 0x00701B6C,
+    // Script_RegisterAllEvents' (0x00774C20) live `call
+    // FUN_FRAME_REGISTER_ALL_EVENTS` (`mov ecx, edi; E8`). Its three other calls
+    // (0x00774C61/0x00774CA6/0x00774CCD) pass 0 after luaL_error and never run.
+    CALL_SCRIPT_REGISTER_ALL_EVENTS = 0x00774CDA,
 
     // zlib 1.2.2, statically linked into WoW.exe (version string at
     // `0x008745F0`, copyright banners at `0x00815528`/`0x00815608`).
@@ -12067,6 +12071,11 @@ enum Offsets {
     // destructor FUN_00701B40 — so a hook here also sees frame destruction.
     // `Frame::UnitEvent` co-hooks it to drop all of the frame's unit filters.
     FUN_FRAME_UNREGISTER_ALL_EVENTS = 0x007024F0,
+    // `Frame::RegisterAllEvents` — `__fastcall(frame)`. Appends a listener node
+    // to every event chain that does not already hold the frame (a chain that
+    // does is skipped), and the event's index to the frame's list. Sole live
+    // caller: Script_RegisterAllEvents (CALL_SCRIPT_REGISTER_ALL_EVENTS).
+    FUN_FRAME_REGISTER_ALL_EVENTS = 0x007023E0,
 
     // `RebuildEventTable` — the engine's bulk event-table population
     // routine. `__fastcall(const char **names, int count) -> void`

@@ -29,7 +29,9 @@
 //     the outermost dispatch of that event ends;
 //   - a frame with a queued unregister is skipped for the rest of the dispatch,
 //     and a frame with a queued register is not on the chain yet, so it does not
-//     hear it.
+//     hear it;
+//   - RegisterAllEvents adds at once and cancels the frame's queued
+//     unregisters, as 3.80.2's separate all-events list behaves.
 //
 // The engine's two walks are bracketed by call-site redirects; Event::Custom's
 // walk calls Begin / End / Skips itself.
