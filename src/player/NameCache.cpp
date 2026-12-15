@@ -158,7 +158,7 @@ bool g_exitSaveRegistered = false;
 // "logon.turtle-wow.org") — the unambiguous server identity. Unlike the
 // friendly realm name it can't collide across unrelated private servers,
 // so it's part of the shared cache's file name. Mirrors
-// `Security::CredStore`'s realm scoping.
+// `Login::Vault`'s realm scoping.
 const char *ReadRealmList() {
     using GetRealmList_t = const char *(__fastcall *)(int forceRefresh);
     return reinterpret_cast<GetRealmList_t>(

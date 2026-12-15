@@ -70,7 +70,7 @@ void __fastcall Rebuild_h(void *editBox) {
     const void *fontString = Game::Read<void *>(editBox, Offsets::OFF_EDITBOX_FONTSTRING);
     const uint32_t decoderFlags = fontString != nullptr ? DecoderEscapeFlags(fontString) : 0;
     uint32_t *table = Game::Read<uint32_t *>(editBox, Offsets::OFF_EDITBOX_CHAR_CLASS);
-    const uint32_t size = Game::Read<uint32_t>(editBox, Offsets::OFF_EDITBOX_CHAR_CLASS_SIZE);
+    const uint32_t size = Game::Read<uint32_t>(editBox, Offsets::OFF_EDITBOX_TEXT_CAPACITY);
     std::memset(table, 0, size * sizeof(uint32_t));
     const char *text = Game::Read<const char *>(editBox, Offsets::OFF_EDITBOX_TEXT);
     uint32_t link = 0;

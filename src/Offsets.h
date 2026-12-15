@@ -15867,12 +15867,9 @@ enum Offsets {
     // friendly name but never the same realmlist address.
     FUN_CVAR_REALM_LIST = 0x005AB680,
 
-    // Engine login entry — the C function `Script_DefaultServerLogin`
-    // (the glue Lua binding at `0x0046D160`) tail-calls into here with
-    // the account/password as raw C strings. We invoke it directly from
-    // C++ when dispatching a saved-credential login, bypassing the
-    // round-trip through Lua so the plaintext never crosses the
-    // Lua boundary on the way out.
+    // CGlueMgr::DefaultServerLogin — what `Script_DefaultServerLogin`
+    // (`0x0046D160`) calls with its two Lua strings. `C_Login.Login` and
+    // `C_Login.CachedLogin` call it directly.
     //
     //   __fastcall void(ecx = const char *account, edx = char *password)
     //
@@ -15882,19 +15879,52 @@ enum Offsets {
     //      VAR_GLUE_LOGIN_INPROGRESS (must be zero). All set up by the
     //      normal glue boot flow; a call made while the AccountLogin
     //      screen is showing is safe, an off-screen call silently no-ops.
-    //   2. Copies the account into a 0x40-byte buffer at `0x00B41DB0`
+    //   2. An empty account or password opens OKAY with LOGIN_ENTER_NAME /
+    //      LOGIN_ENTER_PASSWORD and returns.
+    //   3. Copies the account into a 0x40-byte buffer at `0x00B41DB0`
     //      and uppercases it in place.
-    //   3. Fires the "connecting" status event.
-    //   4. Hands the (uppercased account, password) pair to the SRP
-    //      initiator at `FUN_005AB4B0`.
-    //   5. **Zeros the caller's password buffer in place** via an
-    //      unrolled `REP STOSD` loop counting strlen bytes — so the
-    //      decrypted-on-stack buffer we feed in gets scrubbed for free
-    //      after the SRP step consumes it.
-    //   6. Calls into the AddOn-registry init (`FUN_0051C740`) with the
-    //      uppercased account name. Same call documented in CLAUDE.md
-    //      under "AddOn registry & hot-reload".
+    //   4. Hands the (uppercased account, password) pair to
+    //      ClientServices::Logon (`0x005AB4B0`), which keeps an SStrDupA copy
+    //      of the password in the login session (+0x50) for every logon
+    //      challenge of that session (SetAccountAndPassword `0x005B30B0`).
+    //   5. **Zeros the caller's password buffer in place** (strlen bytes).
+    //   6. Calls the AddOn-registry init (`FUN_0051C740`) with the account.
     FUN_GLUE_LOGIN_ATTEMPT = 0x0046AFB0,
+
+    // Srp6SetCredentials — `int __thiscall(srp, const char *account, const
+    // char *password)`, `ret 8`. Stores SHA1(account) at +0x5C and
+    // SHA1(account ":" password) at OFF_SRP6_CREDENTIAL_HASH, and starts the
+    // server-proof hash at +0x84 from nothing; returns -1 for a null string,
+    // else 0. Every later SRP6 step (x = H(salt ‖ +0x70)) reads the hash, never
+    // the password. Its one caller, ClientLink::SendLogonChallenge
+    // (`0x005BB5A5`), passes `this + 0x84` and upper-cased copies of both
+    // strings, and zeroes its password copy after the send. A reconnect
+    // (`0x005BB6D0`) uses the kept session key and does not call it. The
+    // logon link's connect and receive handlers run on Net worker threads
+    // (benilla-re net/threads), so this can too.
+    // Verified in Ghidra (Octo WoW.exe) and benilla-re net/login#srp6-client.
+    FUN_SRP6_SET_CREDENTIALS = 0x005D3590,
+    OFF_SRP6_CREDENTIAL_HASH = 0x70,
+    SRP6_CREDENTIAL_HASH_SIZE = 20,
+
+    // BeginWorldConnect — `void __cdecl()`. Enters glue state 2 and starts
+    // ClientConnection::Connect (`0x005AAB20`) when the glue state is 0. Its
+    // one caller is CGlueMgr::Idle's logon arm (`0x0046BA93`, main thread):
+    // the logon listener's report of LOGIN_STATE_AUTHENTICATED (state 4) sets
+    // the latch 0x00B41E18 from a Net worker thread (ReceiveLogonState
+    // `0x0046B0F0`), and the next Idle clears the glue state and the latch and
+    // calls this. So it runs once per authenticated logon, on the main thread.
+    // benilla-re glue/connect#launch-auto-connect, glue/flow#logon-arm.
+    FUN_GLUE_BEGIN_WORLD_CONNECT = 0x0046B1F0,
+    // s_accountName, char[64]: the upper-cased account of the last login,
+    // written by FUN_GLUE_LOGIN_ATTEMPT (SStrCopy 0x40 + SStrUpper). benilla-re
+    // glue/flow#login-entry.
+    VAR_GLUE_ACCOUNT_NAME = 0x00B41DB0,
+
+    // SStrUpper — `void __stdcall(char *text)`, the C runtime's _strupr in
+    // place. What SendLogonChallenge and CGlueMgr::DefaultServerLogin
+    // upper-case the account with. benilla-re net/login#logon-challenge.
+    FUN_SSTR_UPPER = 0x0064B460,
 
     // Glue-state readiness flags read by `FUN_GLUE_LOGIN_ATTEMPT`'s
     // prologue. Names reflect the gate-condition logic, not anything
@@ -18951,11 +18981,15 @@ enum Offsets {
     // return addresses, the calls 4.3.4 makes with `script` = 1.
     FUN_EDITBOX_REBUILD_CHAR_CLASS = 0x0077BA90,
     CALL_EDITBOX_INSERT_REBUILD_CHAR_CLASS = 0x0077C022,
-    // What the rebuild reads: the text (+0x32C), the class table's size in
-    // dwords (+0x344, zeroed first) and OFF_EDITBOX_CHAR_CLASS. It walks the
-    // text with FUN_TEXT_TOKENIZER and a decoder flag word of 0 (0x0077BAD9).
+    // What the rebuild reads: the text (+0x32C), the capacity (+0x344, the
+    // class table zeroed first over that many dwords) and
+    // OFF_EDITBOX_CHAR_CLASS. It walks the text with FUN_TEXT_TOKENIZER and a
+    // decoder flag word of 0 (0x0077BAD9).
     OFF_EDITBOX_TEXT = 0x32C,
-    OFF_EDITBOX_CHAR_CLASS_SIZE = 0x344,
+    // The capacity of both buffers: OFF_EDITBOX_TEXT holds this many bytes and
+    // OFF_EDITBOX_CHAR_CLASS this many dwords. ReserveText (0x0077BD90) grows
+    // it to length + 1 rounded up to 32 and SMemReAllocs both.
+    OFF_EDITBOX_TEXT_CAPACITY = 0x344,
     // The box's own font string - SetMultiLine (0x0077A5C3) sets flag 0x4000
     // (no |n) in its OFF_FONTSTRING_FLAGS for a single-line box, clears it
     // for a multi-line one.

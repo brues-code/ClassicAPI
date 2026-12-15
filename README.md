@@ -172,11 +172,11 @@ the glue state because GlueXML had no way to reach them otherwise.
 
 | Group | Calls |
 |-------|-------|
-| [Account](docs/api/Account.md) | `SaveAccount`, `DeleteAccount`, `GetSavedAccounts`, `LoginWithSavedAccount` (passwords encrypted in Windows Credential Manager, scoped per realmlist; plaintext never returned to Lua) |
 | [CharacterList](docs/api/CharacterList.md) | `SaveCharacterOrder` (persists to `WTF\Account\...\character-list-order.txt`; the list loads in the saved order) |
 | CVar | `GetCVar`, `SetCVar`, `RegisterCVar`, `GetCVarDefault`, `C_CVar.GetCVarBool`, `C_CVar.SetTempCVar`, `C_CVar.RemoveTempCVar` (storage is process-global — writes from glue are visible in-world and vice versa) |
 | [Glue](docs/api/Glue.md) | `C_Glue.IsFirstLoadThisSession`, `C_Glue.IsOnGlueScreen` |
 | [Input](docs/api/Input.md#getcursordelta) | `GetCursorDelta` |
+| [Login](docs/api/Login.md) | `C_Login.Login`, `C_Login.CachedLogin`, `C_Login.GetCachedCredentials`, `C_Login.GetLastLoginTime`, `C_Login.DeleteCachedCredentials` |
 | Script | `RunScript` (compile and run a Lua chunk in the glue state's globals — useful for slash-command-style helpers in GlueXML) |
 | State | `IsLoggedIn` |
 
