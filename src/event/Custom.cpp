@@ -436,8 +436,9 @@ template <class Walk> void Dispatch(int slot, void *L, Walk walk) {
         return;
     const char *name =
         Game::Read<const char *>(base + slot * Offsets::EVENT_ENTRY_STRIDE, Offsets::OFF_EVENT_ENTRY_NAME);
-    if (name == nullptr || CheckStack(L, 4) == 0)
+    if (name == nullptr)
         return;
+    GrowStack(L, 4);
     const int top = GetTop(L);
     PushString(L, "event");
     RawGet(L, GLOBALS_INDEX); // [.. oldEvent]

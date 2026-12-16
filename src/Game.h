@@ -471,6 +471,15 @@ extern const luaL_setn_t SetN;
 extern const luaL_ref_t Ref;
 extern const luaL_unref_t Unref;
 extern const lua_checkstack_t CheckStack;
+
+// Room for `n` more stack values, grown as the VM grows it: lua_checkstack's
+// body without its LUA_MAXCSTACK (2048) refusal. CheckStack caps a Lua C
+// function's own pushes; code the engine runs outside any Lua call (event
+// fires, script runners, ticks) sits on the base frame, where `top - base`
+// also counts every value anything else left there, so the cap can refuse a
+// handful of slots for the rest of the session. The engine's own runners and
+// dispatchers never ask; use this there, CheckStack in Script_ functions.
+void GrowStack(void *L, int n);
 extern const lua_concat_t Concat;
 extern const lua_newuserdata_t NewUserdata;
 extern const lua_touserdata_t ToUserdata;

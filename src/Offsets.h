@@ -11811,6 +11811,18 @@ enum Offsets {
     // number of results (e.g. `strsplit`) — pushing past the ~20-slot
     // C-call guarantee without growing corrupts the stack.
     LUA_CHECK_STACK = 0x006F2F30,
+    // `luaD_growstack(L, n)` — `void __fastcall(L /*ecx*/, n /*edx*/)`, no
+    // stack args: reallocs the stack to 2*stacksize, or stacksize+n+5 when n
+    // is larger. No limit — luaD_precall, the hook call, luaO_pushvfstring and
+    // luaA_pushobject all grow through it; only lua_checkstack (above) adds the
+    // 2048 cap before calling it at 0x006F2F60. Disassembled 0x006F5F60.
+    FUN_LUAD_GROWSTACK = 0x006F5F60,
+    // lua_State.ci (current CallInfo) and stack_last, and CallInfo.top: what
+    // lua_checkstack reads past its cap — grow when `stack_last - top <=
+    // n*16`, then raise `ci->top` to `top + n*16` (0x006F2F50..0x006F2F75).
+    OFF_LUA_STATE_CI = 0x14,
+    OFF_LUA_STATE_STACK_LAST = 0x18,
+    OFF_LUA_CALLINFO_TOP = 0x04,
     // `lua_concat(L, n)` — `void __fastcall(L /*ecx*/, n /*edx*/)`. Pops the
     // top `n` values and pushes their concatenation: n >= 2 runs
     // `luaV_concat(L, n, top-1)` (the `..` operator, so numbers convert and

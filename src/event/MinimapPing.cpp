@@ -38,8 +38,9 @@ void __cdecl FirePing(int eventID, const char *format, const char *token, double
     if (!Event::Callback::HasCallbacks(Event::Callback::MINIMAP_PING))
         return;
     void *L = Game::Lua::State();
-    if (L == nullptr || Game::Lua::CheckStack(L, 3) == 0)
+    if (L == nullptr)
         return;
+    Game::Lua::GrowStack(L, 3);
     const int top = Game::Lua::GetTop(L);
     Game::Lua::PushString(L, token);
     Game::Lua::PushNumber(L, x);

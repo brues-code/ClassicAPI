@@ -300,6 +300,18 @@ int FrameScriptTypeId(uintptr_t typeIdVar) {
     return typeId;
 }
 
+void GrowStack(void *L, int n) {
+    // lua_checkstack 0x006F2F50..0x006F2F75, past the cap test.
+    using GrowStack_t = void(__fastcall *)(void *L, int n);
+    const int bytes = n * Offsets::SIZEOF_LUA_TVALUE;
+    if (Read<intptr_t>(L, Offsets::OFF_LUA_STATE_STACK_LAST) - Read<intptr_t>(L, Offsets::OFF_LUA_STATE_TOP) <= bytes)
+        reinterpret_cast<GrowStack_t>(Offsets::FUN_LUAD_GROWSTACK)(L, n);
+    const uintptr_t need = Read<uintptr_t>(L, Offsets::OFF_LUA_STATE_TOP) + bytes;
+    auto *ci = Read<uint8_t *>(L, Offsets::OFF_LUA_STATE_CI);
+    if (Read<uintptr_t>(ci, Offsets::OFF_LUA_CALLINFO_TOP) < need)
+        Game::Ref<uintptr_t>(ci, Offsets::OFF_LUA_CALLINFO_TOP) = need;
+}
+
 int PushErrorHandler(void *L) {
     const int ref = Read<int>(static_cast<uintptr_t>(Offsets::VAR_FRAMESCRIPT_ERROR_HANDLER_REF));
     if (ref <= 0)

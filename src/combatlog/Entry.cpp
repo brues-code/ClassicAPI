@@ -493,8 +493,9 @@ void Send(const Entry &e) {
     if (!toFiltered && !toUnfiltered)
         return;
     void *L = Game::Lua::State();
-    if (L == nullptr || Game::Lua::CheckStack(L, MAX_EVENT_VALUES) == 0)
+    if (L == nullptr)
         return;
+    Game::Lua::GrowStack(L, MAX_EVENT_VALUES);
     const int top = Game::Lua::GetTop(L);
     const int count = Push(L, e);
     const Entry *outer = g_sending; // a handler's own action can log again

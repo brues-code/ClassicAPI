@@ -367,8 +367,9 @@ void Deliver(int slot, uint64_t guid, Push push, void *ctx) {
         if (l.slot == slot)
             frames.push_back(l.frame);
     void *L = Game::Lua::State();
-    if (frames.empty() || L == nullptr || Game::Lua::CheckStack(L, 16) == 0)
+    if (frames.empty() || L == nullptr)
         return;
+    Game::Lua::GrowStack(L, 16);
     const int top = Game::Lua::GetTop(L);
     char buf[Guid::STRING_SIZE];
     Game::Lua::PushString(L, Guid::FormatAsString(guid, buf, sizeof buf));

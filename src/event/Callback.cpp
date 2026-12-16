@@ -467,8 +467,7 @@ void Fire(Id id, void *L, int firstArg, int nargs, const char *unit) {
     Registry &r = g_registries[id];
     if (L == nullptr || r.entries.empty())
         return;
-    if (Game::Lua::CheckStack(L, nargs + 4) == 0)
-        return;
+    Game::Lua::GrowStack(L, nargs + 4);
     ++r.depth;
     RunPass(L, r, nullptr, firstArg, nargs);
     if (unit != nullptr)

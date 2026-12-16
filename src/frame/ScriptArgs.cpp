@@ -117,9 +117,9 @@ bool IsOnEvent(int handlerRef, void *frame) {
 // pops it. Every run between them is stack-balanced.
 int SaveEvent(void *L, int handlerRef, void *frame) {
     using namespace Game::Lua;
-    if (!g_enabled || L == nullptr || !IsOnEvent(handlerRef, frame) ||
-        CheckStack(L, 2) == 0)
+    if (!g_enabled || L == nullptr || !IsOnEvent(handlerRef, frame))
         return 0;
+    GrowStack(L, 2);
     PushString(L, "event");
     RawGet(L, GLOBALS_INDEX);
     return GetTop(L);
@@ -146,7 +146,7 @@ void RestoreEvent(void *L, int saved) {
 // any push before the protected call longjmps — and out-of-memory, the one
 // failure that actually fires here, does exactly that. Stack slots need no
 // cleanup: an unwinding error resets `L->top` past them for free. The cost is
-// a deeper stack (up to ~2*N slots live at once), so we CheckStack up front.
+// a deeper stack (up to ~2*N slots live at once), so we grow it up front.
 //
 // `positional` false sets the globals but calls the handler with no
 // arguments — the vanilla shape, while the switch is off. A non-null
@@ -154,8 +154,7 @@ void RestoreEvent(void *L, int saved) {
 void RunCore(void *L, int handlerRef, void *frame, int firstArgIdx, int n, bool positional, bool *returnedTrue) {
     using namespace Game::Lua;
     // Headroom for the saved-old block plus the transient set/call pushes.
-    if (CheckStack(L, 2 * n + 16) == 0)
-        return;
+    GrowStack(L, 2 * n + 16);
 
     // When so, `event` (a global the dispatcher has set) is prepended as the
     // first positional to mirror retail's (self, event, arg1..argN).
@@ -239,17 +238,14 @@ bool FindTrailing(int handlerRef, void *frame, bool *value) {
 //   Closure:   isC byte @ +0x06; union member (C func / Proto) @ +0x0C
 //   CClosure:  C function @ +0x0C (same union slot); upvalue[i] (TValue) @
 //              +0x10 + i*0x10 — lua_pushcclosure (0x006F3920) copies them there
-// Single-use here, so kept local (like the lua_State field offsets elsewhere).
-// The Proto fields this reads (numparams @ +0x45, is_vararg @ +0x46) are shared
-// with LuaSyntax::Upvalues and live in Offsets.h as OFF_LUA_PROTO_*.
-constexpr uintptr_t OFF_LUASTATE_TOP = 0x08;
+// The fields only this reads are kept local; lua_State.top, the isC byte, the
+// TValue size and the Proto fields (numparams @ +0x45, is_vararg @ +0x46) are
+// shared and live in Offsets.h.
 constexpr uintptr_t OFF_TVALUE_GC = 0x08;
-constexpr uintptr_t OFF_CLOSURE_ISC = 0x06;
 constexpr uintptr_t OFF_LCLOSURE_PROTO = 0x0C;
 constexpr uintptr_t OFF_CCLOSURE_FN = 0x0C;
 constexpr uintptr_t OFF_CCLOSURE_UPVALUES = 0x10;
 constexpr int kLuaTFunction = 6;
-constexpr uintptr_t kTValueSize = 0x10;
 
 // A HookScript chain nests one wrapper per hook. Past this depth, answer
 // "yes": positional args are harmless to a handler that ignores them, so
@@ -274,7 +270,7 @@ bool FunctionWantsArgs(const void *tv, int depth) {
         reinterpret_cast<const void *>(Game::Read<uintptr_t>(tv, OFF_TVALUE_GC));
     if (cl == nullptr)
         return false;
-    if (Game::Read<uint8_t>(cl, OFF_CLOSURE_ISC) == 0) { // Lua closure
+    if (Game::Read<uint8_t>(cl, Offsets::OFF_LUA_CLOSURE_ISC) == 0) { // Lua closure
         const void *proto = reinterpret_cast<const void *>(
             Game::Read<uintptr_t>(cl, OFF_LCLOSURE_PROTO));
         return proto != nullptr &&
@@ -293,7 +289,7 @@ bool FunctionWantsArgs(const void *tv, int depth) {
         return true;
     const auto *upvalues = static_cast<const uint8_t *>(cl) + OFF_CCLOSURE_UPVALUES;
     for (int i = 0; i < forwarded; ++i)
-        if (FunctionWantsArgs(upvalues + i * kTValueSize, depth + 1))
+        if (FunctionWantsArgs(upvalues + i * Offsets::SIZEOF_LUA_TVALUE, depth + 1))
             return true;
     return false;
 }
@@ -313,10 +309,11 @@ int __fastcall RunnerPCall(void *L, int nargs, int nresults, int errfunc, int ha
                            void *frame, int count) {
     using namespace Game::Lua;
     const void *handler = reinterpret_cast<const void *>(
-        Game::Read<uintptr_t>(L, OFF_LUASTATE_TOP) - kTValueSize);
-    // Headroom for self, event, the args, the trailing value and its save.
-    if (!g_enabled || !FunctionWantsArgs(handler, 0) || CheckStack(L, count + 8) == 0)
+        Game::Read<uintptr_t>(L, Offsets::OFF_LUA_STATE_TOP) - Offsets::SIZEOF_LUA_TVALUE);
+    if (!g_enabled || !FunctionWantsArgs(handler, 0))
         return PCall(L, nargs, nresults, errfunc);
+    // Headroom for self, event, the args, the trailing value and its save.
+    GrowStack(L, count + 8);
 
     bool trailing = false;
     const bool hasTrailing = FindTrailing(handlerRef, frame, &trailing);
