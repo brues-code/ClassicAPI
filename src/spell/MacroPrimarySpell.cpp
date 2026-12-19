@@ -26,12 +26,10 @@
 // checking every registered prefix at every position; on a prefix
 // match it calls the extractor to resolve a spellID.
 //
-// Long-line overflow guard: the vanilla parser has a 256-byte
-// per-line stack buffer that overflows on `/run` lines longer than
-// that. We pre-check and skip the original entirely when any line
-// exceeds the safe threshold — the original's tagging is lost in
-// that case (no `/cast` on a 240+ byte line anyway) but our
-// patterns still run since they bound-check their own extraction.
+// The engine parser copies each line into a 256-byte stack buffer.
+// SuperWoW raises the size it hands Storm for that buffer to 512, which
+// overran it on long `/run` lines; `Macro::LineBuffers` puts the size
+// back, so the original runs on every body.
 
 #include "MacroPrimarySpell.h"
 
@@ -54,25 +52,6 @@ MacroParse_t MacroParse_o = nullptr;
 void NotifyParsed(int macroEntry) {
     for (auto *node = PostParseAutoRegister::head; node != nullptr; node = node->next)
         node->fn(macroEntry);
-}
-
-// Vanilla's parser uses a 256-byte stack buffer per line; bytes past
-// the buffer clobber the saved entry pointer at `[EBP-4]` and the
-// return address. 240 leaves a safety margin.
-constexpr int kMaxSafeLineBytes = 240;
-
-bool BodyHasLongLine(const char *body) {
-    if (body == nullptr)
-        return false;
-    int lineLen = 0;
-    for (; *body != '\0'; ++body) {
-        if (*body == '\n') {
-            lineLen = 0;
-        } else if (++lineLen > kMaxSafeLineBytes) {
-            return true;
-        }
-    }
-    return false;
 }
 
 // Walks each line once. At every byte position, checks every
@@ -110,24 +89,13 @@ int ScanBody(const char *body) {
 }
 
 void __fastcall MacroParse_h(int macroEntry) {
-    const char *body = reinterpret_cast<const char *>(
-        macroEntry + Offsets::OFF_MACRO_BODY);
-    int *cacheField = reinterpret_cast<int *>(
-        macroEntry + Offsets::OFF_MACRO_PRIMARY_SPELL);
-
-    if (BodyHasLongLine(body)) {
-        *cacheField = 0;
-        const int spellID = ScanBody(body);
-        if (spellID > 0)
-            *cacheField = spellID;
-        NotifyParsed(macroEntry);
-        return;
-    }
-
     MacroParse_o(macroEntry);
 
+    int *cacheField = reinterpret_cast<int *>(
+        macroEntry + Offsets::OFF_MACRO_PRIMARY_SPELL);
     if (*cacheField == 0) {
-        const int spellID = ScanBody(body);
+        const int spellID = ScanBody(reinterpret_cast<const char *>(
+            macroEntry + Offsets::OFF_MACRO_BODY));
         if (spellID > 0)
             *cacheField = spellID;
     }

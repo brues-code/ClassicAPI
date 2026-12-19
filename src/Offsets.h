@@ -9792,6 +9792,10 @@ enum Offsets {
     // value a known macro?").
     VAR_MACRO_SLOT_MAP = 0x00BDCC60,
     MACRO_SLOT_MAP_COUNT = 0x24,
+    // Positions per scope: 0..17 account macros, 18..35 character macros
+    // (RebuildMacroOrder 0x4F0D30 fills each scope's run from scope * 18; the
+    // macro file writer walks `VAR_MACRO_SLOT_MAP + scope * 0x12`).
+    MACRO_SLOTS_PER_SCOPE = 0x12,
 
     // Macro slot → `MacroEntry *` resolver — `__fastcall(uint slot0Based)`.
     // Returns the MacroEntry struct pointer for the given 0-based slot,
@@ -9873,6 +9877,10 @@ enum Offsets {
     OFF_MACRO_NAME = 0x24,        // char[0x40] inline
     OFF_MACRO_ICON = 0x64,        // char[0x100] inline bare basename
     OFF_MACRO_LOCAL_FLAG = 0x20,  // uint32 `local` flag (echoed by GetMacroInfo)
+    // uint32 macro id the file writer prints in its `MACRO %d` header (`mov
+    // eax,[esi+0x18]` at 0x4F0B55); the loader stores the id it reads both
+    // here and at OFF_MACRO_ID.
+    OFF_MACRO_RECORD_ID = 0x18,
     // Which spellbook the cached primary spell (`OFF_MACRO_PRIMARY_SPELL`)
     // came from: 0 = player, 1 = pet. Written alongside `+0x564` by the
     // parser's name resolver (FUN_RESOLVE_SPELL_NAME_TO_BOOK_ID's out-param)
@@ -9943,6 +9951,57 @@ enum Offsets {
     // truncates differently from the engine's.
     MACRO_LINE_BUFFER_SIZE = 0x400,
     EVENT_EXECUTE_CHAT_LINE = 0x188,     // fmt "%s", one macro body line
+
+    // Macro files: the 256-byte line buffers of the parser, the loader and
+    // the writer, and the sizes their `push imm32` (68 00 01 00 00 on disk,
+    // identical in stock 1.12.1, Turtle and Octo) hand Storm. SuperWoWhook.dll
+    // (sha256 bd214b32…) writes 0x200 into every one of these size operands
+    // from its DllMain (FUN_100020c0, address list + value list, WriteProcess-
+    // Memory), and into the body cut 0x4F1582, without growing the buffers:
+    // a body line of 256+ bytes then runs over the frame. Proven by the
+    // 2026-12-18 crash at 0x4F0C3D (the writer's `scope` argument and return
+    // address overwritten by one `/run` line). `Macro::LineBuffers` gives
+    // every site a size its buffer holds again (see docs/notes/macro-files.md).
+    //
+    // Parser FUN_MACRO_PARSE_PRIMARY_SPELL: the line into ebp-0x108 (256, the
+    // record pointer at ebp-4 above it), and `SStrPrintf(ebp-0x208, size,
+    // "SLASH_CAST%d")` twice.
+    SITE_MACRO_PARSE_LINE_SIZE = 0x004EFE1F,
+    SITE_MACRO_PARSE_ALIAS_SIZE = 0x004EFE53,
+    SITE_MACRO_PARSE_NEXT_ALIAS_SIZE = 0x004EFEB1,
+    // Loader LoadMacroFiles (0x4F0600, `__fastcall(HANDLE localFile, HANDLE
+    // cacheFile, uint scope)`, 0x61C frame): each file line goes into
+    // ebp-0x21C (256); a header's `MACRO` keyword and its id into ebp-0x11C
+    // (256), the record pointer and both file handles above that. The line
+    // buffer is used at exactly five instructions (whole-function scan for
+    // 0x21C): the tokenize out (`lea ecx`), the empty test (`mov al,[]`), the
+    // header cursor that is also the `END` compare's argument (`lea eax`,
+    // kept in eax to 0x4F09D2), the length (`lea ecx`) and the body append
+    // (`lea edx`); each is 6 bytes. A line appends to the 0x400 body with
+    // `SStrPack(ebp-0x61C, line, 0x400)` plus "\n".
+    SITE_MACRO_LOAD_LINE_SIZE = 0x004F0677,
+    SITE_MACRO_LOAD_KEYWORD_SIZE = 0x004F06AE,
+    SITE_MACRO_LOAD_ID_SIZE = 0x004F0705,
+    SITE_MACRO_LOAD_LINE_OUT = 0x004F067C,    // 8D 8D E4 FD FF FF  lea ecx,[ebp-0x21c]
+    SITE_MACRO_LOAD_LINE_TEST = 0x004F068C,   // 8A 85 E4 FD FF FF  mov al,[ebp-0x21c]
+    SITE_MACRO_LOAD_LINE_CURSOR = 0x004F069C, // 8D 85 E4 FD FF FF  lea eax,[ebp-0x21c]
+    SITE_MACRO_LOAD_LINE_LENGTH = 0x004F09F2, // 8D 8D E4 FD FF FF  lea ecx,[ebp-0x21c]
+    SITE_MACRO_LOAD_LINE_APPEND = 0x004F0A07, // 8D 95 E4 FD FF FF  lea edx,[ebp-0x21c]
+    // Writer SaveMacroFiles — `void __fastcall(HANDLE localFile, HANDLE
+    // cacheFile, uint scope)`, `ret 4`; Storm's tokenizer puts each line into
+    // ebp-0x118 (256) under the file handles at ebp-0x14/-8. Its only
+    // references are the callback operands of SaveMacrosIfDirty (0x4F0C60,
+    // run by CGGameUI::Shutdown 0x490C5A): `mov edx, 0x4F0AA0` (BA imm32)
+    // before WriteAccountData (0x5AFED0) for file kinds 4 (account, arg 0)
+    // and 5 (character, arg 1), which calls it with both files open. Per
+    // macro of the scope in position order: `"MACRO %d \"%s\" %s\r\n"`
+    // (OFF_MACRO_RECORD_ID, name, icon) into a 0x570 block, each non-empty
+    // body line plus "\r\n", then "END\r\n", one FUN_OS_WRITE_FILE to the
+    // local file when OFF_MACRO_LOCAL_FLAG is set, else the cache file; a
+    // file of INVALID_HANDLE_VALUE is skipped.
+    FUN_MACRO_SAVE_FILES = 0x004F0AA0,
+    SLOT_MACRO_SAVE_ACCOUNT_FILES = 0x004F0C6C,
+    SLOT_MACRO_SAVE_CHARACTER_FILES = 0x004F0C87,
 
     // Macro-icon database. One flat array of basenames, built lazily and
     // cached for the process. Each entry is the basename with its extension

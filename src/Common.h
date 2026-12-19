@@ -45,6 +45,13 @@ bool RedirectSlot(uintptr_t slot, uintptr_t expected, const void *target);
 // different build) is left alone. Idempotent, like RedirectCall.
 bool ReplaceWithCall(uintptr_t site, const uint8_t *original, size_t len, const void *target);
 
+// Writes `replacement` over the `len` bytes (at most 64) of code at `site`
+// when they still hold `original`; true when the site now holds
+// `replacement`. A site holding anything else is left alone. Idempotent,
+// like RedirectCall.
+bool ReplaceBytes(uintptr_t site, const uint8_t *original, const uint8_t *replacement,
+                  size_t len);
+
 // Bounded, always-terminated string copy: writes at most `n - 1`
 // characters plus the terminator, and treats a null `src` as empty. `n`
 // is the size of `dst`. Stands in for `strncpy`, which MSVC deprecates

@@ -100,6 +100,18 @@ bool ReplaceWithCall(uintptr_t site, const uint8_t *original, size_t len, const 
     return PatchBytes(reinterpret_cast<void *>(site), code, len);
 }
 
+bool ReplaceBytes(uintptr_t site, const uint8_t *original, const uint8_t *replacement,
+                  size_t len) {
+    if (len == 0 || len > 64)
+        return false;
+    const void *at = reinterpret_cast<const void *>(site);
+    if (std::memcmp(at, replacement, len) == 0)
+        return true;
+    if (std::memcmp(at, original, len) != 0)
+        return false;
+    return PatchBytes(reinterpret_cast<void *>(site), replacement, len);
+}
+
 void BoundedCopy(char *dst, const char *src, size_t n) {
     if (dst == nullptr || n == 0)
         return;
