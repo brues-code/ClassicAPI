@@ -12,8 +12,13 @@
 // You should have received a copy of the GNU General Public License along with
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `RunMacroText(text [, button])` and the macro runs that other modules start
-// (the secure button's `macro` verb, the MACRO binding).
+// `RunMacroText(text [, button])`, `RunMacro(macro [, button])` and the macro
+// runs that other modules start (the secure button's `macro` verb, the MACRO
+// binding).
+//
+// 3.3.5's Script_RunMacro (0x00566E80) resolves argument 1 through
+// GetMacroFromLua (0x00566DF0, Macro::Arg::Slot): a number is an index, any
+// other string a name. No macro there runs nothing, with no usage error.
 //
 // 4.3.4's RunMacroText copies the text into the body of a MACRONODE on the
 // stack and hands it to CGUIMacros::RunMacro, the runner a saved macro goes
@@ -24,6 +29,7 @@
 // with `#` lines skipped and /stopmacro honored by `Macro::RunBody`.
 
 #include "macro/Execute.h"
+#include "macro/Arg.h"
 #include "macro/RunBody.h"
 
 #include "Game.h"
@@ -45,6 +51,14 @@ int __fastcall Script_RunMacroText(void *L) {
     return 0;
 }
 
+int __fastcall Script_RunMacro(void *L) {
+    const int slot = ::Macro::Arg::Slot(L);
+    if (slot != 0)
+        RunBody::Run(::Macro::Slot::Entry(static_cast<uint32_t>(slot - 1)),
+                     Game::Lua::ToString(L, 2));
+    return 0;
+}
+
 const Game::Doc::Field kRunMacroTextArgs[] = {
     Game::Doc::Req("text", "string", "The macro text. Lines are separated by line breaks."),
     Game::Doc::Opt("button", "string", nullptr,
@@ -54,6 +68,16 @@ const Game::Doc::Field kRunMacroTextArgs[] = {
 const Game::Doc::Function kRunMacroText{
     "Runs text as a macro, one line at a time, as if a macro with this text was used.",
     kRunMacroTextArgs, {}, "MacroGlobals"};
+
+const Game::Doc::Field kRunMacroArgs[] = {
+    Game::Doc::Req("macro", "string", "The macro's index or name."),
+    Game::Doc::Opt("button", "string", nullptr,
+                   "The button that the macro runs with, for [button] and "
+                   "GetRunningMacroButton()."),
+};
+const Game::Doc::Function kRunMacro{
+    "Runs a saved macro, one line at a time, as if its action button was used.",
+    kRunMacroArgs, {}, "MacroGlobals"};
 
 } // namespace
 
@@ -87,6 +111,7 @@ bool Saved(const char *macro, const char *button) {
 
 static void RegisterLuaFunctions() {
     Game::Lua::RegisterGlobalFunction("RunMacroText", &Script_RunMacroText, &kRunMacroText);
+    Game::Lua::RegisterGlobalFunction("RunMacro", &Script_RunMacro, &kRunMacro);
 }
 
 static const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

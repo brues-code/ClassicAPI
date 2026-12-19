@@ -414,6 +414,25 @@ second macro, a `StopMacro` in that second macro stops the second one only,
 and the first one goes on. A call made while no macro is running does
 nothing, and leaves nothing behind for the next macro you press.
 
+## `RunMacro(macro [, button])`
+
+Runs a saved macro. Each line runs as a line of
+[`RunMacroText`](#runmacrotexttext--button) runs. `macro` is the index or the
+name of the macro.
+
+```lua
+RunMacro(1)
+RunMacro("MyMacro", "RightButton")
+```
+
+| Argument | Type | Description |
+|---|---|---|
+| `macro` | number or string | The index or the name of the macro. A numeric string (`"3"`) is an index. |
+| `button` | string (optional) | The button that the macro runs with. [`GetRunningMacroButton()`](#getrunningmacrobutton) returns it, and `[button:N]` tests it. |
+
+If no macro has this index or name, the function does nothing. While the
+macro runs, [`GetRunningMacro()`](#getrunningmacro) returns its index.
+
 ## `RunMacroText(text [, button])`
 
 Runs `text` as a macro. Each line runs as a line of a saved macro runs: a
@@ -457,6 +476,7 @@ button = GetRunningMacroButton()
 
 | Started by | Button |
 |---|---|
+| [`RunMacro(macro, button)`](#runmacromacro--button) | `button` |
 | [`RunMacroText(text, button)`](#runmacrotexttext--button) | `button` |
 | A [secure button](Frame.md#framesetattributename-value--framesetattributenohandlername-value--frameclearattributename--framegetattribute) with the `macro` type | The clicked button, for example `"RightButton"` |
 | A key bound with `SetBindingMacro` | `"LeftButton"` |

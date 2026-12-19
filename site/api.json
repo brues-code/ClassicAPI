@@ -1,145 +1,6 @@
 [
   {
     "Type": "System",
-    "Name": "AccountGlobals",
-    "Environment": "Glue",
-    "Tables": [
-      {
-        "Type": "Structure",
-        "Name": "SavedAccountInfo",
-        "Fields": [
-          {
-            "Nilable": false,
-            "Name": "name",
-            "Documentation": [
-              "The account name, as saved."
-            ],
-            "Type": "string"
-          },
-          {
-            "Nilable": false,
-            "Name": "lastUsed",
-            "Documentation": [
-              "When the account was last saved or logged in with, in seconds since 1970-01-01 UTC; 0 when unknown."
-            ],
-            "Type": "number"
-          }
-        ]
-      }
-    ],
-    "Events": [],
-    "Functions": [
-      {
-        "Type": "Function",
-        "Name": "SaveAccount",
-        "Documentation": [
-          "Saves an account's credentials, encrypted in the Windows Credential Manager, under the current realmlist.",
-          "ClassicAPI extension - not part of the Blizzard API."
-        ],
-        "Returns": [
-          {
-            "Nilable": false,
-            "Name": "success",
-            "Documentation": [
-              "False when either argument is empty, no realmlist is set, or Windows refuses the write."
-            ],
-            "Type": "bool"
-          }
-        ],
-        "Arguments": [
-          {
-            "Nilable": false,
-            "Name": "name",
-            "Documentation": [
-              "The account name."
-            ],
-            "Type": "string"
-          },
-          {
-            "Type": "string",
-            "Name": "password",
-            "Nilable": false
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "DeleteAccount",
-        "Documentation": [
-          "Deletes the saved credentials of an account under the current realmlist.",
-          "ClassicAPI extension - not part of the Blizzard API."
-        ],
-        "Returns": [
-          {
-            "Nilable": false,
-            "Name": "deleted",
-            "Documentation": [
-              "False when no such account is saved."
-            ],
-            "Type": "bool"
-          }
-        ],
-        "Arguments": [
-          {
-            "Nilable": false,
-            "Name": "name",
-            "Documentation": [
-              "The account name."
-            ],
-            "Type": "string"
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "GetSavedAccounts",
-        "Documentation": [
-          "Returns the accounts saved under the current realmlist.",
-          "ClassicAPI extension - not part of the Blizzard API."
-        ],
-        "Returns": [
-          {
-            "Nilable": false,
-            "Name": "accounts",
-            "Documentation": [
-              "An array of SavedAccountInfo for the current realmlist; empty when no realmlist is set."
-            ],
-            "Type": "table"
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "LoginWithSavedAccount",
-        "Documentation": [
-          "Logs in with an account's saved credentials without exposing the password to Lua.",
-          "ClassicAPI extension - not part of the Blizzard API."
-        ],
-        "Returns": [
-          {
-            "Nilable": false,
-            "Name": "started",
-            "Documentation": [
-              "False when no such account is saved."
-            ],
-            "Type": "bool"
-          }
-        ],
-        "Arguments": [
-          {
-            "Nilable": false,
-            "Name": "name",
-            "Documentation": [
-              "The account name."
-            ],
-            "Type": "string"
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "Type": "System",
     "Name": "ActionBar",
     "Environment": "Game",
     "Tables": [
@@ -27120,6 +26981,108 @@
   },
   {
     "Type": "System",
+    "Name": "Login",
+    "Environment": "Glue",
+    "Tables": [],
+    "Events": [],
+    "Namespace": "C_Login",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "Login",
+        "Documentation": [
+          "Logs in with an account name and the password typed in an edit box."
+        ],
+        "Arguments": [
+          {
+            "Type": "string",
+            "Name": "accountName",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "passwordEditBox",
+            "Documentation": [
+              "The edit box that holds the password; it is emptied."
+            ],
+            "Type": "SimpleEditBox"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "CachedLogin",
+        "Documentation": [
+          "Logs in with the cached credentials of an account on the current realmlist."
+        ],
+        "Arguments": [
+          {
+            "Type": "string",
+            "Name": "accountName",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetCachedCredentials",
+        "Documentation": [
+          "Returns the accounts with cached credentials on the current realmlist."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "accountNames",
+            "Documentation": [
+              "The upper-case names of the accounts with cached credentials on the current realmlist, sorted."
+            ],
+            "Type": "table"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetLastLoginTime",
+        "Documentation": [
+          "Returns when an account with cached credentials on the current realmlist last logged in.",
+          "ClassicAPI extension - not part of the Blizzard API."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "lastLogin",
+            "Documentation": [
+              "Seconds since 1970-01-01 UTC; nil when no login is recorded."
+            ],
+            "Type": "time_t"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "string",
+            "Name": "accountName",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "DeleteCachedCredentials",
+        "Documentation": [
+          "Removes the cached credentials of an account on the current realmlist."
+        ],
+        "Arguments": [
+          {
+            "Type": "string",
+            "Name": "accountName",
+            "Nilable": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "Loot",
     "Environment": "Game",
     "Tables": [
@@ -29213,6 +29176,31 @@
             "Name": "text",
             "Documentation": [
               "The macro text. Lines are separated by line breaks."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": true,
+            "Name": "button",
+            "Documentation": [
+              "The button that the macro runs with, for [button] and GetRunningMacroButton()."
+            ],
+            "Type": "string"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "RunMacro",
+        "Documentation": [
+          "Runs a saved macro, one line at a time, as if its action button was used."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "macro",
+            "Documentation": [
+              "The macro's index or name."
             ],
             "Type": "string"
           },

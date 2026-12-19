@@ -925,6 +925,7 @@ build instructions.
   - [Numeric spellIDs in `/cast` and `CastSpellByName`](Macros.md#numeric-spellids-in-cast-and-castspellbyname)
   - [`CastSpellNoToggle` as a macro cast line](Macros.md#castspellnotoggle-as-a-macro-cast-line)
   - [`StopMacro()`](Macros.md#stopmacro)
+  - [`RunMacro(macro [, button])`](Macros.md#runmacromacro--button)
   - [`RunMacroText(text [, button])`](Macros.md#runmacrotexttext--button)
   - [`GetRunningMacro()`](Macros.md#getrunningmacro)
   - [`GetRunningMacroButton()`](Macros.md#getrunningmacrobutton)
