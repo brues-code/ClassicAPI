@@ -38,8 +38,9 @@ C3                  ret
 ```
 
 Recovering every batch and its entries: 54 tables, **1153 globals total**
-(of which 2 tables / 15 entries are Turtle WoW additions, broken out in
-[`TurtleScriptAPI.md`](TurtleScriptAPI.md)).
+(2 tables / 15 entries, the lottery and minigame globals, are broken out in
+[`TurtleScriptAPI.md`](TurtleScriptAPI.md); they are stock 1.12.1, not Turtle
+additions).
 
 ### 2. Frame methods — iterator at `0x00701D80`
 

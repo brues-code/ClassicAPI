@@ -1,18 +1,19 @@
-# Turtle WoW Script API additions — `C:\WoW\Octo\WoW.exe`
+# Lottery and minigame globals — `C:\WoW\Octo\WoW.exe`
 
-Lua globals registered by this Turtle build that are **not** present in
-vanilla 1.12.1. Same extraction methodology as
-[`BlizzardScriptAPI.md`](BlizzardScriptAPI.md) — these functions sit in two
-extra `{name, func}` batches in `.data` that get walked by the same loop
-pattern at startup.
+Two batches of Lua globals that the 1.12.1 client registers. Same extraction
+methodology as [`BlizzardScriptAPI.md`](BlizzardScriptAPI.md): the functions
+sit in two `{name, func}` tables in `.data` that the same loop pattern walks at
+startup.
 
-These are likely Turtle additions (no vendor name is encoded in the binary),
-flagged by the function-name set:
+**These are stock 1.12.1, not Turtle additions.** An earlier version of this
+file said they were Turtle additions. A byte comparison on 2026-12-18 showed
+that their code (`0x4C4210`–`0x4C4E30`) and the lottery table (`0x8481B8`) are
+identical in stock 1.12.1 (`C:\WoW\WoW 1.12.1 Tiny\origWoW.exe`).
+`RegisterScriptFunctions` (`0x490250`) calls both registrars in both clients
+(`0x490373`, `0x490379`). See `docs/notes/lua-vm-swap.md` section 13.
 
-* The lottery batch references a vendor / drawing / past-results system that
-  has no analog in retail vanilla.
-* The minigame batch is a 3-function "type / move / state" surface, also not
-  in vanilla.
+* The lottery batch is a vendor / drawing / past-results surface.
+* The minigame batch is a 3-function "type / move / state" surface.
 
 ## Lottery `[table 0x008481B8 — registered @ 0x004C473F]` — 12
 
@@ -41,9 +42,6 @@ flagged by the function-name set:
 
 ## Notes
 
-* Both batches register from the same code region (`0x004C4xxx`), strongly
-  suggesting they were added together by the same patcher.
+* Both batches register from the same code region (`0x004C4xxx`).
 * No matching frame method tables — these are pure Lua globals.
-* If you're writing an addon meant to run on retail vanilla / other private
-  servers, do not depend on these. Otherwise they're called the same way as
-  any other engine global.
+* What the server does with them depends on the server.
