@@ -43,4 +43,7 @@ bool Write(const std::string &path, const std::string &data);
 bool ReadOpen(void *file, std::string &out);
 bool WriteOpen(void *file, const std::string &data);
 
+// Closes a file the engine opened; -1 (did not open) is ignored.
+void Close(void *file);
+
 } // namespace Os::File

@@ -50,11 +50,14 @@ void *Open(const char *path, uint32_t access, uint32_t disposition) {
                                                                    kAttributeNormal, 0);
 }
 
-void Close(void *file) { reinterpret_cast<Close_t>(Offsets::FUN_OS_CLOSE_FILE)(file); }
-
 void Delete(const char *path) { reinterpret_cast<Path_t>(Offsets::FUN_OS_DELETE_FILE)(path); }
 
 } // namespace
+
+void Close(void *file) {
+    if (file != kNoFile)
+        reinterpret_cast<Close_t>(Offsets::FUN_OS_CLOSE_FILE)(file);
+}
 
 bool ReadOpen(void *file, std::string &out) {
     out.clear();

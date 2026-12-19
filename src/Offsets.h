@@ -429,6 +429,23 @@ enum Offsets {
     // stores its digest in cache.md5. Does nothing while the section is
     // pending. Disassembled; WriteBindingSets 0x004B65E0 is an engine caller.
     FUN_ACCOUNT_DATA_WRITE = 0x005AFED0,
+    // OpenAccountDataFile — `HANDLE __fastcall(char scope /*cl*/, const char
+    // *name /*edx*/, int write)`, `ret 4`. Scope 1 is WTF\Account\<account>\
+    // <name>, 0 the character's WTF\Account\<account>\<realmName cvar>\
+    // <character>\<name>. A write creates the folder and opens with
+    // CREATE_ALWAYS (truncating the file); a read opens an existing file, and
+    // a character read that fails retries WTF\Account\<account>\<character>\
+    // <name>. -1 when it does not open (benilla-re net/accountdata).
+    FUN_ACCOUNT_DATA_OPEN = 0x005AF6B0,
+    // The two calls that open a section's cache file (record +8, `[reg +
+    // 0x85DCF8]`) for writing, each `push 1` before it: WriteAccountData's,
+    // before the writer runs, and the SMSG_UPDATE_ACCOUNT_DATA (0x20C)
+    // handler's (0x005AFC60), which writes the server's copy. The other write
+    // opens are the section's local file (+4, 0x005AFEF9), cache.md5
+    // (0x005AF9CE) and camera-settings.txt (0x0050C4E7). Found by a binary
+    // scan for `call 0x005AF6B0`.
+    CALL_ACCOUNT_DATA_WRITE_OPEN_CACHE = 0x005AFF0E,
+    CALL_ACCOUNT_DATA_DOWNLOAD_OPEN_CACHE = 0x005AFCD5,
     // " " — the token delimiter LoadBindings splits a `bind` line's key with.
     VAR_STR_SPACE_DELIM = 0x0082EE00,
     // " ,;\t\"\r\n" — the console `set` command's token delimiters, which it
