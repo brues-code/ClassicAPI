@@ -327,7 +327,7 @@ build instructions.
   - [`BAG_UPDATE_DELAYED` event](Events.md#bag_update_delayed-event)
   - [`PLAYER_EQUIPMENT_CHANGED` event](Events.md#player_equipment_changed-event)
   - [`UPDATE_INVENTORY_DURABILITY` event](Events.md#update_inventory_durability-event)
-  - [`PLAYER_AVG_ITEM_LEVEL_READY` event](Events.md#player_avg_item_level_ready-event)
+  - [`PLAYER_AVG_ITEM_LEVEL_UPDATE` event](Events.md#player_avg_item_level_update-event)
   - [`HEARTHSTONE_BOUND` event](Events.md#hearthstone_bound-event)
   - [`DYNAMIC_GOSSIP_POI_UPDATED` event](Events.md#dynamic_gossip_poi_updated-event)
   - [Player input-state events](Events.md#player-input-state-events)

@@ -3280,6 +3280,15 @@ enum Offsets {
     EVENT_PLAYER_REGEN_ENABLED = 0xBF,
     EVENT_UI_ERROR_MESSAGE = 0xE0,
     EVENT_SPELLS_CHANGED = 0x104,
+    // No-arg. SortSkillList (0x004D2ED0) signals it unconditionally at its end
+    // (0x004D2FF2), and every skill field change reaches it: OnSkillValueChanged
+    // and OnSkillTempBonusChanged rebuild the list through RebuildSkillList
+    // (0x004D2CB0). Stage/UnstageSkillUp signal it too.
+    EVENT_SKILL_LINES_CHANGED = 0x109,
+    // No-arg. Signalled by the standing-change handler at 0x004D5760 (after
+    // SetSlotStanding 0x004D6330, at 0x004D5984), SortReputationList and the
+    // initialize-factions / at-war packet handlers.
+    EVENT_UPDATE_FACTION = 0x174,
     EVENT_LOOT_OPENED = 0x10B,
     EVENT_LOOT_CLOSED = 0x10D,
     EVENT_PLAYER_ENTERING_WORLD = 0x110,
@@ -8889,6 +8898,9 @@ enum Offsets {
     // general than walking the per-skill-line table for individual
     // armor proficiencies.
     VAR_PROFICIENCY_TABLE = 0x00C4D4A0,
+    // The packet that handler reads (RegisterPlayerHandlers 0x005E329D:
+    // `mov edx, 0x5E7B70; mov ecx, 0x127`). It signals no event.
+    SMSG_SET_PROFICIENCY = 0x127,
     // CGPlayer_C::CanUseItem — `__thiscall(player, ItemStats_C *record,
     // uint32_t *error) -> int`, `ret 8`. Nonzero when the player meets the
     // record's level, class/race masks, proficiency (VAR_PROFICIENCY_TABLE,
@@ -8900,6 +8912,14 @@ enum Offsets {
     // 4.3.4: CGPlayer_C::CanUseItem (Player_C.cpp). Verified by decompile
     // (benilla-re objectlayer/playercombat#using-an-item).
     FUN_PLAYER_CAN_USE_ITEM = 0x005EA930,
+    // The two player fields CanUseItem reads for its rank and medal tests, in
+    // `[player + OFF_CGPLAYER_INFO]` (disassembled: 0x005EAA7E `movzx ecx,
+    // byte [edx+0x102B]` against OFF_ITEMSTATS_REQUIRED_HONOR_RANK, 0x005EAAA0
+    // `test [eax+0x1034], 1 << (medal-1)`). UpdateField table: 0x102B is byte 3
+    // of PLAYER_FIELD_BYTES (index 0x40A), 0x1034 is PLAYER_FIELD_PVP_MEDALS
+    // (index 0x40D). Watchable as player fields (Player::ActiveWatchers).
+    OFF_CGPLAYER_HONOR_RANK = 0x102B,
+    OFF_CGPLAYER_PVP_MEDALS = 0x1034,
 
     // Spell.dbc `BaseLevel` — the level a spell becomes available
     // (trainer offers it, quest reward grants it, etc.). Distinct

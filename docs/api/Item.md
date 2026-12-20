@@ -1888,7 +1888,7 @@ end
 
 ## `GetAverageItemLevel()`
 
-Returns `avgItemLevel, avgItemLevelEquipped`.
+Returns `avgItemLevel, avgItemLevelEquipped, avgItemLevelPvp`.
 
 - `avgItemLevel` is the average item level of the best gear that the
   player owns and can use. The function looks at equipped items, the
@@ -1896,9 +1896,10 @@ Returns `avgItemLevel, avgItemLevelEquipped`.
   open.
 - `avgItemLevelEquipped` is the average item level of the items that
   the player wears.
+- `avgItemLevelPvp` is always equal to `avgItemLevel`.
 
 ```lua
-local overall, equipped = GetAverageItemLevel()
+local overall, equipped, pvp = GetAverageItemLevel()
 ```
 
 The function counts an item only if the player can use it. An item that
@@ -1922,11 +1923,14 @@ item.
 An empty slot counts as item level 0. When you remove an item, the
 average goes down.
 
+When a value changes, [`PLAYER_AVG_ITEM_LEVEL_UPDATE`](Events.md#player_avg_item_level_update-event)
+fires.
+
 **Item data that is not loaded.** If the data for an item is not
 loaded, the function requests it. Until all requested data loads, the
-function returns the last full result, or `0, 0` before the first one.
-When the data loads, [`PLAYER_AVG_ITEM_LEVEL_READY`](Events.md#player_avg_item_level_ready-event)
-fires. Call the function again then.
+function returns the last full result, or `0, 0, 0` before the first
+one. When the data loads and the result changes,
+`PLAYER_AVG_ITEM_LEVEL_UPDATE` fires.
 
 ## `GetInventoryItemDurability(invSlot)`
 

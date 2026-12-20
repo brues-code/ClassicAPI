@@ -32468,11 +32468,11 @@
     ],
     "Events": [
       {
-        "LiteralName": "PLAYER_AVG_ITEM_LEVEL_READY",
+        "LiteralName": "PLAYER_AVG_ITEM_LEVEL_UPDATE",
         "Type": "Event",
-        "Name": "PlayerAvgItemLevelReady",
+        "Name": "PlayerAvgItemLevelUpdate",
         "Documentation": [
-          "Fires when the item data that GetAverageItemLevel was waiting for has loaded."
+          "Fires when the player's average item level changes."
         ]
       },
       {
@@ -32638,7 +32638,7 @@
         "Type": "Function",
         "Name": "GetAverageItemLevel",
         "Documentation": [
-          "Returns the average item level of the best gear the player owns and can use, and of the gear the player wears."
+          "Returns the average item level of the best gear the player owns and can use, of the gear the player wears, and for PvP."
         ],
         "Returns": [
           {
@@ -32650,6 +32650,14 @@
             "Type": "number",
             "Name": "avgItemLevelEquipped",
             "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "avgItemLevelPvp",
+            "Documentation": [
+              "Always equal to avgItemLevel."
+            ],
+            "Type": "number"
           }
         ]
       }

@@ -326,18 +326,24 @@ It does not tell you what changed, and one action can make it fire
 more than one time. For example, a death fires it once for each damaged
 item. Keep the handler fast.
 
-## `PLAYER_AVG_ITEM_LEVEL_READY` event
+## `PLAYER_AVG_ITEM_LEVEL_UPDATE` event
 
-Fires (with no payload) when the item data that `GetAverageItemLevel`
-requested has loaded. The next call to `GetAverageItemLevel` returns
-the new result.
+Fires (with no payload) when a value that
+[`GetAverageItemLevel`](Item.md#getaverageitemlevel) returns changes.
+The event fires at the end of the frame, at most one time in a frame.
 
-If an item does not load, the event also fires, and the next call
-requests the item again.
+These actions can change the values:
+
+- The player gets, loses, equips or removes an item.
+- Item data that `GetAverageItemLevel` requested loads.
+- The player can use different items, for example after a level-up, a
+  new skill, a new spell, a new honor rank or a new reputation standing.
+
+A `/reload` does not fire the event.
 
 ```lua
 local f = CreateFrame("Frame")
-f:RegisterEvent("PLAYER_AVG_ITEM_LEVEL_READY")
+f:RegisterEvent("PLAYER_AVG_ITEM_LEVEL_UPDATE")
 f:SetScript("OnEvent", function()
     local overall, equipped = GetAverageItemLevel()
     print(overall, equipped)
