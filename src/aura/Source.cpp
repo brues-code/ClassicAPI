@@ -61,6 +61,54 @@ bool SpellAppliesAura(const uint8_t *spellRecord) {
     return false;
 }
 
+// True when the server keeps ONE holder of this spell per target, whoever
+// casts it. tortoise-wow Unit::AddSpellAuraHolder, for a copy from another
+// caster: a persistent area aura and a channel coexist with it; otherwise each
+// aura the spell applies is checked, and one outside the DoT/HoT kinds below
+// removes the old holder unless the spell has SPELL_ATTR_EX3_DOT_STACKING_RULE.
+// Corruption (aura 3) coexists; Sunder Armor (22), Faerie Fire (22, 41) and
+// Curse of the Elements (22, 87) keep one holder. A passive spell that is not
+// an area aura is the server's other exception, but such an aura is only ever
+// its own caster's; a passive area aura (Leader of the Pack) is checked like
+// the rest, as here.
+// The server's own per-spell flag (spell_template customFlags
+// ALLOW_STACK_BETWEEN_CASTER, set on Sunder Armor) is not in the client's
+// data. It only makes the new copy stack onto the old holder instead of
+// replacing it, so the result is still one holder.
+bool OneHolderPerTarget(const uint8_t *rec) {
+    if (rec == nullptr ||
+        Spell::Lookup::HasEffect(rec, Offsets::SPELL_EFFECT_PERSISTENT_AREA_AURA))
+        return false;
+    const auto attrEx = *reinterpret_cast<const uint32_t *>(
+        rec + Offsets::OFF_SPELL_RECORD_ATTRIBUTES_EX);
+    const auto attrEx3 = *reinterpret_cast<const uint32_t *>(
+        rec + Offsets::OFF_SPELL_RECORD_ATTRIBUTES_EX3);
+    if ((attrEx & Offsets::SPELL_ATTR_EX_CHANNELED) != 0 ||
+        (attrEx3 & Offsets::SPELL_ATTR_EX3_DOT_STACKING_RULE) != 0)
+        return false;
+    const auto *auraNames = reinterpret_cast<const int32_t *>(
+        rec + Offsets::OFF_SPELL_RECORD_EFFECT_APPLY_AURA_NAME);
+    for (int i = 0; i < Offsets::SPELL_RECORD_EFFECT_COUNT; ++i) {
+        switch (auraNames[i]) {
+        case 0:
+        case Offsets::SPELL_AURA_DUMMY:
+        case Offsets::SPELL_AURA_PERIODIC_DAMAGE:
+        case Offsets::SPELL_AURA_PERIODIC_DAMAGE_PERCENT:
+        case Offsets::SPELL_AURA_PERIODIC_LEECH:
+        case Offsets::SPELL_AURA_PERIODIC_HEAL:
+        case Offsets::SPELL_AURA_OBS_MOD_HEALTH:
+        case Offsets::SPELL_AURA_PERIODIC_MANA_LEECH:
+        case Offsets::SPELL_AURA_OBS_MOD_MANA:
+        case Offsets::SPELL_AURA_POWER_BURN_MANA:
+        case Offsets::SPELL_AURA_CHANNEL_DEATH_ITEM:
+            break;
+        default:
+            return true;
+        }
+    }
+    return false;
+}
+
 using Time::Clock::NowMs;
 
 // Server-authoritative duration (ms). When the local player is the caster
@@ -220,6 +268,15 @@ bool DescriptorListsAura(uint64_t guid, uint32_t spellId) {
     return false;
 }
 
+// The slot of `unit`'s descriptor holding `spellId`, or -1.
+int DescriptorSlotOf(const uint8_t *unit, uint32_t spellId) {
+    for (int slot = 0; slot < Offsets::UNIT_AURA_TOTAL; ++slot) {
+        if (Aura::Data::ReadSpellID(unit, slot) == spellId)
+            return slot;
+    }
+    return -1;
+}
+
 // ---- Entry lookup --------------------------------------------------------
 
 // The exact aura instance `caster` has on `targetGuid` — the server's own
@@ -315,6 +372,28 @@ Entry *FindInstance(uint64_t targetGuid, uint32_t spellId, int slot) {
     return e != nullptr ? e : FindSole(targetGuid, spellId);
 }
 
+// The target's holder of a spell the server keeps once per target
+// (OneHolderPerTarget), whoever cast it: the entry seated in a slot that still
+// holds the spell, else a cast capture still waiting for its slot. An entry
+// seated in a slot that has since changed is stale, so it is never the holder.
+Entry *FindHolder(uint64_t targetGuid, uint32_t spellId) {
+    const uint8_t *unit = UnitInView(targetGuid);
+    Entry *waiting = nullptr;
+    for (int i = 0; i < g_usedHigh; ++i) {
+        Entry &e = g_cache[i];
+        if (!e.used || e.targetGuid != targetGuid || e.spellId != spellId)
+            continue;
+        if (e.slot == SLOT_UNBOUND) {
+            if (waiting == nullptr)
+                waiting = &e;
+        } else if (unit != nullptr &&
+                   Aura::Data::ReadSpellID(unit, e.slot) == spellId) {
+            return &e;
+        }
+    }
+    return waiting;
+}
+
 // Marks the slot `e` occupies as within the active prefix, so later lookups
 // reach it. Every new entry passes through here (Claim is the only allocator),
 // which is what keeps the `[0, g_usedHigh)` invariant true for all writers.
@@ -385,23 +464,40 @@ void ConsumePendingMods(Entry &e, uint32_t now);
 // opens its own entry instead of overwriting the first's, and a recast by the
 // same caster refreshes theirs — keeping the descriptor slot already bound to
 // it.
-void StoreFromCast(uint64_t targetGuid, uint32_t spellId, uint64_t casterGuid,
-                   uint32_t expirationMs, uint32_t durationMs) {
+//
+// A spell the server keeps once per target (OneHolderPerTarget) has one
+// identity per target instead: a second caster's copy stacks onto the holder
+// or replaces it, and the result is the cast's caster and a full duration. On
+// stacking, tortoise-wow's AddSpellAuraHolder sets the holder's caster to the
+// new caster (vmangos keeps the first), and SetStackAmount resets the duration
+// even at max stacks. The client often sees nothing of this: at max stacks,
+// or when a replacement takes the same slot at the same count, no aura field
+// changes. So the cast rewrites the target's holder here and signals the
+// refresh itself.
+void StoreFromCast(uint64_t targetGuid, uint32_t spellId, const uint8_t *rec,
+                   uint64_t casterGuid, uint32_t expirationMs,
+                   uint32_t durationMs) {
     if (targetGuid == 0 || spellId == 0)
         return;
     const uint32_t now = NowMs();
-    Entry *e = FindByCaster(targetGuid, spellId, casterGuid);
-    // A lone unattributed entry for this aura is the same instance seen without
-    // a caster (seated by an application hook while we were out of view, or a
-    // group-array guess), so claim it rather than opening a second entry for
-    // one aura — the same adoption `ApplyDurationModifiers` does. Only when
-    // it's the unit's only entry for the spell: with several, "the one this
-    // cast refreshes" is a guess, and guessing wrong writes this caster's timer
-    // onto another's aura.
-    if (e == nullptr) {
-        Entry *sole = FindSole(targetGuid, spellId);
-        if (sole != nullptr && sole->casterGuid == 0)
-            e = sole;
+    Entry *e = nullptr;
+    if (OneHolderPerTarget(rec)) {
+        e = FindHolder(targetGuid, spellId);
+    } else {
+        e = FindByCaster(targetGuid, spellId, casterGuid);
+        // A lone unattributed entry for this aura is the same instance seen
+        // without a caster (seated by an application hook while we were out of
+        // view, or a group-array guess), so claim it rather than opening a
+        // second entry for one aura — the same adoption
+        // `ApplyDurationModifiers` does. Only when it's the unit's only entry
+        // for the spell: with several, "the one this cast refreshes" is a
+        // guess, and guessing wrong writes this caster's timer onto another's
+        // aura.
+        if (e == nullptr) {
+            Entry *sole = FindSole(targetGuid, spellId);
+            if (sole != nullptr && sole->casterGuid == 0)
+                e = sole;
+        }
     }
     if (e == nullptr) {
         e = Claim(now);
@@ -540,12 +636,35 @@ void StampGroupGuess(uint64_t guid, uint16_t spellId, int8_t kind, uint32_t now)
 // spell-ID match when nothing is bound to the slot keeps the pre-binding
 // behaviour, but only while the match is unambiguous — dropping one of two
 // casters' entries at random would take a live aura's caster with it.
-void Evict(uint64_t targetGuid, uint32_t spellId, int slot) {
+//
+// A spell the server keeps once per target (OneHolderPerTarget) can move
+// instead. When another caster's copy replaces the holder,
+// _AddSpellAuraHolder seats the new holder in the first free slot, which can
+// be lower than the old one. The engine reports that as Removed(old slot) and
+// then Added(new slot): its watcher (0x00604D00) makes every removal in one
+// pass against the new descriptor before it makes any addition. The cast
+// already wrote the new caster and timing into this entry (StoreFromCast), so
+// the entry follows the holder to the slot the descriptor now lists it in.
+// This is done only for an entry written within the seat window. An older
+// entry holds the replaced holder's data, and the application in the new slot
+// starts a fresh entry.
+void Evict(const uint8_t *unit, uint32_t spellId, int slot) {
+    const uint64_t targetGuid = ::Object::Guid(unit);
     if (targetGuid == 0 || spellId == 0)
         return;
     Entry *e = FindInstance(targetGuid, spellId, slot);
-    if (e != nullptr)
-        e->used = false;
+    if (e == nullptr)
+        return;
+    const int movedTo = DescriptorSlotOf(unit, spellId);
+    if (movedTo >= 0 && movedTo != slot &&
+        Time::Clock::Elapsed(e->stampMs, NowMs()) <= kSeatWindowMs &&
+        FindBySlot(targetGuid, spellId, movedTo) == nullptr &&
+        OneHolderPerTarget(
+            Spell::Lookup::RecordForID(static_cast<int>(spellId)))) {
+        e->slot = static_cast<int16_t>(movedTo);
+        return;
+    }
+    e->used = false;
 }
 
 // ---- Server-side duration modifiers (trigger-driven inference) -----------
@@ -695,15 +814,6 @@ int g_pendingRefreshCount = 0;
 void SignalEntryRefreshed(const Entry &e) {
     SignalEntryChanged(e);
     SignalRefreshed(e.targetGuid, e.spellId, e.slot);
-}
-
-// The slot of `unit`'s descriptor holding `spellId`, or -1.
-int DescriptorSlotOf(const uint8_t *unit, uint32_t spellId) {
-    for (int slot = 0; slot < Offsets::UNIT_AURA_TOTAL; ++slot) {
-        if (Aura::Data::ReadSpellID(unit, slot) == spellId)
-            return slot;
-    }
-    return -1;
 }
 
 // Reports the frame's refreshes whose aura the descriptor still holds, in the
@@ -1077,9 +1187,8 @@ CompressState *FindOrClaimCompressState(uint64_t targetGuid,
 // would compress it, this gate excludes it exactly as the server's does.
 // (Drain Soul passes via its effect-2 periodic damage: aura=[86,3,0].)
 bool HasPeriodicDamageOrLeech(const uint8_t *rec) {
-    constexpr int32_t kPeriodicDamage = 3, kPeriodicLeech = 53;
-    return Spell::Lookup::HasAuraEffect(rec, kPeriodicDamage) ||
-           Spell::Lookup::HasAuraEffect(rec, kPeriodicLeech);
+    return Spell::Lookup::HasAuraEffect(rec, Offsets::SPELL_AURA_PERIODIC_DAMAGE) ||
+           Spell::Lookup::HasAuraEffect(rec, Offsets::SPELL_AURA_PERIODIC_LEECH);
 }
 
 // Compression pairs by CASTER, mirroring the server (each warlock's Dark
@@ -1599,11 +1708,15 @@ void ApplyTriggeredAuras(uint64_t caster, uint32_t spellId, const uint8_t *rec,
         const uint32_t durationMs =
             CastDurationMs(auraRec, auraId, casterIsPlayer);
         const uint32_t expirationMs = durationMs > 0 ? now + durationMs : 0;
+        const bool oneHolder = OneHolderPerTarget(auraRec);
         for (int t = 0; t < numTargets; ++t) {
             ArmTriggeredAura(targets[t], auraId, caster, now);
-            if (FindByCaster(targets[t], auraId, caster) != nullptr &&
-                DescriptorListsAura(targets[t], auraId))
-                StoreFromCast(targets[t], auraId, caster, expirationMs,
+            // The instance this trigger refreshes, by StoreFromCast's identity.
+            const Entry *held = oneHolder
+                                    ? FindHolder(targets[t], auraId)
+                                    : FindByCaster(targets[t], auraId, caster);
+            if (held != nullptr && DescriptorListsAura(targets[t], auraId))
+                StoreFromCast(targets[t], auraId, auraRec, caster, expirationMs,
                               durationMs);
         }
     }
@@ -1813,7 +1926,8 @@ void HandleSpellGo(uint64_t caster, uint32_t spellId, const uint64_t *targets,
         RememberPlayerCast(spellId);
 
     for (int i = 0; i < numAuraTargets; ++i)
-        StoreFromCast(auraTargets[i], spellId, auraCaster, expirationMs, durationMs);
+        StoreFromCast(auraTargets[i], spellId, rec, auraCaster, expirationMs,
+                      durationMs);
 }
 
 // SMSG_SPELL_GO, decoded once by Spell::CastPacket: the caster, the spell and
@@ -1995,8 +2109,8 @@ const Game::HookAutoRegister _hookAuraStacks{
 // dispelled, was cancelled by its owner, or was replaced by a higher rank
 // (the diff dispatcher fires Removed(old) + Added(new)). Evict the cache
 // entry so the descriptor-drop fallback stops surfacing it. Same ABI as
-// OnAuraAdded (unit in ecx, slot + spellId on the stack); `slot` is unused
-// here — we evict by spellId.
+// OnAuraAdded (unit in ecx, slot + spellId on the stack); Evict finds the
+// entry by the slot it vacated.
 //
 // Always evict, even for a death-persistent aura (flask, world buff) on a
 // dead unit: the server keeps those through death WITHOUT changing any
@@ -2012,7 +2126,7 @@ void __fastcall OnAuraRemoved_h(void *unit, void *edx, uint32_t slot,
                                 uint32_t spellId) {
     g_origOnAuraRemoved(unit, edx, slot, spellId);
     NotifyObservers(MakeChange(ChangeType::Removed, unit, static_cast<int>(slot), spellId));
-    Evict(::Object::Guid(unit), spellId, static_cast<int>(slot));
+    Evict(static_cast<const uint8_t *>(unit), spellId, static_cast<int>(slot));
     NotifyIfPlayer(unit);
 }
 

@@ -101,6 +101,13 @@ by target and spell ID:
   their copies have no caster.
 - When the stack count of an aura changes, its expiration restarts, so a
   climbing stacking debuff (e.g. Shadow Weaving 1→5) refreshes.
+- A target can have only one copy of many auras, whoever casts them.
+  Examples are Sunder Armor, Faerie Fire, Curse of the Elements, and most
+  buffs. When another player casts such an aura on the target, that player
+  becomes the caster. The expiration restarts from that cast, also at max
+  stacks. Damage-over-time and heal-over-time auras, such as Corruption and
+  Renew, can have one copy from each caster. Each copy keeps its own caster
+  and timing.
 
 An application never replaces the data of a direct cast, so a
 directly-cast aura keeps its talented timing and its caster.
@@ -125,7 +132,7 @@ Implications:
   see changes, and the server sends nothing. The countdown therefore runs
   to 0 and the entry is removed. After that, `expirationTime` falls back
   to 0 (unknown) while the aura is still shown. Climbing stacks and
-  single-stack refreshes (a new cast) are unaffected.
+  refreshes from a new cast are unaffected, whoever casts it.
   Your own talents that cast an aura at a 100% chance are an exception
   (Improved Scorch 3/3, Shadow Weaving 5/5). Each hit of your affected
   spell refreshes the aura, so its countdown stays correct at max stacks.

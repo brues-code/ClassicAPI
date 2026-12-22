@@ -102,15 +102,6 @@ enum VictimState : uint32_t {
 // The aura a damage shield is (SpellAuraNames 15).
 constexpr int AURA_DAMAGE_SHIELD = 15;
 
-// Periodic aura types (SpellAuraNames) the log reads.
-constexpr uint32_t AURA_PERIODIC_DAMAGE = 3;
-constexpr uint32_t AURA_PERIODIC_HEAL = 8;
-constexpr uint32_t AURA_OBS_MOD_HEALTH = 20;
-constexpr uint32_t AURA_OBS_MOD_MANA = 21;
-constexpr uint32_t AURA_PERIODIC_ENERGIZE = 24;
-constexpr uint32_t AURA_PERIODIC_MANA_LEECH = 64;
-constexpr uint32_t AURA_PERIODIC_DAMAGE_PERCENT = 89;
-
 constexpr int kMaxDamageParts = 5;
 
 void *Unit(uint64_t guid) { return Object::ByGuid(Offsets::TYPEMASK_UNIT, guid); }
@@ -459,8 +450,8 @@ void PeriodicAuraLog(CDataStore *p) {
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t auraType = Read<uint32_t>(p);
         switch (auraType) {
-        case AURA_PERIODIC_DAMAGE:
-        case AURA_PERIODIC_DAMAGE_PERCENT: {
+        case Offsets::SPELL_AURA_PERIODIC_DAMAGE:
+        case Offsets::SPELL_AURA_PERIODIC_DAMAGE_PERCENT: {
             const int damage = Read<int32_t>(p);
             const uint32_t school = Read<uint32_t>(p);
             const int absorbed = Read<int32_t>(p);
@@ -470,16 +461,16 @@ void PeriodicAuraLog(CDataStore *p) {
             SpellDamage(caster, target, spell, damage, school, absorbed, resisted, 0, false, true);
             break;
         }
-        case AURA_PERIODIC_HEAL:
-        case AURA_OBS_MOD_HEALTH: {
+        case Offsets::SPELL_AURA_PERIODIC_HEAL:
+        case Offsets::SPELL_AURA_OBS_MOD_HEALTH: {
             const int amount = Read<int32_t>(p);
             if (Overrun(p))
                 return;
             Heal(caster, target, spell, amount, false, true);
             break;
         }
-        case AURA_OBS_MOD_MANA:
-        case AURA_PERIODIC_ENERGIZE: {
+        case Offsets::SPELL_AURA_OBS_MOD_MANA:
+        case Offsets::SPELL_AURA_PERIODIC_ENERGIZE: {
             const int powerType = Read<int32_t>(p);
             const int amount = Read<int32_t>(p);
             if (Overrun(p))
@@ -487,7 +478,7 @@ void PeriodicAuraLog(CDataStore *p) {
             Energize(caster, target, spell, powerType, amount, true);
             break;
         }
-        case AURA_PERIODIC_MANA_LEECH: {
+        case Offsets::SPELL_AURA_PERIODIC_MANA_LEECH: {
             const int powerType = Read<int32_t>(p);
             const int amount = Read<int32_t>(p);
             const float multiplier = Read<float>(p);

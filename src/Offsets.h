@@ -15438,6 +15438,12 @@ enum Offsets {
     // Unit::DealMeleeDamage). Verified in the client Spell.dbc: all 14
     // Judgement of Light/Wisdom/Justice/Crusader debuff ranks carry it.
     SPELL_ATTR_EX3_ALWAYS_HIT = 0x00040000,
+    // AttributesEx3 bit 7 (tortoise-wow / vmangos
+    // SPELL_ATTR_EX3_DOT_STACKING_RULE, "a separate (de)buff stack for each
+    // caster"): Unit::AddSpellAuraHolder lets two casters' copies coexist on
+    // one target. 22 client records carry it: every Curse of Agony and Insect
+    // Swarm rank among them. Read by Aura::Source.
+    SPELL_ATTR_EX3_DOT_STACKING_RULE = 0x00000080,
     // AttributesEx channel bits (CHANNELED_1 0x4 | CHANNELED_2 0x40) and the
     // AttributesEx2 autorepeat flag (bit 5, Auto Shot / Shoot) — each shared
     // by more than one module, so kept here rather than redefined locally.
@@ -15603,6 +15609,21 @@ enum Offsets {
     // 126 such effects: Improved Scorch 11095 → Fire Vulnerability 22959,
     // Shadow Weaving 15257 → 15258, Frostbite 11071 → 12494.
     SPELL_AURA_ADD_TARGET_TRIGGER = 109,
+    // Periodic and dummy aura types (tortoise-wow SpellAuraDefines.h). The
+    // combat log's SMSG_PERIODICAURALOG reader switches on the periodic ones;
+    // Unit::AddSpellAuraHolder lets two casters' copies of a spell coexist
+    // when every aura it applies is one of the ten kinds Aura::Source lists.
+    SPELL_AURA_PERIODIC_DAMAGE = 3,
+    SPELL_AURA_DUMMY = 4,
+    SPELL_AURA_PERIODIC_HEAL = 8,
+    SPELL_AURA_OBS_MOD_HEALTH = 20,
+    SPELL_AURA_OBS_MOD_MANA = 21,
+    SPELL_AURA_PERIODIC_ENERGIZE = 24,
+    SPELL_AURA_PERIODIC_LEECH = 53,
+    SPELL_AURA_PERIODIC_MANA_LEECH = 64,
+    SPELL_AURA_CHANNEL_DEATH_ITEM = 86,
+    SPELL_AURA_PERIODIC_DAMAGE_PERCENT = 89,
+    SPELL_AURA_POWER_BURN_MANA = 162,
 
     // SMSG_SPELL_COOLDOWN (0x134) handler, registered by the spell-opcode
     // boot registrar FUN_006e7150 exactly like the failure/channel handlers
