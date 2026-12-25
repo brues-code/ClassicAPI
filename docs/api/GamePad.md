@@ -622,8 +622,13 @@ gamepad possess bar uses pet action slots 11 to 18.
 |----------|---------|
 | `C_GamepadUI.GetFirstGamepadActionStorageSlotIndex()` | `181`. |
 | `C_GamepadUI.IsValidGamepadActionStorageSlotIndex(slot)` | `true` for 181 to 360. |
+| `C_GamepadUI.GetFirstGamepadActionBarStorageSlotIndexForActiveStance()` | The first slot of the stance bar for the active stance or form. `nil` when the stance or form has no action bar of its own. |
 | `C_GamepadUI.GetFirstGamepadPetActionStorageSlotIndex()` | `11`. |
 | `C_GamepadUI.IsValidGamepadPossessBarStorageSlotIndex(slot)` | `true` for 11 to 18. |
+
+Each stance bar has 8 slots. The first stance bar starts at slot 265, the
+second at 273, and so on. The number of the stance bar is the value of
+`GetBonusBarOffset()`.
 
 Pet action slots 11 to 18 are kept in the character's `WTF` folder. Each pet
 has its own 8 slots. These functions accept slots 11 to 18:

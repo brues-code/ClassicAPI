@@ -647,6 +647,17 @@ int FindSlotBySpellID(const uint8_t *unit, uint32_t spellID, const Filter *filte
     return -1;
 }
 
+bool HoldsCancelable(const uint8_t *unit, uint32_t spellID) {
+    if (unit == nullptr || spellID == 0)
+        return false;
+    for (int slot = 0; slot < Offsets::UNIT_AURA_TOTAL; ++slot) {
+        if (ReadSpellID(unit, slot) == spellID &&
+            (SlotNibble(unit, slot) & Offsets::UNIT_AURA_FLAG_CANCELABLE) != 0)
+            return true;
+    }
+    return false;
+}
+
 int FindSlotBySpellName(const uint8_t *unit, const char *spellName,
                         const Filter *filter, Match match) {
     if (unit == nullptr || spellName == nullptr || *spellName == '\0')

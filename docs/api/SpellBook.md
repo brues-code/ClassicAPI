@@ -126,6 +126,34 @@ Paired with
 [`C_SpellBook.GetSpellSkillLine`](#c_spellbookgetspellskilllinespellid) it
 answers "which of my tabs holds this spellID" without walking the book.
 
+## `C_SpellBook.IsSpellKnown(spellID [, spellBank])`
+
+Returns `true` if you know the spell. This is the same test as
+[`IsPlayerSpell`](Spell.md#isplayerspellspellid), which includes talents,
+racial spells and recipes.
+
+With `spellBank` = `Enum.SpellBookSpellBank.Pet`, the function tests the
+spellbook of your pet.
+
+```lua
+C_SpellBook.IsSpellKnown(133)                                -- you know Fireball
+C_SpellBook.IsSpellKnown(17253, Enum.SpellBookSpellBank.Pet) -- your pet knows Bite
+```
+
+If `spellID` is not a number, the function raises an error.
+
+## `C_SpellBook.PickupSpellBookItem(slotIndex, spellBank)`
+
+Puts the spell in a spellbook slot on the cursor. `spellBank` is
+`Enum.SpellBookSpellBank.Player` or `Enum.SpellBookSpellBank.Pet`.
+
+```lua
+C_SpellBook.PickupSpellBookItem(5, Enum.SpellBookSpellBank.Player)
+```
+
+If the cursor already holds a spell, the function only empties the
+cursor. The function does nothing for a passive spell and for an empty slot.
+
 ## `C_SpellBook.GetSpellBookItemCastCount(slotIndex, spellBank)`
 
 Spellbook-slot variant of

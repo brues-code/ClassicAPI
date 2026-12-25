@@ -84,12 +84,12 @@
 #include "item/Cooldown.h"
 #include "macro/ShowTooltip.h"
 #include "spell/Cooldown.h"
+#include "spell/DisplayCount.h"
 #include "spell/Info.h"
 #include "spell/Lookup.h"
 #include "unit/Identity.h"
 
 #include <cstdint>
-#include <cstdio>
 
 namespace Action::BarReads {
 
@@ -99,9 +99,6 @@ using SlotCooldown_t = void(__fastcall *)(uint32_t slot0, uint32_t *start, uint3
                                           uint32_t *enable);
 using SlotTest_t = bool(__fastcall *)(uint32_t slot0);
 using MacroIDToEntry_t = const uint8_t *(__fastcall *)(uint32_t macroID);
-
-constexpr int kDefaultMaxDisplayCount = 9999;
-constexpr const char *kDefaultReplacement = "*";
 
 bool EngineSlot(int slot0) { return slot0 >= 0 && slot0 < Offsets::ACTION_TABLE_MAX_SLOTS; }
 
@@ -371,36 +368,17 @@ int __fastcall Script_GetActionDisplayCount(void *L) {
     bool valid = false;
     if (!ActionArg(L, usage, &slot0, &valid))
         return 0;
-    int maxDisplayCount = kDefaultMaxDisplayCount;
-    if (Game::Lua::Type(L, 2) > Game::Lua::TYPE_NIL) {
-        if (!Game::Lua::IsNumber(L, 2)) {
-            Game::Lua::Error(L, usage);
-            return 0;
-        }
-        maxDisplayCount = static_cast<int>(Game::Lua::ToNumber(L, 2));
-    }
-    const char *replacement = kDefaultReplacement;
-    if (Game::Lua::Type(L, 3) > Game::Lua::TYPE_NIL) {
-        if (!Game::Lua::IsString(L, 3)) {
-            Game::Lua::Error(L, usage);
-            return 0;
-        }
-        replacement = Game::Lua::ToString(L, 3);
-    }
+    const Spell::DisplayCount::Limit limit = Spell::DisplayCount::ReadLimit(L, 2, usage);
     if (!valid)
         return 0;
     const int count = static_cast<int>(UseCount(slot0));
-    char text[16] = "";
     if (!IsConsumable(slot0) && !Action::SlotItem::IsStackable(slot0) &&
         (Action::SlotItem::ItemForSlot(slot0) != 0 || count < 1)) {
         // The charges branch: 1.12 has no charges, so maxCharges is never 2.
-    } else if (maxDisplayCount < count) {
-        Game::Lua::PushString(L, replacement);
+        Game::Lua::PushString(L, "");
         return 1;
-    } else {
-        std::snprintf(text, sizeof text, "%d", count);
     }
-    Game::Lua::PushString(L, text);
+    Spell::DisplayCount::Push(L, count, limit);
     return 1;
 }
 

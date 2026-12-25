@@ -38,6 +38,10 @@ uint64_t PlayerGuid();
 // CGPlayer-local fields are readable (see Offsets.h).
 const uint8_t *PlayerObject();
 
+// The unit the pet bar controls (VAR_PET_GUID): the player's pet or a charmed
+// unit. Null with none, or when it is not in the object manager.
+const uint8_t *PetObject();
+
 // The local player's `m_objectFields` descriptor
 // (`Object::Fields(PlayerObject())`), or null. This is the broadcast UpdateField block
 // (health / power / flags / UNIT_FIELD_CHANNEL_SPELL / …). Prefer this over

@@ -56,6 +56,18 @@ int ForSpell(int spellID) {
     return casts < 0 ? 0 : casts;
 }
 
+bool NeedsReagents(int spellID) {
+    const uint8_t *record = Spell::Lookup::RecordForID(spellID);
+    if (record == nullptr)
+        return false;
+    for (int i = 0; i < Offsets::SPELL_MAX_REAGENTS; ++i) {
+        if (Game::Read<int32_t>(record, Offsets::OFF_SPELL_REAGENT_ID + i * 4) != 0 &&
+            Game::Read<int32_t>(record, Offsets::OFF_SPELL_REAGENT_COUNT + i * 4) > 0)
+            return true;
+    }
+    return false;
+}
+
 namespace {
 
 int __fastcall Script_C_Spell_GetSpellCastCount(void *L) {

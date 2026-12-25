@@ -533,6 +533,30 @@ static int __fastcall Script_IsPlayerSpell(void *L) {
     return 1;
 }
 
+// `C_SpellBook.IsSpellKnown(spellID [, spellBank])` — the newer client's name
+// for IsPlayerSpell (its Blizzard_DeprecatedSpellBook defines IsPlayerSpell as
+// this call), with the pet's book as the second bank. _forever_ 1.60.1:
+// 0x1416155C0, the known-spell set for Player, the pet's spells for Pet.
+static int __fastcall Script_C_SpellBook_IsSpellKnown(void *L) {
+    if (!Game::Lua::IsNumber(L, 1)) {
+        Game::Lua::Error(
+            L, "Usage: local isKnown = C_SpellBook.IsSpellKnown(spellID [, spellBank])");
+        return 0;
+    }
+    const int spellID = static_cast<int>(Game::Lua::ToNumber(L, 1));
+    if (Spell::Lookup::SpellBankArgToBookType(L, 2) == 0) {
+        Game::Lua::PushBool(L, Spell::Known::IsKnown(static_cast<uint32_t>(spellID)));
+        return 1;
+    }
+    bool known = false;
+    Spell::Lookup::ForEachBookSpell(1, [&](int, int petSpell) {
+        known = petSpell == spellID;
+        return !known;
+    });
+    Game::Lua::PushBool(L, known);
+    return 1;
+}
+
 // `CanDualWield()` — true if the local player can equip a weapon in the off
 // hand. See Spell::Known::CanDualWield for why this is not the engine's own
 // CGPlayer_C::CanDualWield.
@@ -856,11 +880,19 @@ static const Game::Doc::Field kIsPlayerSpellArgs[] = {
     Game::Doc::Req("spellID", "number", "The spell to test."),
 };
 static const Game::Doc::Field kIsPlayerSpellRets[] = {
-    Game::Doc::Req("isKnown", "bool", "True when the player knows this exact spell ID."),
+    Game::Doc::Req("isKnown", "bool", "True only for this exact spell ID."),
 };
 static const Game::Doc::Function kIsPlayerSpell{
     "Returns whether the player knows the spell, talents, racials and recipes included.",
     kIsPlayerSpellArgs, kIsPlayerSpellRets, "SpellGlobals"};
+
+static const Game::Doc::Field kCSpellBookIsSpellKnownArgs[] = {
+    Game::Doc::Req("spellID", "number", "The spell to test."),
+    Game::Doc::Opt("spellBank", "SpellBookSpellBank", "0", "Player by default."),
+};
+static const Game::Doc::Function kCSpellBookIsSpellKnown{
+    "Returns whether the player, or the pet, knows the spell.", kCSpellBookIsSpellKnownArgs,
+    kIsPlayerSpellRets};
 
 static const Game::Doc::Field kCanDualWieldRets[] = {
     Game::Doc::Req("canDualWield", "bool", "True when the player has learned Dual Wield."),
@@ -982,6 +1014,9 @@ static void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_SpellBook", "GetSpellBookItemInfo",
                                       &Script_C_SpellBook_GetSpellBookItemInfo,
                                       &kGetSpellBookItemInfo);
+    Game::Lua::RegisterTableFunction("C_SpellBook", "IsSpellKnown",
+                                      &Script_C_SpellBook_IsSpellKnown,
+                                      &kCSpellBookIsSpellKnown);
     Game::Lua::RegisterTableFunction("C_SpellBook", "GetPlayerSpellsByAura",
                                       &Script_GetPlayerSpellsByAura,
                                       &kGetPlayerSpellsByAura);

@@ -41,7 +41,6 @@
 #include "equipmentset/Data.h"
 #include "event/EnteringWorld.h"
 #include "item/Data.h"
-#include "object/Resolve.h"
 #include "os/File.h"
 #include "settings/Paths.h"
 #include "spell/Lookup.h"
@@ -207,18 +206,8 @@ bool AuraActive(uint32_t spellID, uint32_t book) {
     // The engine resolves the active player (book 0) or the pet bar's unit
     // (VAR_PET_GUID) with TYPEMASK_UNIT and compares each aura slot with the
     // record's own id column, which is the spell id.
-    const uint8_t *unit =
-        book == 0 ? Unit::Identity::PlayerObject()
-                  : static_cast<const uint8_t *>(::Object::ByGuid(
-                        Offsets::TYPEMASK_UNIT, Game::Read<uint64_t>(Offsets::VAR_PET_GUID)));
-    if (unit == nullptr)
-        return false;
-    for (int slot = 0; slot < Offsets::UNIT_AURA_TOTAL; ++slot) {
-        if (Aura::Data::ReadSpellID(unit, slot) == spellID &&
-            (Aura::Data::SlotNibble(unit, slot) & Offsets::UNIT_AURA_FLAG_CANCELABLE) != 0)
-            return true;
-    }
-    return false;
+    return Aura::Data::HoldsCancelable(
+        book == 0 ? Unit::Identity::PlayerObject() : Unit::Identity::PetObject(), spellID);
 }
 
 } // namespace Action::Extended

@@ -202,6 +202,11 @@ int FindNthSlot(const uint8_t *unit, int oneBasedIndex, Filter filter,
 // -1 if not found.
 int FindSlotBySpellID(const uint8_t *unit, uint32_t spellID, const Filter *filter);
 
+// Whether a slot of `unit` holds `spellID` with the cancelable bit set: the
+// slot walk of the engine's active-icon test (FUN_ACTION_SPELL_ICON_ACTIVE).
+// False for a null unit.
+bool HoldsCancelable(const uint8_t *unit, uint32_t spellID);
+
 // Finds the first populated aura, in `WalkOrder`, whose locale-resolved spell
 // name equals `spellName` exactly — case included, as 3.80.2's by-name lookup
 // compares. `filter` nullptr searches buffs, then debuffs. Returns -1 if not

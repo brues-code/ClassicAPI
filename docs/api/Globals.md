@@ -226,6 +226,24 @@ included for parity — items here never report them.
 if select(12, GetItemInfo(id)) == Enum.ItemClass.Weapon then ...
 ```
 
+## `Enum.ItemWeaponSubclass`
+
+The weapon types: the `subClassID` of an item whose class is
+`Enum.ItemClass.Weapon`. [`GetItemInfo`](Item.md#c_itemgetiteminfoiteminfo)
+returns it as its 13th value.
+
+| Value | Field | Value | Field | Value | Field |
+|------:|-------|------:|-------|------:|-------|
+| 0 | `Axe1H` | 7 | `Sword1H` | 14 | `Generic` |
+| 1 | `Axe2H` | 8 | `Sword2H` | 15 | `Dagger` |
+| 2 | `Bows` | 9 | `Warglaive` | 16 | `Thrown` |
+| 3 | `Guns` | 10 | `Staff` | 17 | `Obsolete3` |
+| 4 | `Mace1H` | 11 | `Bearclaw` | 18 | `Crossbow` |
+| 5 | `Mace2H` | 12 | `Catclaw` | 19 | `Wand` |
+| 6 | `Polearm` | 13 | `Unarmed` | 20 | `Fishingpole` |
+
+`Unarmed` is the fist weapons.
+
 ## `Enum.ItemQuality`
 
 The item-quality enum — the numeric `quality` reported by

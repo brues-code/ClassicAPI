@@ -604,6 +604,23 @@ bank do not count, because a cast cannot use them.
 `spellIdentifier` accepts a spellID, a spell name, or a spell link, like
 [`C_Spell.GetSpellCooldown`](#c_spellgetspellcooldownspellidentifier--buf).
 
+## `C_Spell.GetSpellDisplayCount(spellIdentifier [, maxDisplayCount, replacementString])`
+
+Returns the count text for a spell button, as a string. The count is
+the number of casts that your reagents allow, as in
+[`C_Spell.GetSpellCastCount`](#c_spellgetspellcastcountspellidentifier).
+
+```lua
+C_Spell.GetSpellDisplayCount(23028)          -- "12" with 12 Arcane Powder
+C_Spell.GetSpellDisplayCount(23028, 9, "9+") -- "9+"
+C_Spell.GetSpellDisplayCount(133)            -- "" (Fireball has no reagents)
+```
+
+- `maxDisplayCount` is the largest count to show. It is 9999 by default.
+- `replacementString` is the text for a larger count. It is `"*"` by default.
+
+A spell that has reagents, but that you cannot cast, gives `"0"`.
+
 ## `C_Spell.GetSpellSubtext(spellIdentifier)`
 
 Returns the localized "Rank N" / "Passive" / "Racial Passive" /
@@ -974,6 +991,29 @@ If the name is not in your spellbook, the function returns nothing. A
 slot outside 1 to 1024 also returns nothing. A first argument that is
 not a number or a string raises an error.
 
+## `C_Spell.IsAutoRepeatSpell(spellIdentifier)` / `C_Spell.IsConsumableSpell(spellIdentifier)`
+
+The same two tests for a spell ID, a spell name or a spell link. The
+spell does not have to be in your spellbook.
+
+```lua
+C_Spell.IsAutoRepeatSpell(75)       -- true while Auto Shot repeats
+C_Spell.IsConsumableSpell(20484)    -- true: Rebirth uses a reagent
+```
+
+An unknown spell gives `false`.
+
+## `C_Spell.CancelAutoRepeatSpell()`
+
+Stops your auto repeat spell, such as Auto Shot or Shoot. Returns
+`true`, also when no spell repeats.
+
+```lua
+if C_Spell.IsAutoRepeatSpell(75) then
+    C_Spell.CancelAutoRepeatSpell()
+end
+```
+
 ## `C_Spell.GetSpellLossOfControlCooldown(spellIdentifier)`
 
 Returns `startTime, duration` for the loss-of-control effect that stops
@@ -1063,6 +1103,28 @@ on this. The function returns `true` in each of these cases:
   "queued to cast next" half of the documented semantics.
 - The player is channeling the spell (Fishing, Drain Soul, Ritual of
   Summoning, etc.).
+
+## `C_Spell.IsActiveSpell(spellIdentifier [, targetUnit])`
+
+Returns `true` while a toggle spell is on. Toggle spells are spells that
+you turn on and off, such as stances, forms, auras, aspects, stealth and
+mounts.
+
+```lua
+C_Spell.IsActiveSpell("Stealth")           -- true while you are stealthed
+C_Spell.IsActiveSpell(465, "party1")       -- true while party1 has Devotion Aura (Rank 1)
+```
+
+- Without `targetUnit`, the function tests your pet for a spell from the
+  pet spellbook. For any other spell it tests you.
+- The function compares the exact spell ID. Another rank of the spell
+  does not count.
+- A spell that is not a toggle gives `false`, also when its buff is on
+  the unit. To find any buff, use
+  [`C_UnitAuras`](UnitAuras.md).
+
+To turn the spell off, use
+[`C_Spell.CancelSpellByID`](#c_spellcancelspellbyidspellid--cancelspellbynamename).
 
 ## `C_Spell.IsSelfBuff(spellID)`
 
@@ -1814,6 +1876,21 @@ with `SPELL_FAILED_LOWLEVEL`; higher ranks auto-downrank.
 > The server also enforces explicit minimum and maximum target levels.
 > The client does not get these values. Thus the `spellLevel` rule is
 > the only target-level rule that the client can read.
+
+## `C_Spell.PickupSpell(spellIdentifier)`
+
+Puts a spell from your spellbook on the cursor. `spellIdentifier` is a
+spell ID, a spell name or a spell link.
+
+```lua
+C_Spell.PickupSpell("Fireball")
+PlaceAction(1)
+```
+
+If the cursor already holds a spell, the function only empties the
+cursor. The function does nothing for a passive spell, for a pet spell and
+for a spell that is not in your spellbook. For a pet spell, use
+[`C_SpellBook.PickupSpellBookItem`](SpellBook.md#c_spellbookpickupspellbookitemslotindex-spellbank).
 
 ## Stand, dismount and form settings (`autoStand`, `autoDismount`, `autoUnshift`)
 

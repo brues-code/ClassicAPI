@@ -31,8 +31,14 @@
 // 1.12's IsAutoRepeatAction helper (0x004E55B0). 4.3.4 also accepts its
 // separate auto-ranged-combat spell, which 1.12 folds into the same one.
 // IsConsumableSpell: any reagent with a positive count.
+//
+// `C_Spell.IsAutoRepeatSpell(spellIdentifier)` and
+// `C_Spell.IsConsumableSpell(spellIdentifier)` are the newer client's by-ID
+// forms of the last two (_forever_ 1.60.1: 0x1415EFD00, false for a pet-book
+// spell; 0x1415F0710).
 
 #include "Arg.h"
+#include "CastCount.h"
 #include "Lookup.h"
 
 #include "Game.h"
@@ -80,6 +86,10 @@ bool ReadSlot(void *L, const char *function, int *spellID, int *bookType) {
     return false;
 }
 
+bool IsRepeating(int spellID) {
+    return spellID != 0 && Game::Read<int32_t>(Offsets::VAR_ACTIVE_AUTO_REPEAT_SPELL) == spellID;
+}
+
 int __fastcall Script_IsAttackSpell(void *L) {
     int spellID, bookType;
     if (!ReadSlot(L, "IsAttackSpell", &spellID, &bookType))
@@ -95,9 +105,12 @@ int __fastcall Script_IsAutoRepeatSpell(void *L) {
     int spellID, bookType;
     if (!ReadSlot(L, "IsAutoRepeatSpell", &spellID, &bookType))
         return 0;
-    Game::Lua::PushBool(L, spellID != 0 && bookType == 0 &&
-                               Game::Read<int32_t>(Offsets::VAR_ACTIVE_AUTO_REPEAT_SPELL) ==
-                                   spellID);
+    Game::Lua::PushBool(L, bookType == 0 && IsRepeating(spellID));
+    return 1;
+}
+
+int __fastcall Script_C_Spell_IsAutoRepeatSpell(void *L) {
+    Game::Lua::PushBool(L, IsRepeating(Spell::Arg::ResolveSpellID(L, 1)));
     return 1;
 }
 
@@ -108,14 +121,12 @@ int __fastcall Script_IsConsumableSpell(void *L) {
     else if (!ReadSlot(L, "IsConsumableSpell", &spellID, &bookType))
         return 0;
 
-    bool consumable = false;
-    if (const uint8_t *spell = Spell::Lookup::RecordForID(spellID)) {
-        for (int i = 0; i < Offsets::SPELL_MAX_REAGENTS && !consumable; ++i)
-            consumable =
-                Game::Read<int32_t>(spell, Offsets::OFF_SPELL_REAGENT_ID + i * 4) != 0 &&
-                Game::Read<int32_t>(spell, Offsets::OFF_SPELL_REAGENT_COUNT + i * 4) > 0;
-    }
-    Game::Lua::PushBool(L, consumable);
+    Game::Lua::PushBool(L, Spell::CastCount::NeedsReagents(spellID));
+    return 1;
+}
+
+int __fastcall Script_C_Spell_IsConsumableSpell(void *L) {
+    Game::Lua::PushBool(L, Spell::CastCount::NeedsReagents(Spell::Arg::ResolveSpellID(L, 1)));
     return 1;
 }
 
@@ -150,6 +161,14 @@ const Game::Doc::Function kIsConsumableSpell{
     "Returns true if a spell uses up reagents.",
     kConsumableArgs, kConsumableRets, "SpellGlobals"};
 
+const Game::Doc::Field kSpellArgs[] = {
+    Game::Doc::Req("spellIdentifier", "SpellIdentifier", "A spell ID, spell link, or spell name."),
+};
+const Game::Doc::Function kCSpellIsAutoRepeatSpell{
+    "Returns true if the spell repeats now, such as Auto Shot.", kSpellArgs, kAutoRepeatRets};
+const Game::Doc::Function kCSpellIsConsumableSpell{
+    "Returns true if a spell uses up reagents.", kSpellArgs, kConsumableRets};
+
 } // namespace
 
 static void RegisterLuaFunctions() {
@@ -158,6 +177,12 @@ static void RegisterLuaFunctions() {
                                       &kIsAutoRepeatSpell);
     Game::Lua::RegisterGlobalFunction("IsConsumableSpell", &Script_IsConsumableSpell,
                                       &kIsConsumableSpell);
+    Game::Lua::RegisterTableFunction("C_Spell", "IsAutoRepeatSpell",
+                                     &Script_C_Spell_IsAutoRepeatSpell,
+                                     &kCSpellIsAutoRepeatSpell);
+    Game::Lua::RegisterTableFunction("C_Spell", "IsConsumableSpell",
+                                     &Script_C_Spell_IsConsumableSpell,
+                                     &kCSpellIsConsumableSpell);
 }
 
 static const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

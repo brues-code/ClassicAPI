@@ -456,6 +456,19 @@ table.count({ [-3] = "x" })           -- 1, 0, 0
 Pure iteration over the table (`lua_next`), so no dependency on Lua's internal
 storage layout. Errors on non-table input.
 
+## `table.contains(tbl, value)`
+
+Returns `true` if a value in the table is equal to `value`.
+
+```lua
+table.contains({ "a", "b" }, "b")   -- true
+table.contains({ key = 5 }, 5)      -- true
+table.contains({ key = 5 }, "key")  -- false (keys do not count)
+```
+
+The function compares as the `==` operator does. For a `nil` value it returns
+`false`. A first argument that is not a table raises an error.
+
 ## `table.create(arraySizeHint [, nodeSizeHint])`
 
 Returns a new empty table with space for `arraySizeHint` array entries (keys
@@ -899,6 +912,35 @@ math.cosh(0)  -- 1
 math.sinh(0)  -- 0
 math.tanh(1)  -- 0.76159415595576
 ```
+
+## `math.clamp(value, minimum, maximum)`
+
+Limits `value` to the range from `minimum` to `maximum`, and returns the
+result.
+
+```lua
+math.clamp(5, 1, 3)   -- 3
+math.clamp(-2, 0, 1)  -- 0
+math.clamp(2, 1, 3)   -- 2
+```
+
+If `minimum` is more than `maximum`, the function returns `maximum`. The three
+arguments must be numbers. Any other type raises an error.
+
+## `math.round(value [, decimalPlaces])`
+
+Rounds `value` to a number of decimals. `decimalPlaces` is 0 by default. A half
+rounds away from zero.
+
+```lua
+math.round(2.5)          -- 3
+math.round(-2.5)         -- -3
+math.round(1234.567, 2)  -- 1234.57
+math.round(1250, -2)     -- 1300
+```
+
+A negative `decimalPlaces` rounds to tens, hundreds and so on. For -7 or less,
+the result is always 0.
 
 ## `coroutine.*`
 

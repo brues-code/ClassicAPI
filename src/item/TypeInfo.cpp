@@ -264,6 +264,18 @@ constexpr Game::Lua::EnumIntegerEntry kItemClassEntries[] = {
     {"Profession", 19},
 };
 
+// `Enum.ItemWeaponSubclass` — the `subClassID` of a weapon, the newer
+// client's names (ItemConstantsDocumentation) for ItemSubClass.dbc's rows of
+// class 2, which has the same numbers.
+constexpr Game::Lua::EnumIntegerEntry kItemWeaponSubclassEntries[] = {
+    {"Axe1H", 0},      {"Axe2H", 1},     {"Bows", 2},        {"Guns", 3},
+    {"Mace1H", 4},     {"Mace2H", 5},    {"Polearm", 6},     {"Sword1H", 7},
+    {"Sword2H", 8},    {"Warglaive", 9}, {"Staff", 10},      {"Bearclaw", 11},
+    {"Catclaw", 12},   {"Unarmed", 13},  {"Generic", 14},    {"Dagger", 15},
+    {"Thrown", 16},    {"Obsolete3", 17}, {"Crossbow", 18},  {"Wand", 19},
+    {"Fishingpole", 20},
+};
+
 // `Enum.ItemQuality` — the numeric `quality` reported by `GetItemInfo` /
 // `C_Item.GetItemQuality`. Values 0..6 are all vanilla ever uses; the
 // post-vanilla Heirloom (7) and WoWToken (8) tiers are omitted (no such
@@ -351,6 +363,8 @@ void RegisterLuaFunctions() {
     Game::Lua::RegisterIntegerEnum("Enum", "InventoryType", kInventoryTypeEntries, "Item");
     Game::Lua::RegisterIntegerEnum("Enum", "ItemClass", kItemClassEntries, "Item");
     Game::Lua::RegisterIntegerEnum("Enum", "ItemQuality", kItemQualityEntries, "Item");
+    Game::Lua::RegisterIntegerEnum("Enum", "ItemWeaponSubclass", kItemWeaponSubclassEntries,
+                                   "Item");
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

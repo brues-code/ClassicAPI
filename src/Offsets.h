@@ -10808,6 +10808,14 @@ enum Offsets {
     // (or self). Raises "Invalid spell slot in CastSpell" for a bad slot.
     FUN_SCRIPT_CAST_SPELL = 0x004B42F0,
 
+    // PickupBookSpell — `void __fastcall(uint slot0, int pet)`, plain RET, the
+    // function under Script_PickupSpell (0x004B42A0). Clears the cursor; when
+    // it held a spell, or the slot is empty or past 0x3FF, that is all (the
+    // same spell plays the drop sound). Else the slot's spell goes on the
+    // cursor (FUN_CURSOR_PICKUP_SPELL, or as a pet action for the pet book)
+    // with the pickup sound. Disassembled 0x004B3260..0x004B32DA.
+    FUN_PICKUP_BOOK_SPELL = 0x004B3260,
+
     // ReadBookSlotArgs — `int __fastcall(void *L, int *slot, int *pet)`,
     // `ret 4`. Needs a number at stack[1] and a string at stack[2]; writes
     // the 0-based slot (fails outside 0..0x3FF) and pet = stack[2] is "pet"

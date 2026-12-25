@@ -25,9 +25,11 @@
 //     action indices right after the pet bar's 10
 //     (Offsets::PET_ACTION_SLOT_COUNT), one gamepad bar's 8, stored by
 //     Pet::ExtendedBar.
-// GetFirstGamepadActionBarStorageSlotIndexForActiveStance is not here: it was
-// nil on a stanceless character, and its slots with a stance were never
-// probed.
+//   - GetFirstGamepadActionBarStorageSlotIndexForActiveStance() is nil with no
+//     bonus action bar, else one gamepad bar per bonus bar, right after the
+//     three pages (265 for bonus bar 1), nil past 360. Read in the client's
+//     code (0x140FCCA10): zero-based 0xD8 + 8 * i, i = the bonus bar's page
+//     index (0x1424B3900: the form's BonusActionBar + 5).
 //
 // The override cvars GamepadPossessBarOverride / GamepadStanceBarOverride
 // (camelot's defaults, help and category) say which gamepad bar the possess
@@ -63,9 +65,12 @@ constexpr int kSlotsPerBar = kSlotsPerGroup * kGroupsPerBar;
 constexpr int kPageableBarsPerPage = 4;
 constexpr int kPageableSlotsPerStandardPage = kPageableBarsPerPage * kSlotsPerBar;
 constexpr int kStandardPages = 3;
+constexpr int kReservedSlotsPerPage = 4;
 
 constexpr int kFirstActionSlot = Action::Extended::kFirstGamepadSlot0 + 1;
 constexpr int kLastActionSlot = Action::Extended::kEndSlot0;
+constexpr int kFirstStanceSlot =
+    kFirstActionSlot + kStandardPages * (kPageableSlotsPerStandardPage - kReservedSlotsPerPage);
 constexpr int kFirstPetSlot = Pet::ExtendedBar::kFirstSlot0 + 1;
 constexpr int kLastPetSlot = Pet::ExtendedBar::kEndSlot0;
 static_assert(Pet::ExtendedBar::kSlotCount == kSlotsPerBar, "the possess bar is one gamepad bar");
@@ -74,6 +79,15 @@ static_assert(Pet::ExtendedBar::kSlotCount == kSlotsPerBar, "the possess bar is 
 
 int __fastcall Script_GetFirstGamepadActionStorageSlotIndex(void *L) {
     Game::Lua::PushNumber(L, kFirstActionSlot);
+    return 1;
+}
+
+int __fastcall Script_GetFirstGamepadActionBarStorageSlotIndexForActiveStance(void *L) {
+    const uint32_t bonusBar = Game::Read<uint32_t>(Offsets::VAR_BONUS_BAR_OFFSET);
+    if (bonusBar == 0 || bonusBar > (kLastActionSlot - kFirstStanceSlot + 1) / kSlotsPerBar)
+        Game::Lua::PushNil(L);
+    else
+        Game::Lua::PushNumber(L, kFirstStanceSlot + (bonusBar - 1) * kSlotsPerBar);
     return 1;
 }
 
@@ -111,6 +125,14 @@ const Game::Doc::Field kFirstActionRets[] = {
 };
 const Game::Doc::Function kFirstActionDoc{
     "Returns the first action slot of the gamepad action bars' storage.", {}, kFirstActionRets};
+
+const Game::Doc::Field kFirstStanceRets[] = {
+    Game::Doc::Opt("activeStanceFirstGamepadStorageSlotIndex", "luaIndex", nullptr,
+                   "Nil when no stance or form with its own action bar is active."),
+};
+const Game::Doc::Function kFirstStanceDoc{
+    "Returns the first action slot of the gamepad stance bar for the active stance or form.", {},
+    kFirstStanceRets};
 
 const Game::Doc::Field kFirstPetRets[] = {
     Game::Doc::Req("firstGamepadPetActionStorageSlotID", "luaIndex"),
@@ -154,7 +176,7 @@ const Game::Lua::EnumIntegerEntry kBarConstants[] = {
     {"NUM_PAGEABLE_BARS_IN_GAMEPAD_ACTION_BAR_PAGE_UNIT", kPageableBarsPerPage},
     {"NUM_PAGEABLE_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT_STANDARD_PAGE",
      kPageableSlotsPerStandardPage},
-    {"NUM_RESERVED_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT", 4},
+    {"NUM_RESERVED_SLOTS_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT", kReservedSlotsPerPage},
     {"NUM_PAGES_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT", 4},
     {"NUM_STANDARD_PAGES_PER_GAMEPAD_ACTION_BAR_PAGE_UNIT", kStandardPages},
     {"GAMEPAD_ACTION_BAR_PAGE_UNIT_SPECIAL_PAGE_INDEX", 4},
@@ -245,6 +267,9 @@ void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_GamepadUI", "GetFirstGamepadActionStorageSlotIndex",
                                      &Script_GetFirstGamepadActionStorageSlotIndex,
                                      &kFirstActionDoc);
+    Game::Lua::RegisterTableFunction(
+        "C_GamepadUI", "GetFirstGamepadActionBarStorageSlotIndexForActiveStance",
+        &Script_GetFirstGamepadActionBarStorageSlotIndexForActiveStance, &kFirstStanceDoc);
     Game::Lua::RegisterTableFunction("C_GamepadUI", "GetFirstGamepadPetActionStorageSlotIndex",
                                      &Script_GetFirstGamepadPetActionStorageSlotIndex,
                                      &kFirstPetDoc);

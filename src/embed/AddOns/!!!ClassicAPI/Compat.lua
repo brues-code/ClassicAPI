@@ -74,6 +74,44 @@ function C_ActionBar.ShouldShowKeyring()
     return true
 end
 
+-- The engine never sets an action button's check or cooldown by itself in this
+-- client, so no button is registered with it.
+function C_ActionBar.UnregisterActionUIButton(checkboxFrame)
+end
+
+-- No learned spell flies to an action bar in this client, so none waits for
+-- its animation.
+function C_SpellBook.AbortSpellIntro(spellID)
+end
+
+-- This client has no level link, no game rules, no build options and no "move
+-- to" pet order that waits for a click.
+C_LevelLink = C_LevelLink or {}
+
+function C_LevelLink.IsSpellLocked(spellID)
+    return false
+end
+
+C_GameRules = C_GameRules or {}
+
+function C_GameRules.IsGameRuleActive(gameRule)
+    return false
+end
+
+Enum.GameRule = {
+    ActionbarIconIntroDisabled = 60,
+}
+
+function GetBuildOption(name)
+    return nil
+end
+
+C_PetInfo = C_PetInfo or {}
+
+function C_PetInfo.IsPetOrderMoveToPending()
+    return false
+end
+
 -- C_AutoComplete's names come from the DLL. This client has no Battle.net
 -- friends to give a presence ID for, and no other realm a name can address.
 function C_AutoComplete.GetAutoCompletePresenceID(name)

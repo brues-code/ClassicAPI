@@ -19,6 +19,11 @@
 // truth on what's actually cancelable — non-cancelable auras are
 // rejected server-side as no-ops.
 //
+// `C_Spell.CancelAutoRepeatSpell()` stops the auto-repeat spell through
+// FUN_STOP_AUTO_REPEAT_SPELL. It answers as the _forever_ 1.60.1 client does
+// (0x141F18190): true, also with nothing to stop; false only for a repeating
+// spell with an attribute that forbids it, which no 1.12 spell has.
+//
 // Vanilla server only accepts cancel for the local player's own
 // auras, so there's no `unit` parameter — matches what these modern
 // functions actually do.
@@ -45,6 +50,13 @@ int __fastcall Script_CancelSpellByID(void *L) {
         return 0;
     SendCancel(static_cast<int>(Game::Lua::ToNumber(L, 1)));
     return 0;
+}
+
+int __fastcall Script_CancelAutoRepeatSpell(void *L) {
+    if (Game::Read<int32_t>(Offsets::VAR_ACTIVE_AUTO_REPEAT_SPELL) != 0)
+        reinterpret_cast<void(__cdecl *)()>(Offsets::FUN_STOP_AUTO_REPEAT_SPELL)();
+    Game::Lua::PushBool(L, true);
+    return 1;
 }
 
 int __fastcall Script_CancelSpellByName(void *L) {
@@ -87,6 +99,12 @@ const Game::Doc::Field kByIDArgs[] = {
 const Game::Doc::Function kCancelSpellByID{
     "Cancels one of your own buffs by spell ID.", kByIDArgs, {}};
 
+const Game::Doc::Field kAutoRepeatRets[] = {
+    Game::Doc::Req("wasCancelled", "bool", "True, also when no spell was repeating."),
+};
+const Game::Doc::Function kCancelAutoRepeatSpell{
+    "Stops your auto repeat spell, such as Auto Shot or Shoot.", {}, kAutoRepeatRets};
+
 const Game::Doc::Field kByNameArgs[] = {
     Game::Doc::Req("name", "string",
                    "The aura's name, matched without regard to case. The text from the "
@@ -128,6 +146,8 @@ bool CancelPlayerAura(int auraType, int miscValue) {
 static void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_Spell", "CancelSpellByID",
                                      &Script_CancelSpellByID, &kCancelSpellByID);
+    Game::Lua::RegisterTableFunction("C_Spell", "CancelAutoRepeatSpell",
+                                     &Script_CancelAutoRepeatSpell, &kCancelAutoRepeatSpell);
     Game::Lua::RegisterGlobalFunction("CancelSpellByName",
                                       &Script_CancelSpellByName, &kCancelSpellByName);
 }

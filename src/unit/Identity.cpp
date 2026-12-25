@@ -100,6 +100,11 @@ const uint8_t *PlayerInventoryManager() {
     return player + Offsets::OFF_PLAYER_INVENTORY_MANAGER;
 }
 
+const uint8_t *PetObject() {
+    return static_cast<const uint8_t *>(Object::ByGuid(
+        Offsets::TYPEMASK_UNIT, Game::Read<uint64_t>(Offsets::VAR_PET_GUID)));
+}
+
 const uint8_t *PlayerDescriptor() {
     const uint8_t *player = PlayerObject();
     if (player == nullptr)

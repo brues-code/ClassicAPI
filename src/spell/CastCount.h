@@ -19,4 +19,8 @@ namespace Spell::CastCount {
 // 0 for an unknown spell and for a spell with no reagents.
 int ForSpell(int spellID);
 
+// Whether a cast of `spellID` uses up reagents: any reagent with a positive
+// count. False for an unknown spell.
+bool NeedsReagents(int spellID);
+
 } // namespace Spell::CastCount
