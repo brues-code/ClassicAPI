@@ -3,7 +3,8 @@
 // APIDocumentation shape (the tables C_APIDocumentation.GetSystem returns).
 // The same command writes cvars.json beside it, every cvar ClassicAPI adds;
 // tools/Update-CVarList.ps1 writes cvar-docs.json, the docs/api section that
-// explains each one. Those two make the cvar view (#/CVars).
+// explains each one. Those two make the cvar view (#/CVars). The event view
+// (#/Events) lists the events of every system in api.json.
 // Names are shown the way the in-game /classicapi browser shows them
 // (src/embed/AddOns/!!!ClassicAPI/APIDocumentation).
 'use strict';
@@ -19,13 +20,15 @@ const state = {
   systems: [],
   bySystem: new Map(), // system Name -> system
   tables: new Map(),   // Structure / Enumeration / Constants Name -> { system, table }
+  events: [],          // { sys, ev } of every system, sorted by event name
   items: [],           // search index
   cvars: [],           // cvars.json: { Name, Default, Help?, Character }, sorted by name
   cvarDocs: {},        // cvar-docs.json: Name -> [page title, "Page.md#anchor"]
 };
 
-// The cvar view has a route of its own, in the place of a system.
+// The cvar and event views have routes of their own, in the place of a system.
 const CVARS = { Name: 'CVars' };
+const EVENTS = { Name: 'Events' };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,12 +159,35 @@ function renderCVars() {
     footer('the cvars');
 }
 
+function renderEvents() {
+  // An event name breaks only after an underscore, so a narrow column keeps whole words.
+  const rows = state.events.map(({ sys, ev }) => {
+    const payload = list(ev.Payload).map(fieldArg).join(', ');
+    return `<tr><td class="name"><a href="${href(sys.Name, 'e', ev.Name)}">` +
+      `<code>${esc(ev.LiteralName).replace(/_/g, '_<wbr>')}</code></a></td>` +
+      `<td><a href="${href(sys.Name)}">${esc(sys.Name)}</a></td>` +
+      `<td>${payload ? `<code>${esc(payload)}</code>` : ''}</td>` +
+      `<td>${esc(docs(ev).join(' '))}</td></tr>`;
+  }).join('');
+  $('content').innerHTML = '<h1>Events</h1>' +
+    `<p class="meta">${state.events.length} events</p>` +
+    '<p>Each event that ClassicAPI adds to the game, with its payload: the values that the event ' +
+    'gives to a handler. To get an event, register it with <code>frame:RegisterEvent</code>. ' +
+    'The name of an event links to its full entry, in the system that has the event.</p>' +
+    '<p>ClassicAPI also changes some events that the game already has. For example, ' +
+    '<code>PLAYER_ENTERING_WORLD</code> gets a payload. This list does not show those events. ' +
+    `<a href="${esc(docsFile + 'Events.md')}">docs/api/Events.md</a> explains the changes.</p>` +
+    '<table class="fields events"><thead><tr><th>Event</th><th>System</th><th>Payload</th>' +
+    `<th>Description</th></tr></thead><tbody>${rows}</tbody></table>` +
+    footer();
+}
+
 function renderHome() {
   const fns = state.systems.reduce((n, s) => n + list(s.Functions).length, 0);
-  const evs = state.systems.reduce((n, s) => n + list(s.Events).length, 0);
   const tbs = state.systems.reduce((n, s) => n + list(s.Tables).length, 0);
   $('content').innerHTML = '<h1>ClassicAPI API Reference</h1>' +
-    `<p class="meta">${state.systems.length} systems · ${fns} functions · ${evs} events · ${tbs} tables</p>` +
+    `<p class="meta">${state.systems.length} systems · ${fns} functions · ` +
+    `<a href="${href(EVENTS.Name)}">${state.events.length} events</a> · ${tbs} tables</p>` +
     '<p>Every function, event and table ClassicAPI adds to the WoW 1.12.1 Lua environment, with its ' +
     'arguments, return values and types. Pick a system, or search with the box on the left. ' +
     `The long-form reference, with notes and examples, is in <a href="${esc(docsFolder)}">docs/api</a>.</p>` +
@@ -188,11 +214,11 @@ function renderNav(current) {
       `<li><a href="${href(s.Name)}"${s === current ? ' class="current"' : ''}>${esc(s.Name)}<span class="count">${count(s)}</span></a></li>`
     ).join('') + '</ul>';
   };
-  const cvars = state.cvars.length
-    ? `<h4>Settings</h4><ul><li><a href="${href(CVARS.Name)}"${current === CVARS ? ' class="current"' : ''}>` +
-      `Console variables<span class="count">${state.cvars.length}</span></a></li></ul>`
-    : '';
-  $('nav').innerHTML = cvars + group('Systems', 'System') + group('Widget API', 'ScriptObject');
+  const view = (v, title, n) =>
+    `<li><a href="${href(v.Name)}"${current === v ? ' class="current"' : ''}>${title}<span class="count">${n}</span></a></li>`;
+  const lists = '<h4>Lists</h4><ul>' + view(EVENTS, 'Events', state.events.length) +
+    (state.cvars.length ? view(CVARS, 'Console variables', state.cvars.length) : '') + '</ul>';
+  $('nav').innerHTML = lists + group('Systems', 'System') + group('Widget API', 'ScriptObject');
 }
 
 function buildIndex() {
@@ -245,16 +271,19 @@ function renderResults(query) {
   return results;
 }
 
-// ---- Routing: #/System or #/System/kind/Name; #/CVars or #/CVars/c/Name -----------------
+// ---- Routing: #/System or #/System/kind/Name; #/CVars or #/CVars/c/Name; #/Events -------
 
 let currentSystem = null;
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  const sys = parts[0] === CVARS.Name && state.cvars.length ? CVARS : parts[0] ? state.bySystem.get(parts[0]) : null;
+  const sys = parts[0] === CVARS.Name && state.cvars.length ? CVARS
+    : parts[0] === EVENTS.Name ? EVENTS
+    : parts[0] ? state.bySystem.get(parts[0]) : null;
   if (sys !== currentSystem || !sys) {
     currentSystem = sys;
     if (sys === CVARS) renderCVars();
+    else if (sys === EVENTS) renderEvents();
     else if (sys) renderSystem(sys);
     else renderHome();
     if (!$('search').value.trim()) renderNav(sys);
@@ -304,7 +333,10 @@ async function main() {
   for (const sys of state.systems) {
     state.bySystem.set(sys.Name, sys);
     for (const t of list(sys.Tables)) state.tables.set(t.Name, { system: sys, table: t });
+    for (const ev of list(sys.Events)) state.events.push({ sys, ev });
   }
+  // Ordinal, so that the order is the same in each browser and locale.
+  state.events.sort((a, b) => (a.ev.LiteralName < b.ev.LiteralName ? -1 : a.ev.LiteralName > b.ev.LiteralName ? 1 : 0));
   // Without cvars.json there is no cvar view; without cvar-docs.json, no links in it.
   try {
     const [cvars, cvarDocs] = await Promise.all([fetch('cvars.json'), fetch('cvar-docs.json')]);

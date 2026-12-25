@@ -118,3 +118,4 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
 .cvars tr { scroll-margin-top: 12px; }
 .cvars tr.target td { background: var(--code-bg); }
 .cvars td.name { white-space: normal; overflow-wrap: anywhere; }
+.events td.name { white-space: normal; }
