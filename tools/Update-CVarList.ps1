@@ -80,9 +80,11 @@ foreach ($page in Get-ApiPages $apiDir) {
 function Format-Cell([string] $text) { return $text -replace '\|', '\|' }
 
 # A default in a code span, a control character as its Lua escape ("\002"),
-# as the pages write such a value.
+# as the pages write such a value. The empty test is by length: -eq compares
+# by culture, and under ICU (PowerShell 7 on Linux) a control character
+# compares equal to nothing, so "\002" -eq '' is true there.
 function Format-Default([string] $value) {
-    if ($value -eq '') { return '(empty)' }
+    if ([string]::IsNullOrEmpty($value)) { return '(empty)' }
     $escaped = [regex]::Replace($value, '[\x00-\x1F\x7F]', { param($m) '\{0:D3}' -f [int][char]$m.Value })
     return "``$(Format-Cell $escaped)``"
 }

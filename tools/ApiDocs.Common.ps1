@@ -64,22 +64,28 @@ function Get-ApiPages([string] $apiDir) {
 # Replaces everything after the line `$marker` (a `## ` heading) in `$path`
 # with `$generated` (lines, the heading first), or with -Check only compares.
 # Returns 0, or 1 for -Check when the file is out of date.
+#
+# The search and the compare are ordinal. -ne and String.IndexOf(string)
+# compare by culture, and under ICU (PowerShell 7 on Linux, what CI runs)
+# that ignores control characters, so two texts that differ only in one
+# would compare equal.
 function Update-GeneratedTail([string] $path, [string] $marker, [string[]] $generated,
                               [string] $script, [switch] $Check) {
     $name = [IO.Path]::GetFileName($path)
     $current = [IO.File]::ReadAllText($path, $utf8) -replace "`r`n", "`n"
-    $at = $current.IndexOf("`n$marker`n")
+    $at = $current.IndexOf("`n$marker`n", [StringComparison]::Ordinal)
     if ($at -lt 0) { throw "${name} has no '$marker' heading" }
     $result = $current.Substring(0, $at + 1) + ($generated -join "`n") + "`n"
+    $same = [string]::Equals($result, $current, [StringComparison]::Ordinal)
     if ($Check) {
-        if ($result -ne $current) {
+        if (-not $same) {
             Write-Host "docs/api/$name is out of date. Run ./tools/$script and commit the result."
             return 1
         }
         Write-Host "docs/api/$name is up to date."
         return 0
     }
-    if ($result -ne $current) {
+    if (-not $same) {
         [IO.File]::WriteAllText($path, $result, $utf8)
         Write-Host "docs/api/$name updated."
     } else {
