@@ -25,52 +25,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $apiDir = Join-Path $repo 'docs/api'
 $indexPath = Join-Path $apiDir 'README.md'
-$utf8 = New-Object System.Text.UTF8Encoding($false)
+. (Join-Path $PSScriptRoot 'ApiDocs.Common.ps1')
 
-# GitHub's heading anchor: link and image syntax reduced to its text,
-# lowercased, everything but letters, marks, digits, connector punctuation,
-# hyphens and spaces dropped, spaces turned into hyphens. A repeated anchor
-# gets -1, -2, ... in document order.
-function Get-Anchor([string] $text, [hashtable] $seen) {
-    $text = $text -replace '!?\[([^\]]*)\]\([^)]*\)', '$1'
-    $base = ($text.ToLowerInvariant() -replace '[^\p{L}\p{M}\p{N}\p{Pc}\- ]', '') -replace ' ', '-'
-    $anchor = $base
-    if ($seen.ContainsKey($base)) {
-        do {
-            $seen[$base]++
-            $anchor = "$base-$($seen[$base])"
-        } while ($seen.ContainsKey($anchor))
-    }
-    $seen[$anchor] = 0
-    return $anchor
-}
-
-# Headings of one page, outside fenced code blocks; a heading may sit in a
-# blockquote (`> ## ...`), which GitHub still anchors.
-function Get-Headings([string] $path) {
-    $lines = [IO.File]::ReadAllText($path, $utf8) -split "`n"
-    $fence = $null
-    foreach ($line in $lines) {
-        $line = $line.TrimEnd("`r")
-        if ($line -match '^\s*(`{3,}|~{3,})') {
-            $mark = $Matches[1]
-            if ($null -eq $fence) { $fence = $mark; continue }
-            if ($mark[0] -eq $fence[0] -and $mark.Length -ge $fence.Length -and $line.Trim() -eq $mark) {
-                $fence = $null
-            }
-            continue
-        }
-        if ($null -ne $fence) { continue }
-        if ($line -match '^(?:>\s*)?(#{1,6})\s+(.*?)\s*#*\s*$') {
-            [pscustomobject]@{ Level = $Matches[1].Length; Text = $Matches[2] }
-        }
-    }
-}
-
-$pages = [IO.Directory]::GetFiles($apiDir, '*.md') |
-    Where-Object { [IO.Path]::GetFileName($_) -ne 'README.md' }
-# Ordinal, not culture, order: Windows and Linux runners must agree.
-[Array]::Sort($pages, [StringComparer]::OrdinalIgnoreCase)
+$pages = Get-ApiPages $apiDir
 
 $out = New-Object System.Collections.Generic.List[string]
 $out.Add('## Systems')
@@ -96,23 +53,4 @@ foreach ($page in $pages) {
     $out.AddRange($entries)
 }
 
-$current = [IO.File]::ReadAllText($indexPath, $utf8) -replace "`r`n", "`n"
-$at = $current.IndexOf("`n## Systems`n")
-if ($at -lt 0) { throw "docs/api/README.md has no '## Systems' heading" }
-$generated = $current.Substring(0, $at + 1) + ($out -join "`n") + "`n"
-
-if ($Check) {
-    if ($generated -ne $current) {
-        Write-Host 'docs/api/README.md is out of date. Run ./tools/Update-ApiIndex.ps1 and commit the result.'
-        exit 1
-    }
-    Write-Host 'docs/api/README.md is up to date.'
-    exit 0
-}
-
-if ($generated -ne $current) {
-    [IO.File]::WriteAllText($indexPath, $generated, $utf8)
-    Write-Host 'docs/api/README.md updated.'
-} else {
-    Write-Host 'docs/api/README.md already up to date.'
-}
+exit (Update-GeneratedTail $indexPath '## Systems' $out 'Update-ApiIndex.ps1' -Check:$Check)

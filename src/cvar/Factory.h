@@ -14,6 +14,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 // CVar::Factory — create and drive engine CVars from C++.
 //
@@ -69,6 +71,23 @@ using ChangeCallback = int(__fastcall *)(Handle cvar, const char *prevValue,
 Handle Register(const char *name, const char *help, int category,
                 const char *defaultValue, ChangeCallback callback = nullptr,
                 void *userData = nullptr);
+
+// A cvar as its first Register call described it. Every cvar ClassicAPI adds
+// is registered here (a character cvar through CVar::Character::Register,
+// which calls Register), so the list is the complete set for the
+// documentation export. It records the arguments, not the engine's copy: a
+// cvar with a line in Config.wtf keeps no help in the engine (see Register).
+struct Registration {
+    std::string name;
+    std::string help; // empty for none
+    std::string defaultValue;
+    Handle cvar;
+};
+
+// Every cvar registered so far, one entry per name (case-blind, as the
+// engine's lookup), in first-registration order. Later calls for a name
+// change nothing here.
+const std::vector<Registration> &Registrations();
 
 // Look up an already-registered cvar by name, or null if none. This is the
 // lookup every Lua cvar function uses, so it finds only cvars Lua can see.

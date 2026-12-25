@@ -16,8 +16,10 @@
 #include "Game.h"
 #include "Offsets.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 namespace CVar::Factory {
 
@@ -46,6 +48,8 @@ using SetCVarValue_t = char(__thiscall *)(void *cvar, const char *value,
                                           int apply, int setReset,
                                           int setDefault, int force);
 
+std::vector<Registration> g_registrations;
+
 } // namespace
 
 Handle Register(const char *name, const char *help, int category,
@@ -54,8 +58,19 @@ Handle Register(const char *name, const char *help, int category,
     if (name == nullptr)
         return nullptr;
     auto reg = reinterpret_cast<RegisterCVar_t>(Offsets::FUN_REGISTER_CVAR);
-    return reg(name, help, /*flags*/ 0, defaultValue, callback, category,
-               /*scriptHidden*/ 0, userData);
+    Handle cvar = reg(name, help, /*flags*/ 0, defaultValue, callback, category,
+                      /*scriptHidden*/ 0, userData);
+    if (cvar == nullptr)
+        return nullptr;
+    const bool known = std::any_of(g_registrations.begin(), g_registrations.end(),
+                                   [name](const Registration &r) { return _stricmp(r.name.c_str(), name) == 0; });
+    if (!known)
+        g_registrations.push_back({name, help != nullptr ? help : "", defaultValue != nullptr ? defaultValue : "", cvar});
+    return cvar;
+}
+
+const std::vector<Registration> &Registrations() {
+    return g_registrations;
 }
 
 Handle Find(const char *name) {

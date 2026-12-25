@@ -15,6 +15,18 @@
             "if": "Write(docs/api/**)",
             "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/tools/Update-ApiIndex.ps1\"",
             "statusMessage": "Updating docs/api index"
+          },
+          {
+            "type": "command",
+            "if": "Edit(docs/api/**)",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/tools/Update-CVarList.ps1\"",
+            "statusMessage": "Updating docs/api cvar list"
+          },
+          {
+            "type": "command",
+            "if": "Write(docs/api/**)",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/tools/Update-CVarList.ps1\"",
+            "statusMessage": "Updating docs/api cvar list"
           }
         ]
       }

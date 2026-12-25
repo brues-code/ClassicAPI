@@ -81,14 +81,8 @@ will work, and `realmList`, `realmName` and `scriptMemory` are read-only.
 
 ### Character cvars
 
-These cvars have a value for each character:
-
-- `damageMeterEnabled`
-- `damageMeterResetOnNewInstance`
-- `nameplateSelectedAlpha`
-- `stopAutoAttackOnTargetChange`
-
-The game saves them in
+Some cvars have a value for each character. The
+[CVar list](CVars.md#all-cvars) shows which cvars do. The game saves them in
 `WTF\Account\<account>\<realm>\<character>\config-cache.wtf`, not in
 `WTF\Config.wtf`. When you log in, each one gets the value from that file. If
 the file does not have the cvar, it gets its default.

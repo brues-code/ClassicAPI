@@ -19,7 +19,9 @@
 //   _classicapi_UndocumentedAPI()        -> array of registrations lacking a
 //                                           descriptor, and its count
 //   ExportAPIDocumentation [path]        -> console command: every system as
-//                                           JSON, the documentation site's data
+//                                           JSON, the documentation site's data,
+//                                           and cvars.json beside it (every
+//                                           cvar ClassicAPI registers)
 //
 // The registrars in Game.cpp call `Record*` (see Documentation.h). Recording
 // runs once per Lua state — the first in-game pass and the first glue pass —
@@ -48,6 +50,8 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "cvar/Character.h"
+#include "cvar/Factory.h"
 #include "encoding/JSON.h"
 #include "event/Custom.h"
 
@@ -641,13 +645,72 @@ int __fastcall Script_UndocumentedAPI(void *L) {
 // ---- File export --------------------------------------------------------------
 
 constexpr const char *kExportDefaultPath = "APIDocumentation.json";
+constexpr const char *kCVarFileName = "cvars.json";
+
+// Writes the Lua value at stack index `idx` to `path` as indented JSON, and
+// reports a failure on the console. Leaves the stack as it found it.
+bool WriteJsonFile(void *L, int idx, const std::string &path) {
+    std::string json, error;
+    if (!Encoding::JSON::SerializeIndented(L, idx, json, error)) {
+        Game::Console::Printf("ExportAPIDocumentation: %s", error.c_str());
+        return false;
+    }
+    json.push_back('\n');
+    std::FILE *f = nullptr;
+    if (fopen_s(&f, path.c_str(), "wb") != 0 || f == nullptr) {
+        Game::Console::Printf("ExportAPIDocumentation: cannot open %s for writing", path.c_str());
+        return false;
+    }
+    const bool written = std::fwrite(json.data(), 1, json.size(), f) == json.size();
+    std::fclose(f);
+    if (!written)
+        Game::Console::Printf("ExportAPIDocumentation: write to %s failed", path.c_str());
+    return written;
+}
+
+// Pushes every cvar ClassicAPI registers (CVar::Factory::Registrations),
+// sorted by name without regard to case, as an array of
+// {Name, Default, Help, Character}; Help is absent for a cvar registered
+// without one. tools/Update-CVarList.ps1 builds docs/api/CVars.md from it.
+// Returns how many.
+size_t PushCVars(void *L) {
+    std::vector<const CVar::Factory::Registration *> cvars;
+    for (const CVar::Factory::Registration &r : CVar::Factory::Registrations())
+        cvars.push_back(&r);
+    std::sort(cvars.begin(), cvars.end(), [](const auto *a, const auto *b) {
+        return _stricmp(a->name.c_str(), b->name.c_str()) < 0;
+    });
+    Lua::NewTable(L);
+    for (size_t i = 0; i < cvars.size(); ++i) {
+        Lua::PushNumber(L, static_cast<double>(i + 1));
+        Lua::NewTable(L);
+        Lua::PushString(L, "Name");
+        Lua::PushString(L, cvars[i]->name.c_str());
+        Lua::SetTable(L, -3);
+        Lua::PushString(L, "Default");
+        Lua::PushString(L, cvars[i]->defaultValue.c_str());
+        Lua::SetTable(L, -3);
+        if (!cvars[i]->help.empty()) {
+            Lua::PushString(L, "Help");
+            Lua::PushString(L, cvars[i]->help.c_str());
+            Lua::SetTable(L, -3);
+        }
+        Lua::PushString(L, "Character");
+        Lua::PushBool(L, CVar::Character::Is(cvars[i]->cvar));
+        Lua::SetTable(L, -3);
+        Lua::SetTable(L, -3);
+    }
+    return cvars.size();
+}
 
 // `ExportAPIDocumentation [path]`: writes every system, sorted by name, as a
 // JSON array of the same tables `C_APIDocumentation.GetSystem` returns, so
 // the file holds exactly what the in-game browser shows. The documentation
-// site reads this file. Both Lua states must have run their first
-// registration pass (the glue pass at launch, the in-game pass on entering
-// the world); before that the file would silently lack one environment.
+// site reads this file. Beside it, in the same folder, goes cvars.json, every
+// cvar ClassicAPI registers (PushCVars). Both Lua states must have run their
+// first registration pass (the glue pass at launch, the in-game pass on
+// entering the world); before that the files would silently lack one
+// environment.
 int __fastcall Console_ExportAPIDocumentation(const char * /*command*/, const char *args) {
     if (g_sealed != (ENV_GAME | ENV_GLUE)) {
         Game::Console::Write("ExportAPIDocumentation: enter the world with a character first, "
@@ -677,28 +740,22 @@ int __fastcall Console_ExportAPIDocumentation(const char * /*command*/, const ch
         PushSystem(L, systems[i]);
         Lua::SetTable(L, -3);
     }
-    std::string json, error;
-    const bool serialized = Encoding::JSON::SerializeIndented(L, Lua::GetTop(L), json, error);
+    const bool systemsWritten = WriteJsonFile(L, Lua::GetTop(L), path);
     Lua::SetTop(L, top);
-    if (!serialized) {
-        Game::Console::Printf("ExportAPIDocumentation: %s", error.c_str());
+    if (!systemsWritten)
         return 1;
-    }
-    json.push_back('\n');
-
-    std::FILE *f = nullptr;
-    if (fopen_s(&f, path.c_str(), "wb") != 0 || f == nullptr) {
-        Game::Console::Printf("ExportAPIDocumentation: cannot open %s for writing", path.c_str());
-        return 1;
-    }
-    const bool written = std::fwrite(json.data(), 1, json.size(), f) == json.size();
-    std::fclose(f);
-    if (!written) {
-        Game::Console::Printf("ExportAPIDocumentation: write to %s failed", path.c_str());
-        return 1;
-    }
     Game::Console::Printf("ExportAPIDocumentation: wrote %u systems to %s",
                           static_cast<unsigned>(systems.size()), path.c_str());
+
+    const size_t slash = path.find_last_of("\\/");
+    const std::string cvarPath =
+        (slash == std::string::npos ? std::string() : path.substr(0, slash + 1)) + kCVarFileName;
+    const size_t cvarCount = PushCVars(L);
+    const bool cvarsWritten = WriteJsonFile(L, Lua::GetTop(L), cvarPath);
+    Lua::SetTop(L, top);
+    if (cvarsWritten)
+        Game::Console::Printf("ExportAPIDocumentation: wrote %u cvars to %s",
+                              static_cast<unsigned>(cvarCount), cvarPath.c_str());
     return 1;
 }
 

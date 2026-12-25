@@ -272,6 +272,9 @@ build instructions.
   - [`C_CVar.GetCVarBool(cvar)`](CVar.md#c_cvargetcvarboolcvar)
   - [The interface memory limit](CVar.md#the-interface-memory-limit)
 
+- [CVar list](CVars.md)
+  - [All cvars](CVars.md#all-cvars)
+
 - [DamageMeter](DamageMeter.md)
   - [Damage meter sessions](DamageMeter.md#damage-meter-sessions)
   - [Damage meter functions](DamageMeter.md#damage-meter-functions)

@@ -9391,7 +9391,7 @@
         "Type": "Function",
         "Name": "GetCVarBitfield",
         "Documentation": [
-          "Returns whether one bit of a console variable's numeric value is set."
+          "Returns whether one bit of a console variable's bit array is set."
         ],
         "Returns": [
           {
@@ -9410,12 +9410,9 @@
             "Nilable": false
           },
           {
-            "Nilable": false,
+            "Type": "luaIndex",
             "Name": "index",
-            "Documentation": [
-              "The bit, from 1 to 64."
-            ],
-            "Type": "luaIndex"
+            "Nilable": false
           }
         ]
       },
@@ -9423,7 +9420,7 @@
         "Type": "Function",
         "Name": "SetCVarBitfield",
         "Documentation": [
-          "Sets or clears one bit of a console variable's numeric value and saves it."
+          "Sets or clears one bit of a console variable's bit array and saves it."
         ],
         "Returns": [
           {
@@ -9442,12 +9439,9 @@
             "Nilable": false
           },
           {
-            "Nilable": false,
+            "Type": "luaIndex",
             "Name": "index",
-            "Documentation": [
-              "The bit, from 1 to 64."
-            ],
-            "Type": "luaIndex"
+            "Nilable": false
           },
           {
             "Nilable": false,
@@ -32002,7 +31996,32 @@
     "Type": "System",
     "Name": "NamePlate",
     "Environment": "Game",
-    "Tables": [],
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "NamePlateStackType",
+        "MaxValue": 2,
+        "Fields": [
+          {
+            "Type": "NamePlateStackType",
+            "Name": "None",
+            "EnumValue": 0
+          },
+          {
+            "Type": "NamePlateStackType",
+            "Name": "Enemy",
+            "EnumValue": 1
+          },
+          {
+            "Type": "NamePlateStackType",
+            "Name": "Friendly",
+            "EnumValue": 2
+          }
+        ],
+        "NumValues": 3,
+        "MinValue": 0
+      }
+    ],
     "Events": [
       {
         "LiteralName": "NAME_PLATE_CREATED",
@@ -41773,6 +41792,31 @@
             "Name": "predicate",
             "Documentation": [
               "Called with each message's GetMessageInfo values, oldest first; true removes the message."
+            ],
+            "Type": "function"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "TransformMessages",
+        "Documentation": [
+          "Changes each message that the predicate selects to the values that the transform function returns for it. A changed message shows at full alpha and fades again from the start."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "predicate",
+            "Documentation": [
+              "Called with each message's GetMessageInfo values, oldest first; true selects the message."
+            ],
+            "Type": "function"
+          },
+          {
+            "Nilable": false,
+            "Name": "transformFunction",
+            "Documentation": [
+              "Called with a selected message's GetMessageInfo values; returns the message's new text, r, g, b and extra values, as AddMessage takes them."
             ],
             "Type": "function"
           }

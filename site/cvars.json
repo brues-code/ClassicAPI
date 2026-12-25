@@ -1,0 +1,1190 @@
+[
+  {
+    "Character": false,
+    "Name": "ActionButtonUseKeyDown",
+    "Help": "Activate the action button on a keydown",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "addonPerformanceMsgWarning",
+    "Help": "Threshold for when a performance warning is shown for a specific AddOn as a percentage of application performance.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "advancedCombatLogging",
+    "Help": "Whether we want advanced combat log data sent from the server",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "advancedCombatLoggingMovement",
+    "Help": "Whether to write the movement the client receives to a second combat log file",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "autoCompleteResortNamesOnRecency",
+    "Help": "Shows people you recently spoke with higher up on the AutoComplete list.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "autoCompleteUseContext",
+    "Help": "The system will, for example, only show people in your guild when you are typing /gpromote. Names will also never be removed.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "autoCompleteWhenEditingFromCenter",
+    "Help": "If you edit a name by inserting characters into the center, a smarter auto-complete will occur.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "autoDismount",
+    "Help": "Automatically dismount when needed",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "autoLootDefault",
+    "Help": "Automatically loot items when the loot window opens",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "autoStand",
+    "Help": "Automatically stand when needed",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "autoUnshift",
+    "Help": "Automatically leave shapeshift form when needed",
+    "Default": "0"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "backpackAutosortDisabled"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bagSlotFlags1"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bagSlotFlags2"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bagSlotFlags3"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bagSlotFlags4"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankAutosortDisabled"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags1"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags2"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags3"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags4"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags5"
+  },
+  {
+    "Character": true,
+    "Default": "0",
+    "Name": "bankBagSlotFlags6"
+  },
+  {
+    "Character": false,
+    "Name": "breakUpLargeNumbers",
+    "Help": "Toggles using commas in large numbers",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowGamepadAdjustDelay",
+    "Help": "Delay before follow resuming after manually adjusting the camera with Gamepad input",
+    "Default": "1.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowGamepadAdjustEaseIn",
+    "Help": "Ease-in time for follow resuming after manually adjusting the camera with Gamepad input",
+    "Default": "1.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowOnStick",
+    "Help": "Enable camera to follow target as though being pushed/pulled along on a stick",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowPitchDeadZone",
+    "Help": "Controls pitch follow deadzone size",
+    "Default": "5.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowPitchOffset",
+    "Help": "Controls the pitch offset in degrees that the camera will move towards",
+    "Default": "15.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowPitchSpeed",
+    "Help": "Controls speed of pitch following",
+    "Default": "1.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowPitchStrength",
+    "Help": "Controls strength of pitch following",
+    "Default": "0.700000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowSnapCharacterAngle",
+    "Help": "Angle beyond which character will snap to camera's facing when moving",
+    "Default": "45.000000"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowTarget",
+    "Help": "Camera follow the locked target instead of your movement.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowTargetCombat",
+    "Help": "Camera follow the locked target only during combat.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowTargetPvp",
+    "Help": "Camera follow the locked target allowed during pvp",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "CameraFollowYawSpeed",
+    "Help": "Controls speed of yaw following",
+    "Default": "1.000000"
+  },
+  {
+    "Character": false,
+    "Default": "6.000000",
+    "Name": "cameraIndirectOffset"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "cameraIndirectVisibility"
+  },
+  {
+    "Character": false,
+    "Name": "CameraKeepCharacterCentered",
+    "Help": "Motion sickness control to keep character's head at center of screen to act as motion reference point. Can override other cvar settings.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "CameraReduceUnexpectedMovement",
+    "Help": "Motion sickness control to reduce camera movement without player input. Can override other cvar settings.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "cameraZSmooth",
+    "Help": "Smooths camera vertical movement. 1 = only while moving, 2 = also while standing still",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "classicCombatLogging",
+    "Help": "Whether combat logging also writes the Classic combat log file (WoWCombatLog-<time>.txt)",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "combatLogRetentionTime",
+    "Help": "The maximum duration in seconds to retain combat log entries",
+    "Default": "300"
+  },
+  {
+    "Character": false,
+    "Name": "countdownForCooldowns",
+    "Help": "Whether to use number countdown instead of radial swipe for action button cooldowns or not.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "CursorCenteredYPos",
+    "Help": "0-1 vertical position of centered cursor/targeting (0 at bottom)",
+    "Default": "0.6"
+  },
+  {
+    "Character": true,
+    "Name": "damageMeterEnabled",
+    "Help": "If true, show the damage meter UI.",
+    "Default": "0"
+  },
+  {
+    "Character": true,
+    "Name": "damageMeterResetOnNewInstance",
+    "Help": "If true, reset the damage meter any time the player enters a new instance.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "dontShowEquipmentSetsOnItems",
+    "Help": "Don't show which equipment sets an item is associated with",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "expandedCursors",
+    "Help": "Show what an NPC or object offers on the cursor: anvil for repairs, ! and ? for quests, hook for your bobber",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "frameScriptFunctionInheritanceWarningMode",
+    "Help": "Displays Lua errors about script handlers that are using inheritance improperly (might add more modes in the future, 0 is off, 1 is on)",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadAnalogMovement",
+    "Help": "Enable analog movement in any direction, rather than just the 8 cardinal directions",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCameraLookMaxPitch",
+    "Help": "Max pitch 'Look' stick can adjust camera angle",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCameraLookMaxYaw",
+    "Help": "Max yaw 'Look' stick can adjust camera angle",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCameraPitchSpeed",
+    "Help": "Pitch speed of GamePad camera moving up/down",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCameraYawSpeed",
+    "Help": "Yaw speed of GamePad camera turning left/right",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadCompassCustomFilterBoss",
+    "Help": "Adds Boss icons to the compass's custom filter.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadCompassCustomFilterCritter",
+    "Help": "Adds Critter icons to the compass's custom filter.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadCompassCustomFilterEnemy",
+    "Help": "Adds Enemy icons to the compass's custom filter.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadCompassCustomFilterFriendly",
+    "Help": "Adds Friendly icons to the compass's custom filter.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadCompassCustomFilterParty",
+    "Help": "Adds Party icons to the compass's custom filter.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorAutoDisableJump",
+    "Help": "GamePad cursor control will auto-disable when you jump",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorAutoDisableSticks",
+    "Help": "GamePad cursor control will auto-disable on stick input (0=none, 1=movement, 2=movement+cursor)",
+    "Default": "2"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorAutoEnable",
+    "Help": "Auto enable GamePad cursor control when opening UIs that may need it",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorCenteredEmulation",
+    "Help": "When cursor is centered for GamePad movement, also emulate mouse clicks",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorCentering",
+    "Help": "When using GamePad, center the cursor",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorForTargeting",
+    "Help": "Enable GamePad controlled cursor for spell targeting (1=enable, 2=start-at-target)",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorLeftClick",
+    "Help": "GamePad button that should emulate mouse Left Click while controlling the mouse cursor",
+    "Default": "PADRTRIGGER"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorOnLogin",
+    "Help": "Enable GamePad cursor control on login and character screens",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorPushCamera",
+    "Help": "Rate for GamePad controlled cursor to push/turn camera when at edge of window",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorRightClick",
+    "Help": "GamePad button that should emulate mouse Right Click while controlling the mouse cursor",
+    "Default": "PADRSHOULDER"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorSpeedAccel",
+    "Help": "Acceleration of GamePad cursor per second as it continues to move",
+    "Default": "2"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorSpeedMax",
+    "Help": "Top speed of GamePad cursor movement",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadCursorSpeedStart",
+    "Help": "Speed of GamePad cursor when it starts moving",
+    "Default": "0.1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadEmulateAlt",
+    "Help": "GamePad button that should emulate the Alt key",
+    "Default": "none"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadEmulateCtrl",
+    "Help": "GamePad button that should emulate the Ctrl key",
+    "Default": "PADLSHOULDER"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadEmulateShift",
+    "Help": "GamePad button that should emulate the Shift key",
+    "Default": "PADLTRIGGER"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadEmulateTapWindowMs",
+    "Help": "GamePad buttons emulating Ctrl/Alt/Shift will be 'tapped' if released withing this time in MS",
+    "Default": "350"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadEnable",
+    "Help": "Whether GamePad input should be enabled",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadEnableReticleSwingTimer",
+    "Help": "Shows a swing timer on the gamepad reticle while attacking.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadFaceMovementMaxAngle",
+    "Help": "Max movement to camera angle to face movement direction instead of camera direction. 0 = always, 180 = never (115 allows using strafe with quick turn around)",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadFaceMovementMaxAngleCombat",
+    "Help": "Max movement to camera angle to face movement direction instead of camera direction, in combat. 0 = always, 180 = never (115 allows using strafe with quick turn around)",
+    "Default": "180"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadFactionColor",
+    "Help": "Enable setting GamePad's led color to match current faction",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadHudModifierUsesToggle",
+    "Help": "Allows the HUD Modifier state to be toggled on/off when tapped instead of when held/released.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadOverlapMouseMs",
+    "Help": "Duration after gamepad+mouse input to switch to just one or the other.",
+    "Default": "2000"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadPossessBarOverride",
+    "Help": "Specifies which of the gamepad action bars is overriden by the possess action bar when it is available.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadRaidTargetingHoverMode",
+    "Help": "When raid targeting spells will target the indicated player without changing the player's current target.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadRunThreshold",
+    "Help": "0-1 Amount of stick movement before character transitions from walk to run",
+    "Default": "0.5"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadShowPersistentInputLegend",
+    "Help": "Indicates if the list of gamepad actions should always be shown on screen.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadSingleActiveID",
+    "Help": "ID of single GamePad device to use. 0 = Use all devices' combined input",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadStanceBarOverride",
+    "Help": "Specifies which of the gamepad action bars is overriden by the stance action bar when it is available.",
+    "Default": "3"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadStickAxisButtons",
+    "Help": "Enables virtual buttons for the GamePad stick cardinal directions",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadSwapFriendlyTargetActions",
+    "Help": "Swaps the dpad and face button actions when holding the friendly target modifier.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadSwapHostileTargetActions",
+    "Help": "Swaps the dpad and face button actions when holding the hostile target modifier.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadSwapTargetModifiers",
+    "Help": "Swaps the friendly and hostile target modifiers.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadTabFriendlyTargetAction",
+    "Help": "Tab target friendlies on target action release",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadTabHostileTargetAction",
+    "Help": "Tab target hostiles on target action release",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTankTurnSpeed",
+    "Help": "If non-zero, character turns like a tank from GamePad movement",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadTargetingModifierVisualDelay",
+    "Help": "The duration that the Targeting Modifier can be held before updating the UI. Releasing within this window will tab target.",
+    "Default": "0.350000"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchCursorAccel",
+    "Help": "Cursor acceleration for touchpad control",
+    "Default": "1.0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchCursorEnable",
+    "Help": "Enable cursor control with GamePad's touch pad",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchCursorMoveThreshold",
+    "Help": "Change before touchpad moves the cursor (larger for easier taps)",
+    "Default": "0.042"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchCursorSpeed",
+    "Help": "Cursor speed for touchpad control",
+    "Default": "1.0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchTapButtons",
+    "Help": "Enable touch tap to press TouchPad buttons",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchTapMaxMs",
+    "Help": "Max time in ms for a touch to register a tap/click",
+    "Default": "200"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchTapOnlyClick",
+    "Help": "Only use taps for cursor clicks, do not use tap presses",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTouchTapRightClick",
+    "Help": "Taps for cursor clicks are right clicks instead of left clicks",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadTurnWithCamera",
+    "Help": "Turn character to match when camera facing is changed (1=in-combat, 2=always)",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadUsePartyTargeting",
+    "Help": "If enabled, target specific party members with the dpad rather than using directional targeting",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "GamePadVibrationStrength",
+    "Help": "GamePad vibration effect strength",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "InputDeviceInterfaceStyle",
+    "Help": "The interface style: 0 keyboard and mouse, 1 gamepad",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "lastCharacterGuid",
+    "Help": "Last character selected's guid",
+    "Default": ""
+  },
+  {
+    "Character": false,
+    "Name": "maxFPS",
+    "Help": "Set FPS limit. Min 8",
+    "Default": "120"
+  },
+  {
+    "Character": false,
+    "Name": "maxFPSBk",
+    "Help": "Set background FPS limit. Min 8",
+    "Default": "30"
+  },
+  {
+    "Character": false,
+    "Name": "maxFPSLoading",
+    "Help": "Set loading screen max FPS",
+    "Default": "10"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateMaxDistance",
+    "Help": "The max distance to show nameplates.",
+    "Default": "41"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateNotSelectedAlpha",
+    "Help": "The alpha of a nameplate whose unit is not the target, from 0 to 1",
+    "Default": "0.5"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateOverlapH",
+    "Help": "Percentage amount for horizontal overlap of nameplates",
+    "Default": "0.8"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateOverlapV",
+    "Help": "Percentage amount for vertical overlap of nameplates",
+    "Default": "1.1"
+  },
+  {
+    "Character": true,
+    "Name": "nameplateSelectedAlpha",
+    "Help": "The alpha of a nameplate whose unit is the target, from 0 to 1",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowEnemyGuardians",
+    "Help": "Whether enemy guardian nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowEnemyMinions",
+    "Help": "Whether enemy minion nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowEnemyPets",
+    "Help": "Whether enemy pet nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowEnemyTotems",
+    "Help": "Whether enemy totem nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyNpcs",
+    "Help": "Whether nameplates are shown for friendly npcs.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyPlayerGuardians",
+    "Help": "Whether friendly player guardian nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyPlayerMinions",
+    "Help": "Whether friendly player minion nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyPlayerPets",
+    "Help": "Whether friendly player pet nameplates are shown.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyPlayers",
+    "Help": "Whether nameplates are shown for friendly players.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateShowFriendlyPlayerTotems",
+    "Help": "Whether friendly player totem nameplates are shown.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateStackingTypes",
+    "Help": "Determines which types of nameplates stack to prevent overlapping each other.",
+    "Default": "\u0002"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateUseClassColorForFriendlyPlayerUnitNames",
+    "Help": "Used to display the class color in friendly player unit nameplate names.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "scriptProfile",
+    "Help": "Whether or not script profiling is enabled",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "ShakeStrengthUI",
+    "Help": "Motion sickness control for how much effects can shake in 2D UI",
+    "Default": "1.000000"
+  },
+  {
+    "Character": false,
+    "Name": "SmartNavigationScrollSpeed",
+    "Help": "How fast areas are scrolled using the right stick.",
+    "Default": "5000.000000"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetEnemy",
+    "Help": "Sets when enemy soft targeting should be enabled. 0=off, 1=gamepad, 2=KBM, 3=always",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetEnemyArc",
+    "Help": "0 = No yaw arc allowance, must be directly in front. 1 = Must be in front yaw arc. 2 = Can be anywhere in tab targeting area.",
+    "Default": "2"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetEnemyRange",
+    "Help": "Max range to soft target enemies (limited to tab targeting range)",
+    "Default": "45"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetForce",
+    "Help": "Auto-set target to match soft target. 1 = for enemies, 2 = for friends",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetFriend",
+    "Help": "Sets when friend soft targeting should be enabled. 0=off, 1=gamepad, 2=KBM, 3=always",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetFriendArc",
+    "Help": "0 = No yaw arc allowance, must be directly in front. 1 = Must be in front yaw arc. 2 = Can be anywhere in targeting area.",
+    "Default": "2"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetFriendRange",
+    "Help": "Max range to soft target friends (limited to tab targeting range)",
+    "Default": "45"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetIconEnemy",
+    "Help": "Show icon for soft enemy target",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetIconFriend",
+    "Help": "Show icon for soft friend target",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetIconGameObject",
+    "Help": "Show icon for sot interact game objects (interactable objects you cannot normally target)",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetIconInteract",
+    "Help": "Show icon for soft interact target",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetInteract",
+    "Help": "Sets when soft interact should be enabled. 0=off, 1=gamepad, 2=KBM, 3=always",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetInteractArc",
+    "Help": "0 = No yaw arc allowance, must be directly in front. 1 = Must be in front yaw arc. 2 = Can be anywhere in targeting area.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetInteractRange",
+    "Help": "Max range to soft target interacts (limited to tab targeting and individual interact ranges)",
+    "Default": "10"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetInteractRangeIsHard",
+    "Help": "Sets if it should be a hard range cutoff, even for something you can interact with right now.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetLowPriorityIcons",
+    "Help": "Show interact icons even when there is other visual indicators, such as quest or loot effects",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetMatchLocked",
+    "Help": "Match appropriate soft target to locked target. 1 = hard locked target only, 2 = for targets you attack",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetNameplateEnemy",
+    "Help": "Always show nameplates for soft enemy target",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetNameplateFriend",
+    "Help": "Always show nameplates for soft friend target",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetNameplateInteract",
+    "Help": "Always show nameplates for soft interact target",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetNameplateSize",
+    "Help": "Size of soft target icon on nameplate (0 to disable)",
+    "Default": "19"
+  },
+  {
+    "Character": false,
+    "Default": "2000",
+    "Name": "SoftTargetTooltipDurationMs"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "SoftTargetTooltipEnemy"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "SoftTargetTooltipFriend"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "SoftTargetTooltipInteract"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "SoftTargetTooltipLocked"
+  },
+  {
+    "Character": false,
+    "Name": "SoftTargetWithLocked",
+    "Help": "Allows soft target selection while player has a locked target. 2 = always do soft targeting",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Default": "40",
+    "Name": "SoftTargetWorldtextFarDist"
+  },
+  {
+    "Character": false,
+    "Default": "4",
+    "Name": "SoftTargetWorldtextNearDist"
+  },
+  {
+    "Character": false,
+    "Default": "1",
+    "Name": "SoftTargetWorldtextNearScale"
+  },
+  {
+    "Character": false,
+    "Default": "32",
+    "Name": "SoftTargetWorldtextSize"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "sortBagsRightToLeft"
+  },
+  {
+    "Character": false,
+    "Name": "spellClampingEnable",
+    "Help": "Enable/Disable Spell Reticle Clamping",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "spellClampingMinRange",
+    "Help": "Set the range Min min Reticle Clamping starts at",
+    "Default": "0.0f"
+  },
+  {
+    "Character": true,
+    "Name": "stopAutoAttackOnTargetChange",
+    "Help": "Whether to stop attacking when changing targets",
+    "Default": "0"
+  },
+  {
+    "Character": true,
+    "Name": "TargetAutoEnemy",
+    "Help": "Auto-Target from your single target helpful spells",
+    "Default": "1"
+  },
+  {
+    "Character": true,
+    "Name": "TargetAutoFriend",
+    "Help": "Auto-Target from your single target helpful spells",
+    "Default": "0"
+  },
+  {
+    "Character": true,
+    "Name": "TargetAutoLock",
+    "Help": "Lock targets auto-set by the game",
+    "Default": "1"
+  },
+  {
+    "Character": true,
+    "Name": "TargetEnemyAttacker",
+    "Help": "Auto-Target Enemy when they attack you",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "TargetNearestUseNew",
+    "Help": "Use new 7.2 'nearest target' functionality (Set to 0 for 6.x style tab targeting)",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityAllowAnyOnScreen",
+    "Help": "If set, and no 100% correct target is available, allow selecting any valid in-range target (2 = also out-of-range)",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityAutoTargetIgnoreWindow",
+    "Help": "Number of MS a non-user selected target should be ignored For priority order purposes",
+    "Default": "500"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityCombatLock",
+    "Help": "1=Lock to in-combat targets when starting from an in-combat target. 2=Further restrict to in-combat with player.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityCombatLockContextualRelaxation",
+    "Help": "1=Enables relaxation of combat lock based on context (eg. no in-combat target infront)",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityContinueFromManualTarget",
+    "Help": "If a target is manually selected (eg. clicked), continue priority targeting from that target.",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityPvp",
+    "Help": "When in pvp, give higher priority to players and important pvp targets (1 = players & npc bosses, 2 = all pvp targets, 3 = players only)",
+    "Default": "1"
+  },
+  {
+    "Character": false,
+    "Name": "TargetPriorityPvpLock",
+    "Help": "Lock to important pvp targets when starting from a pvp target.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "test_cameraDynamicPitch",
+    "Help": "Adjust camera pitch according to zoom distance for a more cinematic view",
+    "Default": "0.000000"
+  },
+  {
+    "Character": false,
+    "Name": "test_cameraDynamicPitchBaseFovPad",
+    "Help": "Fraction of screen height to keep feet below",
+    "Default": "0.400000"
+  },
+  {
+    "Character": false,
+    "Name": "test_cameraDynamicPitchBaseFovPadDownScale",
+    "Help": "Strength of dynamic pitch when looking down",
+    "Default": "0.250000"
+  },
+  {
+    "Character": false,
+    "Name": "test_cameraDynamicPitchSmartPivotCutoffDist",
+    "Help": "Dynamic pitch disables Smart Pivot within this camera distance",
+    "Default": "10.000000"
+  },
+  {
+    "Character": false,
+    "Default": "0.015000",
+    "Name": "test_cameraHeadMovementDeadZone"
+  },
+  {
+    "Character": false,
+    "Default": "20.000000",
+    "Name": "test_cameraHeadMovementFirstPersonDampRate"
+  },
+  {
+    "Character": false,
+    "Default": "10.000000",
+    "Name": "test_cameraHeadMovementMovingDampRate"
+  },
+  {
+    "Character": false,
+    "Default": "0.500000",
+    "Name": "test_cameraHeadMovementMovingStrength"
+  },
+  {
+    "Character": false,
+    "Default": "5.000000",
+    "Name": "test_cameraHeadMovementRangeScale"
+  },
+  {
+    "Character": false,
+    "Default": "10.000000",
+    "Name": "test_cameraHeadMovementStandingDampRate"
+  },
+  {
+    "Character": false,
+    "Default": "0.300000",
+    "Name": "test_cameraHeadMovementStandingStrength"
+  },
+  {
+    "Character": false,
+    "Default": "0.000000",
+    "Name": "test_cameraHeadMovementStrength"
+  },
+  {
+    "Character": false,
+    "Default": "0.000000",
+    "Name": "test_cameraOverShoulder"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "test_cameraTargetFocusEnemyEnable"
+  },
+  {
+    "Character": false,
+    "Default": "0.400000",
+    "Name": "test_cameraTargetFocusEnemyStrengthPitch"
+  },
+  {
+    "Character": false,
+    "Default": "0.500000",
+    "Name": "test_cameraTargetFocusEnemyStrengthYaw"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "test_cameraTargetFocusInteractEnable"
+  },
+  {
+    "Character": false,
+    "Default": "0.750000",
+    "Name": "test_cameraTargetFocusInteractStrengthPitch"
+  },
+  {
+    "Character": false,
+    "Default": "1.000000",
+    "Name": "test_cameraTargetFocusInteractStrengthYaw"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "ttsSpeed"
+  },
+  {
+    "Character": false,
+    "Default": "0",
+    "Name": "ttsVoice"
+  },
+  {
+    "Character": false,
+    "Default": "100",
+    "Name": "ttsVolume"
+  },
+  {
+    "Character": false,
+    "Name": "useMaxFPS",
+    "Help": "Enables or disables FPS limit",
+    "Default": "0"
+  },
+  {
+    "Character": false,
+    "Name": "useMaxFPSBk",
+    "Help": "Enables or disables background FPS limit",
+    "Default": "0"
+  }
+]
