@@ -39,7 +39,8 @@
 // Look stick offsets the camera by up to GamePadCameraLookMaxYaw / Pitch
 // degrees and springs back. GamePadTurnWithCamera turns the character to the
 // camera when the camera stick moves it (1 while moving or in combat, 2
-// always).
+// always). While C_GamepadTargeting aims with the Camera stick, neither stick
+// turns the camera.
 //
 // Freelook. Using a stick or holding a pad button turns gamepad freelook on;
 // real mouse motion GamePadOverlapMouseMs after the last pad input turns it
@@ -66,6 +67,7 @@
 #include "gamepad/GamePad.h"
 #include "gamepad/Names.h"
 #include "gamepad/State.h"
+#include "gamepad/Targeting.h"
 #include "input/Swim.h"
 #include "input/EventBus.h"
 #include "object/Resolve.h"
@@ -588,7 +590,7 @@ void Update() {
 
     // Camera (3.80.2's camera block, into MouseTurn's units: a mouse-look
     // step of dx turns dx / K1 * 0.00125 * cameraYawMoveSpeed degrees).
-    if (cam != nullptr && (camActive || lookChanged)) {
+    if (cam != nullptr && !Targeting::HoldsCamera() && (camActive || lookChanged)) {
         float yawRate = 0.0f, pitchRate = 0.0f;
         if (camActive) {
             yawRate = camStick.x * F(g_cv.yawSpeed, 0.0f) * (dt * 1.25f);

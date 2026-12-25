@@ -658,6 +658,7 @@ build instructions.
   - [`C_GamePad.ClearLedColor()`](GamePad.md#c_gamepadclearledcolor)
   - [`C_GamePad.AddSDLMapping(platform, mapping)`](GamePad.md#c_gamepadaddsdlmappingplatform-mapping)
   - [Index and name functions](GamePad.md#index-and-name-functions)
+  - [`C_GamepadTargeting`](GamePad.md#c_gamepadtargeting)
   - [Gamepad action bar storage](GamePad.md#gamepad-action-bar-storage)
 
 - [GameTooltip](GameTooltip.md)

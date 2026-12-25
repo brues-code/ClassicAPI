@@ -613,6 +613,56 @@ Indices start at 0. An index that is too large returns `nil`. The functions
 use only the lowest 8 bits of an index, so `256` is the same as `0`. A
 negative number or a value that is not a number raises an error.
 
+## `C_GamepadTargeting`
+
+With these functions, the `Camera` stick selects your target. Push the stick,
+and the unit in that direction from your character on the screen becomes your
+target.
+
+| Function | Effect |
+|----------|--------|
+| `C_GamepadTargeting.Enable()` | Starts targeting with the stick. |
+| `C_GamepadTargeting.Disable()` | Stops it. Returns `true` if the stick selected the unit that was already your target. |
+| `C_GamepadTargeting.SetFilter(filter)` | Sets which units the stick can select. |
+
+`filter` is a value of `Enum.GamepadTargetingFilters`:
+
+| Value | Field | Units |
+|------:|-------|-------|
+| 0 | `Hostile` | Units that you can attack. |
+| 1 | `Friendly` | All other living units. |
+| 2 | `All` | All units, also dead ones. This is the default. |
+
+```lua
+-- While a button is held, the stick selects an enemy.
+local function OnButton(isDown)
+    if isDown then
+        C_GamepadTargeting.SetFilter(Enum.GamepadTargetingFilters.Hostile)
+        C_GamepadTargeting.Enable()
+    else
+        C_GamepadTargeting.Disable()
+    end
+end
+```
+
+If more than one unit is on the line of the stick, the nearest one on the
+screen becomes the target. If no unit is on the line, the unit nearest to the
+direction of the stick becomes the target. The stick selects only units that
+you can see. An enemy must also be in range for `Tab`.
+
+While targeting with the stick is on, the `Camera` and `Look` sticks do not turn
+the camera. If a spell waits for a target, the spell is cast on the unit that
+the stick selects.
+
+Two cvars set how the stick reacts:
+
+| CVar | Default | Effect |
+|------|---------|--------|
+| `GamepadTargetingAnalogDeadzone` | `0.6` | How far you must push the stick, from 0 to 1. |
+| `GamepadTargetingAnalogPullbackThreshold` | `0.15` | If the stick moves back by more than this, it stops selecting units. As a result, your target does not change when you release the stick. |
+
+`/reload` stops targeting with the stick and sets the filter to `All`.
+
 ## Gamepad action bar storage
 
 The gamepad action bars keep their actions in action slots 181 to 360. The
