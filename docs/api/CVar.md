@@ -144,24 +144,29 @@ code which checks it keeps working.
 Read or write one bit of a cvar, so a single cvar can hold many separate
 true/false settings. The index counts from 1.
 
+The value of such a cvar is a bit array, in the format that the game's own
+settings use. The first character is the version, `"\002"`. Each next
+character holds 6 bits. An empty array is `"\002"`. Use these two functions
+to read and write the bits, because `GetCVar` returns the encoded text.
+
 ```lua
-RegisterCVar("myAddonFlags", "0")
+RegisterCVar("myAddonFlags", "\002")
 
 C_CVar.SetCVarBitfield("myAddonFlags", 1, true)
-C_CVar.SetCVarBitfield("myAddonFlags", 5, true)
-GetCVar("myAddonFlags")                          -- "17", bits 1 and 5
-C_CVar.GetCVarBitfield("myAddonFlags", 5)        -- true
+C_CVar.SetCVarBitfield("myAddonFlags", 8, true)
+C_CVar.GetCVarBitfield("myAddonFlags", 8)        -- true
 C_CVar.GetCVarBitfield("myAddonFlags", 2)        -- false
 ```
 
-The index may be 1 to 64. `GetCVarBitfield` returns `nil` outside that range,
-or for a name that is not a cvar, so "no such bit" stays apart from "the bit
-is false".
+The index can be 1 to 1524. `GetCVarBitfield` returns `nil` outside that
+range, or for a name that is not a cvar, so "no such bit" stays apart from
+"the bit is false". A bit after the end of the value is `false`.
 
 `SetCVarBitfield` returns whether it worked. It returns `false` for an index
 outside the range, for a name that is not a cvar, and for a read-only cvar —
 the same cvars [`GetCVarInfo`](#c_cvargetcvarinfoname) reports `isReadOnly`
-for. A successful write saves the cvar the same way `SetCVar` does.
+for. A successful write saves the cvar the same way `SetCVar` does. When you
+clear a bit, the characters at the end that hold no set bit go away.
 
 Any cvar works, and a cvar you register yourself is the usual way to use
 these. Every bit is independent, so setting one leaves the rest alone.

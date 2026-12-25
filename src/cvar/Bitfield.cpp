@@ -12,77 +12,108 @@
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
 // `C_CVar.GetCVarBitfield(name, index)` / `C_CVar.SetCVarBitfield(name, index,
-// value)` — treat a cvar's numeric value as a bitfield and read or write one
-// bit of it, so a single cvar carries many independent booleans. Upstream this
-// backs the record of which tutorial popups a player has dismissed: one cvar,
-// one bit per popup, persisted by the config machinery for free.
+// value)` — one bit of a cvar, so one cvar carries many booleans, in the
+// 3.80.2 client's own bit-array format (CVarArrayWrapper), the one
+// Blizzard's Lua packs and unpacks (CVarCallbackRegistry's
+// GetCVarBitfieldDefault / SetCVarBitfieldMask):
+//   - character 0 is the version, 2. Each later character holds 6 bits:
+//     bit b is bit b % 6 of character b / 6 + 1, and a character is 0x40 |
+//     its bits, so an empty array is "\002" (nameplateStackingTypes'
+//     default);
+//   - the reader (FUN_142A33990) answers false for an empty value and for a
+//     bit past the last character;
+//   - the writer (FUN_142A33A10) copies the value (at most 255 characters),
+//     stores version 2, refuses a bit whose character index reaches 255
+//     (FUN_142A337B0), pads with 0x40 up to the bit's character to set it,
+//     and after a clear drops the trailing 0x40 characters. Clearing a bit
+//     past the end changes nothing. 3.80.2 upgrades a version-1 value first
+//     (FUN_142A33640); 1.12 has none.
+// The Lua index is 1-based: index i is bit i - 1.
 //
-// The index is 1-based. Blizzard types it `luaIndex` rather than `number`,
-// which is what settles that.
+// Getting answers nil for an unknown cvar, as 3.80.2 does. Setting refuses,
+// returning false, for an unknown cvar, a read-only one, or an index out of
+// range. The lookup is the filtering one behind C_CVar.DoesCVarExist, so a
+// cvar preserved out of Config.wtf without being implemented is refused here
+// as by every other Lua cvar function.
 //
-// WIDTH. The value is parsed and rewritten as a uint64 in C++, never handed
-// through a Lua number, so all 64 bits are exact — Lua 5.0's doubles are not in
-// the path. The valid index range is 1..64 because that is the width of the
-// type the arithmetic runs in, not a limit chosen here.
-//
-// Setting refuses, returning false, in the cases Blizzard's own documentation
-// names as requirements: an unknown cvar, a read-only one, and an index out of
-// range. Both of the first two are things this client can genuinely answer --
-// the lookup is the same filtering one behind C_CVar.DoesCVarExist, so a cvar
-// preserved out of Config.wtf without being implemented is refused here exactly
-// as it is by every other Lua cvar function. Nothing here is ever secure, which
-// is the remaining documented requirement.
-//
-// Writing goes through CVar::Factory::SetString rather than the engine setter
-// directly: that wrapper already declares FUN_SET_CVAR_VALUE as the __thiscall
-// it is, and getting that wrong corrupts the stack silently rather than
-// crashing. It also means a bitfield write fires the cvar's change callback and
-// marks the config dirty, exactly as SetCVar would.
+// Writing goes through CVar::Factory::SetString, which declares
+// FUN_SET_CVAR_VALUE as the __thiscall it is. A write fires the cvar's change
+// callback and marks the config dirty, as SetCVar does. Config.wtf keeps the
+// value: its `set` reader splits only on space, comma, semicolon, tab, quote,
+// CR and LF (benilla-re cvar/config), and the format's characters are 0x02
+// and 0x40..0x7F.
 
-#include "Factory.h"
+#include "Bitfield.h"
 
 #include "Game.h"
 
 #include <cstdint>
-#include <cstdio>
+#include <cstring>
 
 namespace CVar::Bitfield {
 
 namespace {
 
-// The arithmetic type's own width, which is what bounds a valid index.
-constexpr int kBitCount = 64;
+constexpr uint8_t kVersion = 2;
+constexpr int kBitsPerChar = 6;
+constexpr uint8_t kCharBase = 0x40;
+constexpr size_t kMaxLength = 0xFF;
 
-// Parses the cvar's value as an unsigned base-10 integer. A value that is not a
-// number reads as 0, which is how an unset bitfield behaves anyway: every bit
-// clear. Stops at the first non-digit rather than rejecting, so a value with
-// trailing text still yields its leading number.
-uint64_t ValueOf(CVar::Factory::Handle cvar) {
-    const char *s = CVar::Factory::GetString(cvar);
-    if (s == nullptr)
-        return 0;
-    while (*s == ' ' || *s == '\t')
-        ++s;
-    uint64_t v = 0;
-    for (; *s >= '0' && *s <= '9'; ++s) {
-        const uint64_t digit = static_cast<uint64_t>(*s - '0');
-        if (v > (UINT64_MAX - digit) / 10)
-            return UINT64_MAX; // saturate rather than wrap
-        v = v * 10 + digit;
-    }
-    return v;
+// The character that holds 0-based bit `bit`.
+size_t CharOf(int bit) { return static_cast<size_t>(bit / kBitsPerChar) + 1; }
+
+// The last Lua index whose character is below 255.
+constexpr int kMaxIndex = kBitsPerChar * static_cast<int>(kMaxLength - 1);
+
+// A Lua index this can address: an integer from 1 to kMaxIndex.
+bool IndexInRange(double index) {
+    return index >= 1.0 && index <= kMaxIndex && index == static_cast<double>(static_cast<int>(index));
 }
 
-// True when `index` names a bit this can address. 1-based.
-bool IndexInRange(double index) {
-    return index >= 1.0 && index <= static_cast<double>(kBitCount) &&
-           index == static_cast<double>(static_cast<int>(index));
+// FUN_142A33990.
+bool ReadBit(const char *value, int bit) {
+    if (value == nullptr || *value == '\0')
+        return false;
+    const size_t length = std::strlen(value);
+    if (static_cast<size_t>(bit) >= length * kBitsPerChar - kBitsPerChar)
+        return false;
+    return ((static_cast<uint8_t>(value[CharOf(bit)]) >> (bit % kBitsPerChar)) & 1) != 0;
+}
+
+// FUN_142A33A10. False when the value is too long or the bit's character
+// would reach 255.
+bool WriteBit(CVar::Factory::Handle cvar, int bit, bool set) {
+    const char *value = CVar::Factory::GetString(cvar);
+    const size_t length = value != nullptr ? std::strlen(value) : 0;
+    if (length > kMaxLength)
+        return false;
+    const size_t at = CharOf(bit);
+    if (at >= kMaxLength)
+        return false;
+    char buf[kMaxLength + 1] = {};
+    if (length != 0)
+        std::memcpy(buf, value, length);
+    buf[0] = static_cast<char>(kVersion);
+    const auto mask = static_cast<char>(1 << (bit % kBitsPerChar));
+    if (!set) {
+        if (length <= at)
+            return true;
+        buf[at] = static_cast<char>(buf[at] & ~mask);
+        for (size_t i = length - 1; i != 0 && static_cast<uint8_t>(buf[i]) == kCharBase; --i)
+            buf[i] = '\0';
+    } else {
+        if (length <= at) {
+            for (size_t i = length != 0 ? length : 1; i <= at; ++i)
+                buf[i] = static_cast<char>(kCharBase);
+            buf[at + 1] = '\0';
+        }
+        buf[at] = static_cast<char>(buf[at] | mask);
+    }
+    CVar::Factory::SetString(cvar, buf);
+    return true;
 }
 
 // `C_CVar.GetCVarBitfield(name, index) -> value`
-//
-// nil for an unknown cvar or an index out of range, matching the contract's
-// nilable return, so "no such bit" stays distinguishable from "bit is false".
 int __fastcall Script_GetCVarBitfield(void *L) {
     if (!Game::Lua::IsString(L, 1) || !Game::Lua::IsNumber(L, 2)) {
         Game::Lua::PushNil(L);
@@ -94,8 +125,7 @@ int __fastcall Script_GetCVarBitfield(void *L) {
         Game::Lua::PushNil(L);
         return 1;
     }
-    const uint64_t bit = uint64_t{1} << (static_cast<int>(index) - 1);
-    Game::Lua::PushBool(L, (ValueOf(cvar) & bit) != 0);
+    Game::Lua::PushBool(L, ReadBit(CVar::Factory::GetString(cvar), static_cast<int>(index) - 1));
     return 1;
 }
 
@@ -107,41 +137,28 @@ int __fastcall Script_SetCVarBitfield(void *L) {
     }
     const double index = Game::Lua::ToNumber(L, 2);
     CVar::Factory::Handle cvar = CVar::Factory::Find(Game::Lua::ToString(L, 1));
-    if (cvar == nullptr || !IndexInRange(index)) {
+    if (cvar == nullptr || !IndexInRange(index) || CVar::Factory::IsReadOnly(cvar)) {
         Game::Lua::PushBool(L, false);
         return 1;
     }
-    if (CVar::Factory::IsReadOnly(cvar)) {
-        Game::Lua::PushBool(L, false);
-        return 1;
-    }
-
-    const uint64_t bit = uint64_t{1} << (static_cast<int>(index) - 1);
-    const uint64_t before = ValueOf(cvar);
-    const uint64_t after = Game::Lua::ToBoolean(L, 3) != 0 ? (before | bit) : (before & ~bit);
-    if (after != before) {
-        char buf[24]; // 20 digits for a uint64 at most, plus the terminator
-        std::snprintf(buf, sizeof buf, "%llu", static_cast<unsigned long long>(after));
-        CVar::Factory::SetString(cvar, buf);
-    }
-    Game::Lua::PushBool(L, true);
+    Game::Lua::PushBool(L, WriteBit(cvar, static_cast<int>(index) - 1, Game::Lua::ToBoolean(L, 3) != 0));
     return 1;
 }
 
 const Game::Doc::Field kGetArgs[] = {
     Game::Doc::Req("name", "cstring"),
-    Game::Doc::Req("index", "luaIndex", "The bit, from 1 to 64."),
+    Game::Doc::Req("index", "luaIndex"),
 };
 const Game::Doc::Field kGetRets[] = {
     Game::Doc::Opt("value", "bool", nullptr,
                    "Nil when no cvar has that name or the index is out of range."),
 };
 const Game::Doc::Function kGetCVarBitfield{
-    "Returns whether one bit of a console variable's numeric value is set.", kGetArgs, kGetRets};
+    "Returns whether one bit of a console variable's bit array is set.", kGetArgs, kGetRets};
 
 const Game::Doc::Field kSetArgs[] = {
     Game::Doc::Req("name", "cstring"),
-    Game::Doc::Req("index", "luaIndex", "The bit, from 1 to 64."),
+    Game::Doc::Req("index", "luaIndex"),
     Game::Doc::Req("value", "bool", "True sets the bit, false clears it."),
 };
 const Game::Doc::Field kSetRets[] = {
@@ -150,7 +167,7 @@ const Game::Doc::Field kSetRets[] = {
                    "out of range."),
 };
 const Game::Doc::Function kSetCVarBitfield{
-    "Sets or clears one bit of a console variable's numeric value and saves it.", kSetArgs,
+    "Sets or clears one bit of a console variable's bit array and saves it.", kSetArgs,
     kSetRets};
 
 void Register() {
@@ -164,5 +181,11 @@ const Game::ModuleAutoRegister _autoreg{&Register};
 const Game::GlueModuleAutoRegister _glueAutoreg{&Register};
 
 } // namespace
+
+bool Get(CVar::Factory::Handle cvar, int index) {
+    if (cvar == nullptr || !IndexInRange(index))
+        return false;
+    return ReadBit(CVar::Factory::GetString(cvar), index - 1);
+}
 
 } // namespace CVar::Bitfield
