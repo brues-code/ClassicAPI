@@ -23,4 +23,7 @@ int Type(int mapID);
 // Type() of the map the player is on (VAR_CURRENT_MAP_ID).
 int CurrentType();
 
+// Whether a Type() is a group's instance: a dungeon or a raid.
+bool IsDungeonOrRaid(int type);
+
 } // namespace Map::Instance

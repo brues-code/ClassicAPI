@@ -16,19 +16,21 @@ A session is one fight. Each session has a `sessionID`. The IDs count up and
 start again at 1 after a reset. The meter keeps the last 30 sessions. When
 a 31st session starts, the oldest session goes out of the list.
 
-- During a boss encounter, the session is the encounter. The session has the
-  name of the first boss that joins the fight. If a session is open when that
-  boss joins, the open session becomes the encounter and changes its name to
-  the boss's name. The encounter is the one that `ENCOUNTER_START`
+- **Start.** A session starts when you or a group member in view goes into
+  combat. A hit between your group and an enemy also starts one. Periodic
+  damage does not start a session. The session has the name of the first enemy
+  that your group fights.
+- **End.** When nobody in your group in view is in combat, the session stays
+  open for 3 seconds. If combat starts again in that time, the same session
+  continues. If not, the session ends. Its duration stops at the time when the
+  combat ended. Your own death does not end the session while your group
+  fights.
+- **Boss encounter.** When an encounter starts, a session that is 3 seconds old
+  or less becomes the session of the encounter. An older session ends, and a
+  new session starts. The name of the session is `(!) ` and the name of the
+  first boss, for example `(!) Onyxia`. The session continues after the boss
+  dies, until the combat ends. The encounter is the one that `ENCOUNTER_START`
   and `ENCOUNTER_END` show in the [combat log file](CombatLog.md#combat-log-file-advancedcombatlogging).
-  Your own death does not end it.
-- At other times, a session starts when you or a group member in view goes
-  into combat. The first hit between your group and an enemy also
-  starts it. The session ends when nobody in your group in view is in
-  combat. The session has the name of the first enemy that your
-  group fights.
-- After a boss encounter ends, a new session starts only after your group
-  leaves combat.
 
 Until your group fights an enemy, the session has no name, and `name`
 is an empty string.
@@ -118,6 +120,13 @@ that takes damage or dies is a source of its own.
 
 An enemy is a hostile or a neutral unit. A neutral creature that your group
 fights is an enemy.
+
+Absorbed damage is part of the damage, also when the target absorbed the full
+hit. In a dungeon or a raid, overkill is not part of the damage. Overkill is the
+damage of the last hit that is more than the health that the target had.
+
+A death keeps the last 10 hits that the unit took in the 5 seconds before it
+died.
 
 `amountPerSecond` is `totalAmount` divided by the duration of the session.
 A melee swing has the spell ID of Attack (`6603`).

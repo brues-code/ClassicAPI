@@ -13,14 +13,16 @@
 
 // The damage meter's totals. The data model and the readback follow the 3.80.2
 // client (DamageMeter.cpp, around 0x142989000), whose collector is not in its
-// binary, so which event fills which storage is not visible there; where a
-// rule here is neither 3.80.2's code nor retail's documented contract, its
-// comment says "our choice".
+// binary. The collector's rules follow the 1.60.1.70938 client (_forever_),
+// which has it (docs/notes/damage-meter-3802.md); its storage writers are not
+// in our dumps, so where a rule here is neither client's code nor retail's
+// documented contract, its comment says "our choice".
 //
 // Which storage an event fills:
 //   - Damage: damage an ally did to a unit that is not an ally (friendly fire
 //     is left out); Damage taken: damage an ally took, from anyone; Enemy
-//     damage taken: damage an enemy took from an ally.
+//     damage taken: damage an enemy took from an ally. Absorbed damage counts
+//     in all three, overkill in a dungeon or a raid in none (Dealt).
 //   - Healing: effective healing (amount - overhealing) an ally did.
 //   - Interrupts / Dispels: one per interrupt or dispel an ally made.
 //   - Deaths: one source per ally death, with the hits the ally took before
@@ -55,7 +57,27 @@ void AddSpell(Source &source, uint32_t spellID, const std::string &creatureName,
 
 bool Fights(const MeterUnit &a, const MeterUnit &b) { return a.key != 0 && b.key != 0 && a.ally && b.enemy; }
 
+// What a hit counts for (1.60.1's 0x141f8c660, and 0x141f8bfd0 for one that
+// was absorbed whole): its damage and what was absorbed, less the overkill in
+// a dungeon or a raid.
+//
+// 1.60.1's server sends the overkill. Ours is predicted from the health the
+// client knows (CombatLog's SetDamage), and 1.12's server sends a killing blow
+// after the death, so that health is often 0 already and the whole blow reads
+// as overkill (41 of 106 killing blows in the logs checked 2026-12-25). A
+// living unit has health to lose, so no hit is all overkill: such a value is
+// unknown, and the hit counts whole.
+double Dealt(const MeterEvent &e) {
+    const bool known = e.overkill > 0 && e.overkill < e.amount;
+    return e.amount + e.absorbed - (e.instanced && known ? e.overkill : 0);
+}
+
 } // namespace
+
+bool StartsSession(const MeterEvent &e) {
+    return e.kind == EventKind::Damage && !e.periodic &&
+           (Fights(e.source.unit, e.dest.unit) || Fights(e.dest.unit, e.source.unit));
+}
 
 int StorageOf(int type) {
     switch (type) {
@@ -101,10 +123,16 @@ int DetailsOf(int type) {
     }
 }
 
-int64_t Session::ActiveMs() const { return lastEventMs > startMs ? lastEventMs - startMs : 0; }
+bool Session::Expired(int64_t nowMs) const {
+    return state == SessionState::Closing && nowMs - lastActivityMs > kClosingMs;
+}
+
+int64_t Session::ActiveMs() const {
+    return lastActivityMs > startMs ? lastActivityMs - startMs : 0;
+}
 
 int64_t Session::DurationMs(int64_t nowMs) const {
-    if (!open)
+    if (state == SessionState::Ended || Expired(nowMs))
         return ActiveMs();
     return nowMs > startMs ? nowMs - startMs : 0;
 }
@@ -118,34 +146,70 @@ void Meter::Reset() {
 }
 
 uint32_t Meter::Open(int64_t nowMs, const std::string &name) {
-    Close();
+    End(nowMs);
     Session s;
     s.id = nextID_++;
     s.name = name;
     s.startMs = nowMs;
-    s.lastEventMs = nowMs;
-    s.open = true;
+    s.lastActivityMs = nowMs;
     sessions_.push_back(std::move(s));
     while (sessions_.size() > kMaxSessions)
         sessions_.pop_front();
     return sessions_.back().id;
 }
 
-// The session's time is up to its last event; Overall adds it, as 3.80.2's
-// end of a session (FUN_14298ad50) adds its duration to the manager's +0xa8.
-void Meter::Close() {
+// Overall adds the session's time, as 3.80.2's end of a session
+// (FUN_14298ad50) adds its duration to the manager's +0xa8.
+void Meter::End(int64_t endMs) {
     if (!IsOpen())
         return;
     Session &s = sessions_.back();
-    s.open = false;
+    s.lastActivityMs = endMs;
+    s.state = SessionState::Ended;
     overallClosedMs_ += s.ActiveMs();
 }
 
-bool Meter::IsOpen() const { return !sessions_.empty() && sessions_.back().open; }
+bool Meter::IsOpen() const {
+    return !sessions_.empty() && sessions_.back().state != SessionState::Ended;
+}
 
-void Meter::Rename(const std::string &name) {
-    if (IsOpen())
-        sessions_.back().name = name;
+// 1.60.1's 0x141e67640.
+void Meter::BeginClosing(int64_t nowMs) {
+    if (!IsOpen() || sessions_.back().state != SessionState::Active)
+        return;
+    sessions_.back().state = SessionState::Closing;
+    sessions_.back().lastActivityMs = nowMs;
+}
+
+// The next two are the head of 1.60.1's 0x141e67190, its start of combat.
+void Meter::Resume(int64_t nowMs) {
+    if (!IsOpen() || sessions_.back().state != SessionState::Closing || sessions_.back().Expired(nowMs))
+        return;
+    sessions_.back().state = SessionState::Active;
+    sessions_.back().lastActivityMs = nowMs;
+}
+
+void Meter::Expire(int64_t nowMs) {
+    if (IsOpen() && sessions_.back().Expired(nowMs))
+        End(sessions_.back().lastActivityMs);
+}
+
+// 1.60.1's 0x141e69460, which marks an encounter's session with the "(!) "
+// (0x1448e75e0). It also takes over a session that has ended, when that one
+// lasted kEncounterJoinMs or less. Ours does not (our choice): our encounter
+// starts at the first entry with the boss, often before the combat flag that
+// would have started a session there, so it would take over an old one and
+// count the time since.
+bool Meter::StartEncounter(int64_t nowMs, const std::string &name) {
+    const std::string marked = "(!) " + name;
+    Expire(nowMs);
+    if (IsOpen() && sessions_.back().DurationMs(nowMs) <= kEncounterJoinMs) {
+        sessions_.back().name = marked;
+        sessions_.back().state = SessionState::Active;
+        return false;
+    }
+    Open(nowMs, marked);
+    return true;
 }
 
 const Session *Meter::Current() const { return sessions_.empty() ? nullptr : &sessions_.back(); }
@@ -168,8 +232,8 @@ void Meter::Add(int storage, const Actor &subject, const Actor &other, uint32_t 
     }
 }
 
-// Retail names a session after an enemy (the user's retail check); ours is
-// the first enemy an ally fights in it (the plan's rule).
+// A session is named after the first enemy an ally fights in it. 1.60.1
+// (0x141e67690) takes the first opponent that is not a player.
 void Meter::Name(const MeterEvent &e) {
     Session &s = sessions_.back();
     if (!s.name.empty() || e.kind != EventKind::Damage)
@@ -185,7 +249,7 @@ uint32_t Meter::Feed(const MeterEvent &e) {
     const MeterUnit &dst = e.dest.unit;
     if (e.kind == EventKind::Damage && dst.key != 0 && dst.ally && e.amount > 0) {
         std::deque<DeathHit> &hits = lastHits_[dst.key];
-        hits.push_back(DeathHit{e.source, e.spellID, e.amount, e.overkill, false});
+        hits.push_back(DeathHit{e.timeMs, e.source, e.spellID, e.amount + e.absorbed, e.overkill, false});
         if (hits.size() > kDeathHits)
             hits.pop_front();
     }
@@ -201,16 +265,18 @@ uint32_t Meter::Feed(const MeterEvent &e) {
     };
     const std::string &minion = e.source.petName;
     switch (e.kind) {
-    case EventKind::Damage:
-        if (e.amount <= 0)
+    case EventKind::Damage: {
+        const double dealt = Dealt(e);
+        if (dealt <= 0)
             break;
         if (src.key != 0 && src.ally && !dst.ally)
-            add(STORAGE_DAMAGE, e.source, e.dest, e.spellID, minion, e.amount);
+            add(STORAGE_DAMAGE, e.source, e.dest, e.spellID, minion, dealt);
         if (dst.key != 0 && dst.ally)
-            add(STORAGE_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, e.amount);
+            add(STORAGE_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, dealt);
         if (dst.key != 0 && dst.enemy && src.key != 0 && src.ally)
-            add(STORAGE_ENEMY_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, e.amount);
+            add(STORAGE_ENEMY_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, dealt);
         break;
+    }
     case EventKind::Heal: {
         const double effective = e.amount - e.overhealing;
         if (src.key != 0 && src.ally && effective > 0)
@@ -235,11 +301,15 @@ uint32_t Meter::Feed(const MeterEvent &e) {
         death.deathRecapID = e.deathRecapID;
         const auto hits = lastHits_.find(dst.key);
         if (hits != lastHits_.end()) {
-            death.hits.assign(hits->second.begin(), hits->second.end());
+            for (DeathHit &hit : hits->second) {
+                if (e.timeMs - hit.timeMs <= kDeathHitsMs)
+                    death.hits.push_back(std::move(hit));
+            }
             lastHits_.erase(hits);
             // Our choice: the last hit before the death is the deadly one
             // (the killing blow is logged before the death, CombatLog::Deaths).
-            death.hits.back().deadly = true;
+            if (!death.hits.empty())
+                death.hits.back().deadly = true;
         }
         sessions_.back().totals.deaths.push_back(death);
         overall_.deaths.push_back(std::move(death));
@@ -247,12 +317,16 @@ uint32_t Meter::Feed(const MeterEvent &e) {
         break;
     }
     }
-    if (changed != 0)
-        sessions_.back().lastEventMs = std::max(sessions_.back().lastEventMs, e.timeMs);
+    // What lands while the session is closing (a killing blow after the death,
+    // a last tick) counts, but does not put its end off: only the code that
+    // ends combat and starts it again is seen to set the last activity then.
+    Session &s = sessions_.back();
+    if (changed != 0 && s.state == SessionState::Active)
+        s.lastActivityMs = std::max(s.lastActivityMs, e.timeMs);
     return changed;
 }
 
-// Overall: the ended sessions' time and the open one's up to its last event
+// Overall: the ended sessions' time and the running one's up to its last activity
 // (FUN_14298abc0: manager +0xa8, plus the current session's +0x00 - start).
 // Expired holds nothing: 3.80.2 keeps no Expired session (its FromType
 // builders answer it with the empty table, its duration with nil).

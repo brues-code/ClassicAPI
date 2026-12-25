@@ -88,7 +88,8 @@ object is a number, `objectIndex`, its index in the list of `GetGameObjects`.
 
 The replay's damage meter is one session. It starts at the first hit
 between the recorder's group and an enemy, and it does not stop
-before the end of the replay. Before that first hit, the session is empty.
+before the end of the replay. Periodic damage does not start it. Before that
+first hit, the session is empty.
 The meter counts as [`C_DamageMeter`](DamageMeter.md#damage-meter-types) does. The group
 and the enemies are as the recorder's client saw them. `isLocalPlayer`
 is `true` for the recorder. Without a movement file, the class of a player

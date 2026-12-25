@@ -914,7 +914,7 @@ void Loader::Combat(std::string_view body, int32_t t) {
         e.text = std::string(f.Rest(5));
     // Damage: amount, baseAmount, overkill, school, resisted, blocked,
     // absorbed, critical; heals: amount, baseAmount, overhealing, absorbed,
-    // critical; misses: missType, isOffHand.
+    // critical; misses: missType, isOffHand, and for an absorb the amount.
     // The damage suffix also follows DAMAGE_SHIELD (Thorns) and DAMAGE_SPLIT,
     // whose names do not end in _DAMAGE.
     const int suffix = SuffixAt(type, advanced_);
@@ -922,6 +922,7 @@ void Loader::Combat(std::string_view body, int32_t t) {
         e.hasAmount = true;
         e.amount = f.Int(suffix);
         e.overAmount = std::max(0, f.Int(suffix + 2));
+        e.absorbed = f.Int(suffix + 6);
         e.critical = f[suffix + 7] == "1";
     } else if (EndsWith(type, "_HEAL")) {
         e.hasAmount = true;
@@ -931,6 +932,8 @@ void Loader::Combat(std::string_view body, int32_t t) {
     } else if (EndsWith(type, "_MISSED")) {
         e.missType = std::string(f[suffix]);
         e.offHand = f[suffix + 1] == "1";
+        if (e.missType == "ABSORB")
+            e.absorbed = f.Int(suffix + 2);
     }
     // A cast's start is open until the caster's success or failure of the
     // same spell, a SPELL_INTERRUPT of that spell on the caster, or the

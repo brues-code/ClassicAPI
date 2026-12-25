@@ -92,8 +92,6 @@ namespace {
 
 constexpr uint32_t kWorldBossRank = 3;
 constexpr int kStartTail = 2;
-constexpr int kInstanceDungeon = 1;
-constexpr int kInstanceRaid = 2;
 constexpr int kDifficultyDungeon = 1;
 constexpr int kDifficultyRaid40 = 9;
 constexpr int kDifficultyRaid20 = 148;
@@ -281,9 +279,9 @@ int GroupSize() {
 
 int Difficulty(int groupSize) {
     switch (Map::Instance::CurrentType()) {
-    case kInstanceDungeon:
+    case Offsets::MAP_INSTANCE_TYPE_DUNGEON:
         return kDifficultyDungeon;
-    case kInstanceRaid:
+    case Offsets::MAP_INSTANCE_TYPE_RAID:
         return groupSize > kRaid20Size ? kDifficultyRaid40 : kDifficultyRaid20;
     default:
         return 0;

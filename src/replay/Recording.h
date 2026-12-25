@@ -293,6 +293,9 @@ struct CombatEvent {
     // A damage event's overkill or a heal's overhealing, 0 for none (Era
     // writes -1 for no overkill).
     int32_t overAmount = 0;
+    // What was absorbed of a damage event, or of a hit that was absorbed whole
+    // (a _MISSED event whose miss type is ABSORB).
+    int32_t absorbed = 0;
     bool critical = false;
     std::string missType;
     bool offHand = false;

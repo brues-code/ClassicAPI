@@ -11020,8 +11020,10 @@ enum Offsets {
     VAR_MAP_RECORDS = 0x00C0DAA8,
     VAR_MAP_COUNT = 0x00C0DAAC,
     OFF_MAP_INSTANCE_TYPE = 0x08,
-    // That column's battleground value (the layout comment above; arenas
-    // carry it too, PvP::Arena).
+    // That column's values (the layout comment above; arenas carry the
+    // battleground's, PvP::Arena).
+    MAP_INSTANCE_TYPE_DUNGEON = 1,
+    MAP_INSTANCE_TYPE_RAID = 2,
     MAP_INSTANCE_TYPE_BATTLEGROUND = 3,
     OFF_MAP_NAME = 0x10,
 

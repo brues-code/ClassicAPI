@@ -16,23 +16,25 @@
 // Nothing is collected while damageMeterEnabled is off, and turning it off
 // drops everything.
 //
-// Sessions. Retail starts one each time combat starts; its rule is on the C
-// side. Ours:
-//   - during an encounter (CombatLog::Encounter: a hostile boss fights
-//     the group) the session is the encounter, named after its first boss.
-//     A fight already under way when that boss joins becomes the encounter
-//     (our choice: the pull's first hits stay with the boss), else the start
-//     opens a new session. The player's own death does not end it;
-//   - otherwise a session runs while the player or a group member in view is
-//     in combat (Encounter::GroupFighting). The first hit of a pull can come
-//     before the server's combat flag, so a hit between an ally and an enemy
-//     (a hostile or neutral unit) also opens one; such a session ends only
-//     after the group was seen in combat, as Encounter's wipe test does;
-//   - after an encounter ends, no new session opens until the group leaves
-//     combat (our choice: the adds left after a kill stay out of a session of
-//     their own).
+// Sessions follow the 1.60.1.70938 client (_forever_), the one we have whose
+// collector is in its binary (docs/notes/damage-meter-3802.md):
+//   - one starts when the player or a group member goes into combat, or at a
+//     hit between an ally and an enemy (StartsSession), which can come before
+//     the server's combat flag. Periodic damage starts none;
+//   - when combat ends it closes for 3 seconds: hits still count, and combat
+//     that starts in that time goes on with it. Then it ends, at the time the
+//     combat ended. A session a hit started waits for the combat flag first,
+//     as Encounter's wipe test does;
+//   - an encounter (CombatLog::Encounter: a hostile boss fights the group)
+//     takes over a session that has run for 3 seconds or less, else it starts
+//     its own (Meter::StartEncounter). Its end does nothing to the session
+//     (ENCOUNTER_END, 0x14221a960, does not touch the meter): the fight goes
+//     on until combat ends, adds left after a kill included.
 //   - entering a world map that is an instance, other than the last instance
 //     entered, drops every session while damageMeterResetOnNewInstance is on.
+// 1.60.1 closes the session at each group member's own end of combat. Ours
+// closes it when nobody in the group in view is in combat
+// (Encounter::GroupFighting): one member's death does not end a fight.
 //
 // Units. The meter credits what a pet or a guardian does to its owner, the
 // combat log's own controller (CombatLog::Controller, the GUID its flags take
@@ -152,23 +154,21 @@ void Send() {
 
 // --- Sessions ---------------------------------------------------------------
 
-// The serial (Encounter::Serial) of the encounter the open session is, 0
-// for a session that is not one.
-uint32_t g_sessionEncounter = 0;
+// The serial (Encounter::Serial) of the last encounter that has its session, 0
+// for none.
+uint32_t g_encounter = 0;
+// The group was in combat since the running session started or closed.
 bool g_sawFighting = false;
-bool g_waitCombatDrop = false;
 int g_lastInstanceMap = -1;
 
-void Open(const std::string &name, uint32_t encounter, bool sawFighting) {
-    g_meter.Open(Clock(), name);
-    g_sessionEncounter = encounter;
-    g_sawFighting = sawFighting;
+void Started() {
+    g_sawFighting = false;
     g_pendingCurrent = true;
 }
 
-void Close() {
-    g_meter.Close();
-    g_sessionEncounter = 0;
+void Open() {
+    g_meter.Open(Clock(), std::string());
+    Started();
 }
 
 // Drops every session. `announce` false sends no DAMAGE_METER_RESET when
@@ -177,57 +177,35 @@ void Clear(bool announce) {
     if (announce || !g_meter.Sessions().empty())
         g_pendingReset = true;
     g_meter.Reset();
-    g_sessionEncounter = 0;
+    g_encounter = 0;
     g_sawFighting = false;
     g_dirty.clear();
     g_pendingCurrent = false;
 }
 
-// The encounter under way has its session: the fight already open when its
-// first boss joins, renamed after that boss, or else a new one, opened by the
-// entry that starts it (Encounter::Observe runs first) or at the next frame
-// after a reset. A session that is another encounter's is never taken over.
-bool OpenEncounter() {
-    if (!CombatLog::Encounter::Active())
-        return false;
-    const uint32_t serial = CombatLog::Encounter::Serial();
-    if (g_meter.IsOpen() && g_sessionEncounter == 0) {
-        g_meter.Rename(CombatLog::Encounter::BossName());
-        g_sessionEncounter = serial;
-    } else if (!g_meter.IsOpen() || g_sessionEncounter != serial) {
-        Open(CombatLog::Encounter::BossName(), serial, true);
-    }
-    return true;
-}
-
-// The encounter's session ends at the end of the frame its encounter ended
-// in, not at the entry that ended it: the 1.12 server sends a boss's killing
-// blow after its death (Encounter.cpp), and the kill ends the encounter at
-// the death. Returns true while an encounter decides the session.
-bool EncounterBoundary() {
-    if (OpenEncounter())
-        return true;
-    if (g_sessionEncounter != 0) {
-        Close();
-        g_waitCombatDrop = true;
-        return true;
-    }
-    return false;
+// Gives the encounter under way its session, once: at the entry that starts it
+// (Encounter::Observe runs first), or at the next frame after a reset.
+void StartEncounter() {
+    if (!CombatLog::Encounter::Active() || CombatLog::Encounter::Serial() == g_encounter)
+        return;
+    g_encounter = CombatLog::Encounter::Serial();
+    if (g_meter.StartEncounter(Clock(), CombatLog::Encounter::BossName()))
+        Started();
 }
 
 void CombatBoundary() {
-    const bool fighting = CombatLog::Encounter::GroupFighting();
-    if (g_meter.IsOpen()) {
-        if (fighting)
-            g_sawFighting = true;
-        else if (g_sawFighting)
-            Close();
-        return;
+    const int64_t now = Clock();
+    g_meter.Expire(now);
+    if (CombatLog::Encounter::GroupFighting()) {
+        if (g_meter.IsOpen())
+            g_meter.Resume(now);
+        else
+            Open();
+        g_sawFighting = true;
+    } else if (g_sawFighting) {
+        g_meter.BeginClosing(now);
+        g_sawFighting = false;
     }
-    if (!fighting)
-        g_waitCombatDrop = false;
-    else if (!g_waitCombatDrop)
-        Open(std::string(), 0, true);
 }
 
 CVar::Factory::Handle g_enabledCvar = nullptr;
@@ -236,8 +214,10 @@ CVar::Factory::Handle g_resetCvar = nullptr;
 bool Enabled() { return CVar::Factory::GetInt(g_enabledCvar) != 0; }
 
 void OnFrame() {
-    if (Enabled() && !EncounterBoundary())
+    if (Enabled()) {
+        StartEncounter();
         CombatBoundary();
+    }
     Send();
 }
 
@@ -261,9 +241,8 @@ const Event::EnteringWorld::AutoObserve _enterWorld{&OnEnterWorld};
 // starts empty, as a fresh login does.
 void ClearOnLogout() {
     g_meter.Reset();
-    g_sessionEncounter = 0;
+    g_encounter = 0;
     g_sawFighting = false;
-    g_waitCombatDrop = false;
     g_lastInstanceMap = -1;
     g_pendingReset = false;
     g_pendingCurrent = false;
@@ -364,6 +343,8 @@ Actor ActorOf(uint64_t guid, const std::string &name, uint32_t flags) {
 bool EventOf(const CombatLog::Entry &e, DamageMeter::MeterEvent &out) {
     using namespace CombatLog;
     out.spellID = static_cast<uint32_t>(e.spellId);
+    out.periodic = e.event == SPELL_PERIODIC_DAMAGE || e.event == SPELL_PERIODIC_MISSED;
+    out.instanced = Map::Instance::IsDungeonOrRaid(Map::Instance::CurrentType());
     switch (e.event) {
     case SWING_DAMAGE:
         out.spellID = kMeleeSpellID;
@@ -376,6 +357,19 @@ bool EventOf(const CombatLog::Entry &e, DamageMeter::MeterEvent &out) {
         out.kind = EventKind::Damage;
         out.amount = e.v[1];
         out.overkill = e.v[2];
+        out.absorbed = e.v[4];
+        break;
+    // A hit that was absorbed whole is logged as a miss.
+    case SWING_MISSED:
+        out.spellID = kMeleeSpellID;
+        [[fallthrough]];
+    case RANGE_MISSED:
+    case SPELL_MISSED:
+    case SPELL_PERIODIC_MISSED:
+        if ((e.info & INFO_MISS_ABSORBED) == 0)
+            return false;
+        out.kind = EventKind::Damage;
+        out.absorbed = e.v[4];
         break;
     case SPELL_HEAL:
     case SPELL_PERIODIC_HEAL:
@@ -412,16 +406,6 @@ bool EventOf(const CombatLog::Entry &e, DamageMeter::MeterEvent &out) {
     return true;
 }
 
-// A pull: damage between an ally and an enemy, by the entry's flags.
-bool Pull(const CombatLog::Entry &e, const DamageMeter::MeterEvent &event) {
-    if (event.kind != EventKind::Damage)
-        return false;
-    const auto fights = [](uint32_t a, uint32_t b) {
-        return (a & Flag::AFFILIATION_GROUP) != 0 && (b & Flag::REACTION_ENEMY) != 0;
-    };
-    return fights(e.sourceFlags, e.destFlags) || fights(e.destFlags, e.sourceFlags);
-}
-
 } // namespace
 
 void Observe(const CombatLog::Entry &entry) {
@@ -430,8 +414,10 @@ void Observe(const CombatLog::Entry &entry) {
     DamageMeter::MeterEvent event;
     if (!EventOf(entry, event))
         return;
-    if (!OpenEncounter() && !g_meter.IsOpen() && !g_waitCombatDrop && Pull(entry, event))
-        Open(std::string(), 0, false);
+    StartEncounter();
+    g_meter.Expire(event.timeMs);
+    if (!g_meter.IsOpen() && StartsSession(event))
+        Open();
     const uint32_t changed = g_meter.Feed(event);
     if (changed != 0)
         g_dirty[g_meter.Current()->id] |= changed;

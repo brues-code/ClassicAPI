@@ -29,4 +29,8 @@ int Type(int mapID) {
 
 int CurrentType() { return Type(Game::Read<int>(Offsets::VAR_CURRENT_MAP_ID)); }
 
+bool IsDungeonOrRaid(int type) {
+    return type == Offsets::MAP_INSTANCE_TYPE_DUNGEON || type == Offsets::MAP_INSTANCE_TYPE_RAID;
+}
+
 } // namespace Map::Instance

@@ -125,7 +125,7 @@ struct Actor {
 };
 
 enum class EventKind {
-    Damage,    // amount, overkill
+    Damage,    // amount, absorbed, overkill, periodic, instanced
     Heal,      // amount, overhealing
     Interrupt, // the spell the source interrupted
     Dispel,    // the spell the source dispelled
@@ -141,11 +141,19 @@ struct MeterEvent {
     Actor source;
     Actor dest;
     uint32_t spellID = 0;
-    double amount = 0;
+    double amount = 0;   // a hit's damage without what was absorbed; 0 when all of it was
+    double absorbed = 0;
     double overkill = 0;
     double overhealing = 0;
-    int deathRecapID = 0; // a Death's C_DeathRecap ID; 0 for none
+    bool periodic = false;  // a tick of an aura, which starts no session
+    bool instanced = false; // in a dungeon or a raid, where overkill is left out
+    int deathRecapID = 0;   // a Death's C_DeathRecap ID; 0 for none
 };
+
+// Whether the event starts a session when none is running: damage between an
+// ally and an enemy that is not periodic (1.60.1's 0x141e67690 leaves out its
+// event kinds 0x21-0x26, SPELL_PERIODIC_MISSED to SPELL_PERIODIC_LEECH).
+bool StartsSession(const MeterEvent &event);
 
 // The amount one spell of a source did to, or took from, one other unit.
 struct Target {
@@ -171,9 +179,10 @@ struct Spell {
 
 // One hit an ally took, kept for the ally's next death (a death's lines).
 struct DeathHit {
+    int64_t timeMs = 0;
     Actor attacker;
     uint32_t spellID = 0;
-    double amount = 0;
+    double amount = 0; // with what was absorbed
     double overkill = 0;
     bool deadly = false;
 };
@@ -197,18 +206,26 @@ struct Totals {
     std::vector<Source> deaths;
 };
 
-// A session lasts from its start to its last event, and while it is open up
-// to now: 3.80.2's FUN_14298abc0 counts a session that is ending up to its
-// last activity (+0x00).
+// A session's state (3.80.2's and 1.60.1's +0x04: 1, 2, 3). Combat that ends
+// leaves its session closing for kClosingMs, and combat that starts in that
+// time goes on with it.
+enum class SessionState { Active, Closing, Ended };
+
+constexpr int64_t kClosingMs = 3000;
+
+// A session runs from its start to its last activity (+0x00): its last event
+// while it is active, and the end of combat once it is closing. While it is
+// active or closing it counts up to now (1.60.1's 0x141e66f10).
 struct Session {
     uint32_t id = 0;
     std::string name; // "" until an ally fights an enemy
     int64_t startMs = 0;
-    int64_t lastEventMs = 0; // startMs until an event lands in it
-    bool open = false;
+    int64_t lastActivityMs = 0;
+    SessionState state = SessionState::Active;
     Totals totals;
+    bool Expired(int64_t nowMs) const; // closing for longer than kClosingMs
     int64_t DurationMs(int64_t nowMs) const;
-    // The time from its start to its last event.
+    // The time from its start to its last activity.
     int64_t ActiveMs() const;
 };
 
@@ -226,27 +243,37 @@ struct View {
 
 class Meter {
 public:
-    // Retail keeps 30 sessions, oldest first; the 31st drops the oldest.
-    // Overall keeps what the dropped ones held.
+    // 30 sessions are kept, oldest first; the 31st drops the oldest
+    // (1.60.1's 0x141e67190). Overall keeps what the dropped ones held.
     static constexpr size_t kMaxSessions = 30;
-    // A death lists the last hits its ally took, as the death recap does.
-    static constexpr size_t kDeathHits = 5;
+    // A death lists the last 10 hits its ally took in the 5 seconds before it
+    // (1.60.1's 0x141f92720).
+    static constexpr size_t kDeathHits = 10;
+    static constexpr int64_t kDeathHitsMs = 5000;
 
     // Drops every session and Overall. The next session ID is 1 again, as
     // 3.80.2's reset (FUN_14298b6c0) sets it.
     void Reset();
 
-    // Ends the open session, if any, and opens a new one; returns its ID.
+    // Ends the running session, if any, and starts a new one; returns its ID.
     uint32_t Open(int64_t nowMs, const std::string &name);
-    // Ends the open session.
-    void Close();
+    // A session is running: active or closing.
     bool IsOpen() const;
-    // Names the open session, if any.
-    void Rename(const std::string &name);
+    // Combat ended: an active session closes.
+    void BeginClosing(int64_t nowMs);
+    // Combat started again: a closing session is active again.
+    void Resume(int64_t nowMs);
+    // Ends a session that closed for longer than kClosingMs, at the time its
+    // combat ended.
+    void Expire(int64_t nowMs);
+    // An encounter started: a session that has run for kEncounterJoinMs or
+    // less becomes the encounter's, else that session ends and a new one
+    // starts. Returns true for a new one.
+    bool StartEncounter(int64_t nowMs, const std::string &name);
 
-    // Adds the event to the open session and to Overall. Returns the
+    // Adds the event to the running session and to Overall. Returns the
     // storages it changed as bits (1 << Storage); 0 while no session is
-    // open, or when the event fills none. Deaths need the hits before them:
+    // running, or when the event fills none. Deaths need the hits before them:
     // the meter keeps each ally's last kDeathHits hits taken, also between
     // sessions.
     uint32_t Feed(const MeterEvent &event);
@@ -261,6 +288,9 @@ public:
     View ViewOfSession(uint32_t sessionID, int64_t nowMs) const;
 
 private:
+    static constexpr int64_t kEncounterJoinMs = 3000;
+
+    void End(int64_t endMs);
     void Add(int storage, const Actor &subject, const Actor &other, uint32_t spellID,
              const std::string &creatureName, double amount);
     void Name(const MeterEvent &event);

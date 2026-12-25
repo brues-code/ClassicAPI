@@ -13,13 +13,13 @@
 
 // The replay's damage meter. The recording's combat lines are mapped to the
 // meter's events as the live meter maps its entries (damagemeter/Live.cpp):
-// the same subevents, the same melee spell, a minion's deeds credited to its
-// owner, creatures keyed by creature ID. Who is an ally and who is an enemy
+// the same subevents, the same melee spell, absorbed damage counted, a minion's
+// deeds credited to its owner, creatures keyed by creature ID. Who is an ally and who is an enemy
 // comes from each line's own flags, as the recorder's client set them; the
 // recorder itself is the player whose flags carry AFFILIATION_MINE.
 //
-// A stretch is one session: it opens at the first hit between an ally and an
-// enemy (a hostile or neutral unit) and stays open, so the meter at a time shows the fight up to
+// A stretch is one session: it opens at the hit that would start one live
+// (StartsSession) and stays open, so the meter at a time shows the fight up to
 // that time. The stretch the viewer loads is one fight (an encounter or a
 // range the user chose), so the live meter's combat boundaries are not
 // repeated here (our choice).
@@ -32,6 +32,7 @@
 
 #include "combatlog/Entry.h"
 #include "damagemeter/Units.h"
+#include "map/Instance.h"
 #include "replay/Names.h"
 
 #include <climits>
@@ -117,6 +118,8 @@ Actor ActorOf(const Recording &r, int32_t index, uint32_t flags, int32_t t) {
 bool EventOf(const Recording &r, const CombatEvent &e, MeterEvent &out) {
     const std::string_view type = e.type;
     out.spellID = e.spellID;
+    out.periodic = type == "SPELL_PERIODIC_DAMAGE" || type == "SPELL_PERIODIC_MISSED";
+    out.instanced = Map::Instance::IsDungeonOrRaid(Map::Instance::Type(r.map));
     if (type == "SWING_DAMAGE" || type == "RANGE_DAMAGE" || type == "SPELL_DAMAGE" ||
         type == "SPELL_PERIODIC_DAMAGE" || type == "DAMAGE_SHIELD" || type == "DAMAGE_SPLIT") {
         out.kind = EventKind::Damage;
@@ -124,6 +127,13 @@ bool EventOf(const Recording &r, const CombatEvent &e, MeterEvent &out) {
             out.spellID = DamageMeter::kMeleeSpellID;
         out.amount = e.amount;
         out.overkill = e.overAmount;
+        out.absorbed = e.absorbed;
+    } else if (e.missType == "ABSORB") {
+        // A hit that was absorbed whole is logged as a miss.
+        out.kind = EventKind::Damage;
+        if (type == "SWING_MISSED")
+            out.spellID = DamageMeter::kMeleeSpellID;
+        out.absorbed = e.absorbed;
     } else if (type == "SPELL_HEAL" || type == "SPELL_PERIODIC_HEAL") {
         out.kind = EventKind::Heal;
         out.amount = e.amount;
@@ -149,16 +159,6 @@ bool EventOf(const Recording &r, const CombatEvent &e, MeterEvent &out) {
     return true;
 }
 
-// A pull: damage between an ally and an enemy, by the line's flags.
-bool Pull(const CombatEvent &e, const MeterEvent &event) {
-    if (event.kind != EventKind::Damage)
-        return false;
-    const auto fights = [](uint32_t a, uint32_t b) {
-        return (a & Flag::AFFILIATION_GROUP) != 0 && (b & Flag::REACTION_ENEMY) != 0;
-    };
-    return fights(e.sourceFlags, e.destFlags) || fights(e.destFlags, e.sourceFlags);
-}
-
 } // namespace
 
 const DamageMeter::Meter &At(const Recording &r, int32_t t) {
@@ -173,7 +173,7 @@ const DamageMeter::Meter &At(const Recording &r, int32_t t) {
         MeterEvent event;
         if (!EventOf(r, e, event))
             continue;
-        if (!g_meter.IsOpen() && Pull(e, event))
+        if (!g_meter.IsOpen() && DamageMeter::StartsSession(event))
             g_meter.Open(e.t, std::string());
         g_meter.Feed(event);
     }
