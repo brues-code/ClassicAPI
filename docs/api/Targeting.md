@@ -356,8 +356,19 @@ Returns `true` if the token names a game object that is loaded, for example
 
 ## `UnitHasLootInteraction(unit)`
 
-Returns `true` if the unit is dead and you can loot it now. Otherwise it
-returns `false`.
+Returns `true` if the unit is dead, has loot for you, and you can loot it now.
+It also returns `true` for the unit that you are looting. Otherwise it returns
+`false`.
+
+You can loot a unit now when all of these conditions are true:
+
+- You are alive, you are not stunned, and you control your character.
+- You are not in the air from a jump or a fall.
+- You are not looting something else.
+- You are close enough to loot the unit. If click-to-move is on, the distance
+  does not matter, because a click makes you walk to the unit.
+
+The function does not test for a mount. You cannot loot while you are mounted.
 
 ## Soft enemy and soft friend (`softenemy` / `softfriend` / `anyenemy` / `anyfriend`)
 

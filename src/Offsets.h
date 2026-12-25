@@ -308,6 +308,14 @@ enum Offsets {
     // (0x004824F2), the hit test (0x00480CDE) and LootUnit (0x005DF2D6) ask
     // it (disassembled).
     FUN_UNIT_IS_LOOTABLE = 0x006003A0,
+    // CGPlayer_C::CanLootNow — `int __thiscall(player, void *object)`, ret 4,
+    // reads only: no loot held (OFF_PLAYER_LOOT_TARGET_GUID, the object itself
+    // included), not dead or a ghost, not falling, not stunned, in control,
+    // and within the loot reach unless FUN_PLAYER_CAN_AUTO_INTERACT. It does
+    // not ask whether the object has loot. The hover cursor (0x004824FE,
+    // 0x004827D7) and both loot senders (0x005DF151, 0x005DF2C1) ask it
+    // (disassembled).
+    FUN_PLAYER_CAN_LOOT_NOW = 0x005EC110,
     // s_unitInteractRangeSq — float, the square of 5.5555553 yd (the
     // initializer 0x00484390 squares 0x00804328): the hover cursor's reach for
     // an NPC, 3D and centre to centre, equal counts as in reach (0x00482320).

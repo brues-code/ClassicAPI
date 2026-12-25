@@ -19,9 +19,8 @@
 //     (Target::Priority; the flag has no range gate).
 //   - UnitIsGameObject([unit]) — 3.80.2's 0x140E3B8A0: the GUID is a game
 //     object loaded now. `softinteract` can name one.
-//   - UnitHasLootInteraction(unit) — retail only; 3.80.2's interact test has
-//     the same loot leg, and 1.12 the same test whole: CGUnit_C::IsLootable
-//     (dead, the death delay passed, the lootable dynamic flag).
+//   - UnitHasLootInteraction(unit) — 1.60.1's 0x141809D30: a lootable unit
+//     the player can loot now or is looting (HasLootInteraction).
 //   - UnitIsInInteractRange(unit) — 1.60.1's 0x141819850: the distance to
 //     the unit or game object alone, whether or not the player can interact
 //     with it. The ranges are 1.12's own (UnitInRange, GameObjectInRange).
@@ -55,6 +54,16 @@ int PushBool(void *L, bool value) {
 bool IsLootable(void *unit) {
     using IsLootable_t = int(__fastcall *)(void *unit, void *edx, uint32_t now);
     return reinterpret_cast<IsLootable_t>(Offsets::FUN_UNIT_IS_LOOTABLE)(unit, nullptr, Time::Clock::NowMs()) != 0;
+}
+
+// The pair of tests 1.12's hover cursor picks its loot cursor by, not the
+// greyed out one (0x004824F2-0x0048251D): CanLootNow refuses every unit while
+// a loot is held, the held unit too, so that one is asked for by itself.
+bool HasLootInteraction(void *player, void *unit, uint64_t guid) {
+    using CanLootNow_t = int(__fastcall *)(void *player, void *edx, void *object);
+    return IsLootable(unit) &&
+           (reinterpret_cast<CanLootNow_t>(Offsets::FUN_PLAYER_CAN_LOOT_NOW)(player, nullptr, unit) != 0 ||
+            Loot::Request::HeldTarget(player) == guid);
 }
 
 // The player's spell that takes from this corpse (Skinning, Remove Insignia),
@@ -129,8 +138,9 @@ int __fastcall Script_UnitHasLootInteraction(void *L) {
     uint64_t guid;
     if (!Arg::UnitToken(L, 1, "Usage: local result = UnitHasLootInteraction(unit)", guid))
         return 0;
+    void *player = const_cast<uint8_t *>(Unit::Identity::PlayerObject());
     void *unit = guid != 0 ? Object::ByGuid(Offsets::TYPEMASK_UNIT, guid) : nullptr;
-    return PushBool(L, unit != nullptr && IsLootable(unit));
+    return PushBool(L, player != nullptr && unit != nullptr && HasLootInteraction(player, unit, guid));
 }
 
 int __fastcall Script_UnitIsInInteractRange(void *L) {
@@ -158,8 +168,9 @@ const Game::Doc::Function kUnitIsInteractable{
     kResult, "Unit"};
 const Game::Doc::Function kUnitIsGameObject{"Returns true if the unit token names a game object.", kUnitArg,
                                             kResult, "Unit"};
-const Game::Doc::Function kUnitHasLootInteraction{"Returns true if the unit is dead and can be looted now.",
-                                                  kRequiredUnitArg, kResult, "Unit"};
+const Game::Doc::Function kUnitHasLootInteraction{
+    "Returns true if the unit is dead and you can loot it now, or are looting it.", kRequiredUnitArg, kResult,
+    "Unit"};
 const Game::Doc::Function kUnitIsInInteractRange{
     "Returns true if the unit or game object is close enough to interact with, whether or not you can.",
     kRequiredUnitArg, kResult, "Unit"};
