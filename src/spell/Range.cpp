@@ -269,10 +269,10 @@ bool SpellIDHasRange(int spellID) {
     return EngineHasRange(Game::ResolveUnitToken("player"), spellID);
 }
 
-void CasterMinMax(void *caster, int spellID, float &minRange, float &maxRange) {
+void CasterMinMax(void *caster, int spellID, float &minRange, float &maxRange, void *target) {
     // Null target, as 4.3.4's `Script_GetSpellInfo` passes: the engine folds
     // the caster's current target's reach, else the caster's own.
-    EngineMinMax(caster, spellID, nullptr, minRange, maxRange);
+    EngineMinMax(caster, spellID, target, minRange, maxRange);
 }
 
 int PlayerVsUnit(int spellID, const char *unitToken) {

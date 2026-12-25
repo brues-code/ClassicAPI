@@ -325,7 +325,7 @@ fires.
 
 `UnitIsInteractable` returns `true` if the unit or object is a soft
 interact candidate, at any range. `UnitIsInInteractRange` returns `true` if
-it is a candidate and you are close enough to interact with it. Both return
+you are close enough to the unit or object to interact with it. Both return
 `false` otherwise.
 
 - The candidates are the units and objects that soft interact can select
@@ -334,6 +334,14 @@ it is a candidate and you are close enough to interact with it. Both return
 - The token can name a game object, for example `"softinteract"` on a
   chest.
 - If `unit` is nil, `UnitIsInteractable` returns `false`.
+- `UnitIsInInteractRange` tests only the distance. It also returns `true` for
+  a unit that you cannot interact with, for example a hostile creature next
+  to you. To know if you can interact with the unit, call
+  `UnitIsInteractable`.
+- The range of a unit is approximately 5.5 yards. A corpse that you can loot
+  or skin has the range of that action.
+- Each game object has its own range, 5 yards for most of them. If you open
+  its lock with a spell or a key, the range is that of the spell.
 
 ```lua
 if UnitIsInInteractRange("softinteract") then

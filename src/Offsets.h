@@ -308,6 +308,16 @@ enum Offsets {
     // (0x004824F2), the hit test (0x00480CDE) and LootUnit (0x005DF2D6) ask
     // it (disassembled).
     FUN_UNIT_IS_LOOTABLE = 0x006003A0,
+    // s_unitInteractRangeSq — float, the square of 5.5555553 yd (the
+    // initializer 0x00484390 squares 0x00804328): the hover cursor's reach for
+    // an NPC, 3D and centre to centre, equal counts as in reach (0x00482320).
+    VAR_UNIT_INTERACT_RANGE_SQ = 0x00B4B32C,
+    // s_interactSpells — uint32[2], the active player's spells that take from a
+    // skinnable corpse: [0] effect 95 (Skinning) for a creature, [1] effect
+    // 116 (Remove Insignia) for a player; 0 when not known (AddSpellToBook
+    // 0x004B262C / 0x004B263B). The hover cursor indexes it by the player bit
+    // of the type word (0x00482589).
+    VAR_INTERACT_SPELLS = 0x00B700E4,
     // The unit's collision height h (its CMovement + 0xB4): the swim
     // decision (0x006030C0) and IsInDeepLiquid (0x00605650) read it here.
     OFF_UNIT_COLLISION_HEIGHT = 0xA5C,
@@ -3832,6 +3842,9 @@ enum Offsets {
     // directly after a local mount morph and patches neither address.
     FUN_UNIT_MOUNT_DISPLAY_CHANGED = 0x005FFA50,
     CALL_MOUNT_DISPLAY_FIELD_CHANGED = 0x0060459B,
+    // Bit 26 of UNIT_FIELD_FLAGS — the corpse can be skinned (vmangos
+    // UNIT_FLAG_SKINNABLE); the hover cursor tests it at 0x0048256D.
+    UNIT_FLAG_SKINNABLE = 0x04000000,
     // Bit 20 of UNIT_FIELD_FLAGS — on a flight path (vmangos
     // UNIT_FLAG_TAXI_FLIGHT). The stand setter FUN_PLAYER_SEND_STAND_STATE
     // refuses while it is set (benilla-re objectlayer/standstate#the-sit-gate).
@@ -4290,8 +4303,30 @@ enum Offsets {
     // 4.3.4's IsUsableMounted — `bool __thiscall(const void *const *fields)`,
     // ECX = &object->descriptor: GAMEOBJECT_TYPE_ID is 19, the mailbox.
     FUN_GAMEOBJECT_USABLE_MOUNTED = 0x0047CFF0,
-    // A type handler's object pointer (benilla-re objectlayer/gameobjects).
+    // A game object's type handler (IsUsable 0x005F8810 reads it), a type
+    // handler's object pointer (benilla-re objectlayer/gameobjects) and its
+    // use range in yards, float (5.0 unless the type stores another; the
+    // chair stores 100.0 and measures to its seats in its own slot 6).
+    OFF_GAMEOBJECT_HANDLER = 0x210,
     OFF_GAMEOBJECT_HANDLER_OBJECT = 0x4,
+    OFF_GAMEOBJECT_HANDLER_USE_RANGE = 0xC,
+    // The game object's shown state (CGGameObject_C m_state, set from
+    // GAMEOBJECT_STATE); the use check refuses 2 without an opener
+    // (0x005F3395).
+    OFF_GAMEOBJECT_SHOWN_STATE = 0x27C,
+    GAMEOBJECT_STATE_ACTIVE_ALTERNATIVE = 2,
+    // The chair's type (GAMEOBJECT_TYPE_ID) and its range to a seat, float 3.0
+    // (ChairHandlerCanUse 0x005F5697).
+    GAMEOBJECT_TYPE_CHAIR = 7,
+    VAR_CHAIR_SEAT_RANGE = 0x0080B0A0,
+    // FindGameObjectLockOpener — `bool __thiscall(go, uint32_t *spell, int *,
+    // int *, int *, uint32_t *)`, ret 0x14, every out pointer may be null. How
+    // the active player opens the object's lock: false with `spell` set to
+    // the opener (an open-lock spell with the skill, or a key item's use
+    // spell), false with `spell` unset when it has no lock, true when it stays
+    // locked. Safe before the object's record is loaded (GetLockRow
+    // 0x005F8180). The use check's range part asks it at 0x005F330C.
+    FUN_GAMEOBJECT_FIND_LOCK_OPENER = 0x005F83D0,
     // The default use (slot 7, 0x005F33E0, 4.3.4's TypeBase::Use): its
     // unlocked, no-spell branch sends CMSG_GAMEOBJ_USE, opening with `mov
     // edi,0x7FF9E4` (BF E4 F9 7F 00, the CDataStore vtable). [EBP-4] = the
