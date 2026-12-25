@@ -8977,6 +8977,9 @@ enum Offsets {
     // for damage scaling and resistance math. Per CMaNGOS-canonical
     // 1.12 Spell.dbc layout; cross-checked against known fields at
     // ±a few offsets (PowerType at +0x7C is verified).
+    // On an ENCHANT_ITEM (53) spell it is the lowest item level the enchant
+    // goes on: all 36 such spells with a value have the same number in their
+    // text, "Only usable on items level N and above" (Spell.dbc).
     OFF_SPELL_RECORD_BASE_LEVEL = 0x70,
 
     // `UNIT_BYTES_1` (CMaNGOS field 132 in the 1.12.1 layout). 32-bit

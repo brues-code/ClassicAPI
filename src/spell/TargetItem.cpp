@@ -41,7 +41,8 @@
 // 0x140dcafc0, always pushes false; nothing loads the three event slots), so
 // the contract is `_forever_`'s and the match is 1.12's own: the enchant leg
 // of the item click validator `FUN_SPELL_TARGET_ITEM` (0x495D60), which this
-// file cannot call because it binds or reports as it checks. See
+// file cannot call because it binds or reports as it checks. The item-level
+// test after it is `_forever_`'s; 1.12 leaves that one to the server. See
 // docs/notes/item-context-3802.md.
 
 #include "Game.h"
@@ -93,9 +94,15 @@ const uint8_t *EnchantingRecord() {
 // item's type bit. The engine reads the item through GetItemClass /
 // GetItemSubClass / GetItemInventoryType (0x5D9F30 / 0x5D9F90 / 0x5D9FF0) and
 // the flags thunk 0x5DA2A0, each a passive lookup of the item's cached record
-// that answers 0 when the record is missing; PeekRecord is that lookup. The
+// that answers 0 when the record is missing; PeekRecord is that lookup. These
 // checks do not depend on which effect triggered them, so one pass covers a
 // spell with two enchant effects.
+//
+// The last check is not the validator's: 1.12 sends the cast and the server
+// refuses an item below the enchant's level, where 1.60.1's match function
+// (0x141EFDC20, through Spell_C_EnchantItemValidator 0x141EF2FE0) answers
+// false. The level is the spell's BaseLevel, for a permanent enchant only: on
+// a temporary one (poisons, Windfury Weapon) it is the caster's level.
 bool ItemMatches(const uint8_t *spellRec, const uint8_t *item) {
     const uint8_t *itemRec = Item::PeekRecord(static_cast<uint32_t>(Item::ID::FromCGItem(item)));
     auto field = [itemRec](int off) {
@@ -118,7 +125,9 @@ bool ItemMatches(const uint8_t *spellRec, const uint8_t *item) {
     if (invMask != 0 &&
         (invMask & (1u << (field(Offsets::OFF_ITEMSTATS_INVENTORY_TYPE) & 0x1F))) == 0)
         return false;
-    return true;
+    return !Spell::Lookup::HasEffect(spellRec, Offsets::SPELL_EFFECT_ENCHANT_ITEM) ||
+           field(Offsets::OFF_ITEMSTATS_ITEM_LEVEL) >=
+               Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_BASE_LEVEL);
 }
 
 void TargetItem(const uint8_t *item) {

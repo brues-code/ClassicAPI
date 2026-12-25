@@ -43,9 +43,13 @@ if C_Item.DoesItemExistByID(6948) then ... end
 ## `C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)`
 
 Returns `true` when the enchant, oil, or stone that waits for you to choose
-an item can go on the item at `itemLocation`. The client uses the same rule
-when you click the item. The class, subclass, and inventory type of the item
-must agree with what the spell needs. A guild charter never agrees.
+an item can go on the item at `itemLocation`. The class, subclass, and
+inventory type of the item must agree with what the spell needs. A guild
+charter never agrees.
+
+Some permanent enchants, for example armor kits, also need a minimum item
+level. The function returns `false` when the level of the item is less than
+this minimum. If you click such an item, the server refuses the enchant.
 
 The function returns `false` when no enchant waits for an item (see
 [`C_Spell.TargetSpellIsEnchanting`](Spell.md#c_spelltargetspellisenchanting--c_spellgettargetspellid)).
