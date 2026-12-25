@@ -6489,6 +6489,9 @@ enum Offsets {
     // its offset in observer bank DESC_OBSERVER_BANK_PLAYER. Read by
     // HasSoulstone (0x0048ACC6) and UseSoulstone (0x0048ADB6).
     OFF_CGPLAYER_INFO_SELF_RES_SPELL = 0x1030,
+    // PLAYER_FIELD_COINAGE (u32, copper): `[[player+0xE68]+0xF70]`, the read
+    // SetSendMailMoney (0x004ADC24) and TakeInboxItem (0x004AF9B7) make.
+    OFF_CGPLAYER_INFO_COINAGE = 0xF70,
     // The engine's explored-area bit test (benilla `IsAreaExplored`):
     // __thiscall(this = player + OFF_CGPLAYER_INFO, int areaBit) → nonzero
     // when explored, ret 4. Reads `[this] + 0xE6C` (the 0x100-byte
@@ -7179,6 +7182,9 @@ enum Offsets {
     // different from the more common documented layout that places
     // STACK_COUNT after them. Trust the binary, not external docs.
     OFF_DESCRIPTOR_STACK_COUNT = 0x20,
+    // ITEM_FIELD_OWNER (u64), the first item field: SendMail compares it with
+    // the active player (0x004AE94D).
+    OFF_DESCRIPTOR_OWNER = 0x00,
     // ITEM_FIELD_SPELL_CHARGES[0] — first of five signed dwords. Field
     // indices 10..14 (fields 8..9 are STACK_COUNT and DURATION; field 15
     // is FLAGS at +0x3C, which gives a tight sandwich around the
@@ -15184,24 +15190,86 @@ enum Offsets {
     // the engine spawns a real CGItem.
     VAR_INBOX_ENTRIES = 0x00B6EF54,
     VAR_INBOX_COUNT = 0x00B6EFC0,
+    // The server's mail id (u32), the first dword of an entry.
+    OFF_INBOX_ENTRY_ID = 0x00,
     OFF_INBOX_ENTRY_ITEM_ID = 0x120,
+    // The money (u32, copper) still in the mail.
+    OFF_INBOX_ENTRY_MONEY = 0x140,
 
-    // SendMail attached item — the engine stores the attached item's
-    // 64-bit GUID at these globals when the player drops an item onto
-    // the SendMail slot (`SetSendMailItem` / `ClickSendMailItemButton`).
-    // Cleared to zero by `ClearSendMail` and on `MAIL_CLOSED`. Vanilla
-    // allows exactly one attachment per outgoing mail (modern WoW lifted
-    // this to 12+; we ignore the modern `attachmentIndex` arg since only
-    // index 1 is meaningful).
-    //
-    // The attached item still exists as a live CGItem in the player's
-    // inventory until the mail is actually sent, so the GUID resolves
-    // via `FUN_GET_OBJECT_BY_GUID(OBJECT_TYPE_ITEM, ...)`. That lets
-    // `GetSendMailItemLink` return the full per-instance link (enchant
-    // / random suffix preserved) by feeding the resolved CGItem to
-    // `Item::Link::FromCGItem`.
-    VAR_SEND_MAIL_ITEM_GUID_LO = 0x00B6EF90,
-    VAR_SEND_MAIL_ITEM_GUID_HI = 0x00B6EF94,
+    // The mail the player writes (benilla-re ui/mailsend, cells rechecked in
+    // FUN_MAIL_RESET_COMPOSE). The engine has room for one attachment: its
+    // item GUID (u64), the container GUID it came from (u64) and its slot
+    // (u8). The item stays a live CGItem in the inventory until the mail is
+    // sent. `Mail::Attachments` puts any of its 12 slots into these cells.
+    VAR_SEND_MAIL_ITEM_GUID = 0x00B6EF90,
+    VAR_SEND_MAIL_ITEM_CONTAINER = 0x00B6EF98,
+    VAR_SEND_MAIL_ITEM_SLOT = 0x00B6EFA0,
+    // The money and the cash on delivery (u32, copper), the stationery and
+    // the package ids (u32).
+    VAR_SEND_MAIL_MONEY = 0x00B6EFA4,
+    VAR_SEND_MAIL_COD = 0x00B6EFA8,
+    VAR_SEND_MAIL_STATIONERY = 0x00B6EFB4,
+    VAR_SEND_MAIL_PACKAGE = 0x00B6EFB8,
+    // u32, 1 from a sent mail until its result.
+    VAR_SEND_MAIL_IN_FLIGHT = 0x00B6EFAC,
+    // The open mailbox's GUID (u64), 0 with none open.
+    VAR_MAILBOX_GUID = 0x00B6EF88,
+    // u32, 1 from any mail request until its reply; every request function
+    // returns at once while it is set. Only the result handler, the list
+    // handler and the world init (0x004ACB10) clear it, not a close.
+    VAR_MAIL_REQUEST_PENDING = 0x00B6EFC8,
+    // The tick before which CheckInbox does not ask the server again, 0 when
+    // it never asked (0x004AEAB0).
+    VAR_MAIL_LIST_DEADLINE = 0x00B6EFC4,
+    // The postage of one mail (`mov esi, 0x1E` at 0x004AE756, and the server's
+    // charge per mail).
+    MAIL_POSTAGE = 30,
+
+    // `void __fastcall(int signal)`: unlocks the attached item, zeroes every
+    // compose cell and VAR_SEND_MAIL_IN_FLIGHT, and with `signal` fires
+    // SEND_MAIL_MONEY_CHANGED, SEND_MAIL_COD_CHANGED and MAIL_SEND_SUCCESS.
+    // Four callers: opening a mailbox, a sent mail and ClearSendMail pass 1;
+    // CloseMailbox (0x004ACD50, the only close) passes 0.
+    FUN_MAIL_RESET_COMPOSE = 0x004ACDC0,
+    // SMSG_SEND_MAIL_RESULT's handler, `int __fastcall(param, opcode, time,
+    // CDataStore *)`: u32 mail id, u32 action (0 send, 1 take money, 2 take
+    // item, 3 return, 4 delete, 5 make permanent), u32 error (0 is success).
+    // Clears VAR_MAIL_REQUEST_PENDING and fires MAIL_FAILED for every result.
+    FUN_MAIL_RESULT_HANDLER = 0x004AD050,
+    // The Lua C functions `Mail` stands in front of, `int __fastcall(L)`.
+    FUN_SCRIPT_CLICK_SEND_MAIL_ITEM_BUTTON = 0x004ADEF0,
+    FUN_SCRIPT_SET_SEND_MAIL_COD = 0x004AE180,
+    FUN_SCRIPT_GET_SEND_MAIL_ITEM = 0x004AE590,
+    FUN_SCRIPT_GET_SEND_MAIL_PRICE = 0x004AE730,
+    FUN_SCRIPT_SEND_MAIL = 0x004AE800,
+    FUN_SCRIPT_TAKE_INBOX_MONEY = 0x004AF7D0,
+    FUN_SCRIPT_TAKE_INBOX_ITEM = 0x004AF8E0,
+    FUN_SCRIPT_TOOLTIP_SET_SEND_MAIL_ITEM = 0x005353B0,
+    // The inventory walk's callback for "unlock the items of this entry"
+    // (pushed at 0x006221F4), `int __fastcall(CGItem *, const int *entry)`:
+    // clears OFF_ITEM_CLIENT_LOCK's bit unless the item is in a trade, in
+    // VAR_SEND_MAIL_ITEM_GUID or up for auction. Returns 0 to go on.
+    FUN_UNLOCK_ITEM_OF_ENTRY = 0x00622210,
+    // `int __fastcall(int inventoryResult)`: the game error of an inventory
+    // result, 0x17 being "item not found".
+    FUN_INVENTORY_RESULT_TO_ERROR = 0x00622630,
+    INVENTORY_RESULT_ITEM_NOT_FOUND = 0x17,
+
+    // ERR_NOT_ENOUGH_MONEY, ERR_MAIL_DATABASE_ERROR (the handler's answer to
+    // any error it has no text for) and ERR_MAIL_SENT, as the result handler
+    // pushes them.
+    GAME_ERROR_NOT_ENOUGH_MONEY = 0x25,
+    GAME_ERROR_MAIL_DATABASE = 0x166,
+    GAME_ERROR_MAIL_SENT = 0x167,
+
+    EVENT_MAIL_SEND_INFO_UPDATE = 0x19E,
+    EVENT_MAIL_FAILED = 0x202,
+
+    CMSG_SEND_MAIL = 0x238,
+    CMSG_MAIL_TAKE_ITEM = 0x246,
+    // Sent empty; the reply is one float. The client asks it after a mailbox
+    // closes.
+    MSG_QUERY_NEXT_MAIL_TIME = 0x284,
 
     // Craft window (engineering, alchemy, etc. before the "trade
     // skill" overhaul). Same slot-indirection shape as inbox: the

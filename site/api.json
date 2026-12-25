@@ -8025,6 +8025,31 @@
             "Nilable": false
           }
         ]
+      },
+      {
+        "Type": "Function",
+        "Name": "UseContainerItem",
+        "Documentation": [
+          "Uses, equips, banks, sells or mails the item in a bag slot, by the window that is open."
+        ],
+        "Arguments": [
+          {
+            "Type": "BagIndex",
+            "Name": "containerIndex",
+            "Nilable": false
+          },
+          {
+            "Type": "luaIndex",
+            "Name": "slotIndex",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "onSelf",
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
       }
     ]
   },
@@ -21345,6 +21370,34 @@
             "Type": "luaIndex"
           }
         ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetSendMailItem",
+        "Documentation": [
+          "Shows the item in an attachment slot of the mail that the player writes."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "success",
+            "Documentation": [
+              "1, or nil when the slot is empty."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "sendMailIndex",
+            "Documentation": [
+              "1 to 12."
+            ],
+            "Default": 1,
+            "Type": "luaIndex"
+          }
+        ]
       }
     ]
   },
@@ -29681,6 +29734,82 @@
   },
   {
     "Type": "System",
+    "Name": "Mail",
+    "Environment": "Game",
+    "Tables": [],
+    "Events": [
+      {
+        "LiteralName": "MAIL_SUCCESS",
+        "Type": "Event",
+        "Name": "MailSuccess",
+        "Documentation": [
+          "Fires when a mail request succeeds: a mail sent, taken from, returned or deleted."
+        ]
+      }
+    ],
+    "Namespace": "C_Mail",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "HasInboxMoney",
+        "Documentation": [
+          "Returns whether an inbox message holds money."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "inboxItemHasMoneyAttached",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "inboxIndex",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsCommandPending",
+        "Documentation": [
+          "Returns whether a mail request waits for its reply; other mail requests do nothing until then."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isCommandPending",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "CanCheckInbox",
+        "Documentation": [
+          "Returns whether CheckInbox asks the server for the inbox now."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "canCheckInbox",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "secondsUntilAllowed",
+            "Documentation": [
+              "0 when only an open mailbox or the reply to a mail request is missing."
+            ],
+            "Type": "number"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "MailGlobals",
     "Environment": "Game",
     "Tables": [],
@@ -29688,36 +29817,26 @@
     "Functions": [
       {
         "Type": "Function",
-        "Name": "GetSendMailItemLink",
+        "Name": "SendMail",
         "Documentation": [
-          "Returns the item link of the item attached to the mail that the player writes."
-        ],
-        "Returns": [
-          {
-            "Nilable": true,
-            "Name": "itemLink",
-            "Documentation": [
-              "Nil, with itemID, when no item is attached."
-            ],
-            "Type": "string"
-          },
-          {
-            "Nilable": true,
-            "Name": "itemID",
-            "Documentation": [
-              "A ClassicAPI extension."
-            ],
-            "Type": "number"
-          }
+          "Sends the mail that the player writes; each attached item goes in a mail of its own."
         ],
         "Arguments": [
           {
-            "Nilable": true,
-            "Name": "attachmentIndex",
-            "Documentation": [
-              "Only 1 returns an item; a mail has one attachment."
-            ],
-            "Type": "luaIndex"
+            "Type": "string",
+            "Name": "target",
+            "Nilable": false
+          },
+          {
+            "Type": "string",
+            "Name": "subject",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "body",
+            "Default": "",
+            "Type": "string"
           }
         ]
       },
@@ -29758,6 +29877,228 @@
               "Only 1 returns an item; a message has one attachment."
             ],
             "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "AutoLootMailItem",
+        "Documentation": [
+          "Takes the money and the item from an inbox message."
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "index",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "HasInboxItem",
+        "Documentation": [
+          "Returns whether an inbox message holds an item."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "hasItem",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "luaIndex",
+            "Name": "messageIndex",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "attachIndex",
+            "Documentation": [
+              "Only 1 can hold an item; a message has one attachment."
+            ],
+            "Default": 1,
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "ClickSendMailItemButton",
+        "Documentation": [
+          "Swaps the item on the cursor with the item in an attachment slot."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "sendMailIndex",
+            "Documentation": [
+              "1 to 12."
+            ],
+            "Default": 1,
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "clear",
+            "Documentation": [
+              "Takes the item off the mail and leaves the cursor as it is."
+            ],
+            "Default": false,
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetSendMailItem",
+        "Documentation": [
+          "Returns the item in an attachment slot of the mail that the player writes."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "itemName",
+            "Documentation": [
+              "Nil, with the texture, when the slot is empty."
+            ],
+            "Type": "string"
+          },
+          {
+            "Type": "string",
+            "Name": "itemTexture",
+            "Nilable": true
+          },
+          {
+            "Type": "number",
+            "Name": "stackCount",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "quality",
+            "Documentation": [
+              "-1 for an item that cannot be equipped."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "sendMailIndex",
+            "Documentation": [
+              "1 to 12."
+            ],
+            "Default": 1,
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetSendMailItemLink",
+        "Documentation": [
+          "Returns the item link of the item in an attachment slot of the mail that the player writes."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "itemLink",
+            "Documentation": [
+              "Nil, with itemID, when the slot is empty."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": true,
+            "Name": "itemID",
+            "Documentation": [
+              "A ClassicAPI extension."
+            ],
+            "Type": "number"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "sendMailIndex",
+            "Documentation": [
+              "1 to 12."
+            ],
+            "Default": 1,
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetSendMailPrice",
+        "Documentation": [
+          "Returns what the mail that the player writes costs to send."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "price",
+            "Documentation": [
+              "The postage of each attached item, plus the money in the mail."
+            ],
+            "Type": "WOWMONEY"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "HasSendMailItem",
+        "Documentation": [
+          "Returns whether an attachment slot of the mail that the player writes holds an item."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "hasItem",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "sendMailIndex",
+            "Documentation": [
+              "1 to 12."
+            ],
+            "Type": "luaIndex"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetSendMailCOD",
+        "Documentation": [
+          "Sets the cash on delivery of the mail that the player writes; does nothing with no item attached."
+        ],
+        "Arguments": [
+          {
+            "Type": "WOWMONEY",
+            "Name": "amount",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetSendMailShowing",
+        "Documentation": [
+          "Sets whether UseContainerItem attaches the item to the mail that the player writes."
+        ],
+        "Arguments": [
+          {
+            "Type": "bool",
+            "Name": "showing",
+            "Nilable": false
           }
         ]
       }

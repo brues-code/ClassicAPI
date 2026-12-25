@@ -38,6 +38,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "item/Link.h"
+#include "mail/Inbox.h"
 
 #include <cstdint>
 
@@ -60,24 +61,11 @@ int __fastcall Script_GetInboxItemLink(void *L) {
             return 0;
     }
 
-    const int msgIdx = oneBasedMsg - 1;
-    const int count = *reinterpret_cast<const int *>(
-        static_cast<uintptr_t>(Offsets::VAR_INBOX_COUNT));
-    if (msgIdx >= count)
-        return 0;
-
-    // `VAR_INBOX_ENTRIES` is a pointer slot, not the array itself —
-    // one extra deref to reach the entry-pointer array.
-    auto **entries = *reinterpret_cast<const uint8_t ***>(
-        Offsets::VAR_INBOX_ENTRIES);
-    if (entries == nullptr)
-        return 0;
-    const uint8_t *entry = entries[msgIdx];
+    const uint8_t *entry = Inbox::Entry(oneBasedMsg - 1);
     if (entry == nullptr)
         return 0;
 
-    const uint32_t itemID = *reinterpret_cast<const uint32_t *>(
-        entry + Offsets::OFF_INBOX_ENTRY_ITEM_ID);
+    const uint32_t itemID = Game::Read<uint32_t>(entry, Offsets::OFF_INBOX_ENTRY_ITEM_ID);
     if (itemID == 0)
         return 0;
 

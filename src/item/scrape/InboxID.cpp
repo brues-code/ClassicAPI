@@ -13,6 +13,7 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "mail/Inbox.h"
 
 #include <cstdint>
 
@@ -27,27 +28,11 @@ static int __fastcall Script_GetInboxItemID(void *L) {
         Game::Lua::Error(L, "Usage: GetInboxItemID(mailID)");
         return 0;
     }
-    const int mailID = static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1;
-    if (mailID < 0)
-        return 0;
-
-    const int count = static_cast<int>(Game::Read<uint32_t>(
-        Offsets::VAR_INBOX_COUNT));
-    if (mailID >= count)
-        return 0;
-
-    // `VAR_INBOX_ENTRIES` is a pointer slot, not the array — the
-    // engine reads it via `MOV ECX, [imm32]; MOV EDI, [ECX + idx*4]`
-    // (two derefs total before the entry pointer is in hand).
-    auto **entries = Game::Read<const uint8_t **>(Offsets::VAR_INBOX_ENTRIES);
-    if (entries == nullptr)
-        return 0;
-    auto *entry = entries[mailID];
+    const uint8_t *entry = Mail::Inbox::Entry(static_cast<int>(Game::Lua::ToNumber(L, 1)) - 1);
     if (entry == nullptr)
         return 0;
 
-    const int itemID = static_cast<int>(Game::Read<uint32_t>(
-        entry, Offsets::OFF_INBOX_ENTRY_ITEM_ID));
+    const uint32_t itemID = Game::Read<uint32_t>(entry, Offsets::OFF_INBOX_ENTRY_ITEM_ID);
     if (itemID == 0)
         return 0;
 
