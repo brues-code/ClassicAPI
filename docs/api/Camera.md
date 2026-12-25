@@ -5,6 +5,7 @@
 ActionCam is a set of camera features. Each feature has its own settings.
 The game keeps the settings in `WTF\Config.wtf`, so you do not need an addon.
 The `ActionCam` console command changes groups of these settings at one time.
+You can also change each setting in the Settings window, under Camera.
 
 The features:
 

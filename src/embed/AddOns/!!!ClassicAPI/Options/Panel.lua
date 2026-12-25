@@ -78,6 +78,10 @@ local function FormatYards(value)
 	return string.format(CLASSICAPI_YARDS_FORMAT, value);
 end
 
+local function FormatPercent(value)
+	return FormatPercentage(value, true);
+end
+
 local function AddSlider(category, cvar, name, tooltip, minValue, maxValue, step, formatter)
 	local options = Settings.CreateSliderOptions(minValue, maxValue, step);
 	options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, formatter);
@@ -249,6 +253,112 @@ local function RegisterCombat()
 end
 
 -- ---------------------------------------------------------------------------
+-- Camera
+-- ---------------------------------------------------------------------------
+
+-- The camera cvars of the 3.80.2 client (src/camera): indirect visibility, the
+-- two motion sickness cvars, the vertical stabilizer and ActionCam's features.
+-- Retail's Settings shows only the motion sickness cvars, as one Accessibility
+-- box; here each cvar has its own row, with retail's motion sickness strings.
+-- Keep Character Centered turns off most of ActionCam in the engine, and it is
+-- on by default, so those rows show disabled while it is on. The camera follow
+-- rows are on the Gamepad page, where retail has them.
+
+local Z_SMOOTH_CHOICES = {
+	{ 0, CLASSICAPI_CHOICE_OFF },
+	{ 1, CLASSICAPI_CAMERA_SMOOTH_HEIGHT_MOVING },
+	{ 2, CLASSICAPI_CAMERA_SMOOTH_HEIGHT_ALWAYS },
+};
+
+local function RegisterCamera()
+	local category, layout = Settings.RegisterVerticalLayoutCategory(CAMERA_LABEL);
+	Settings.RegisterCategory(category);
+
+	AddHeader(layout, CLASSICAPI_CAMERA_OBSTACLES);
+	do
+		local indirect, indirectInitializer = Settings.SetupCVarCheckbox(category, "cameraIndirectVisibility", CLASSICAPI_CAMERA_INDIRECT_VISIBILITY, CLASSICAPI_CAMERA_INDIRECT_VISIBILITY_TOOLTIP);
+		AddNumberBox(category, "cameraIndirectOffset", CLASSICAPI_CAMERA_INDIRECT_OFFSET, CLASSICAPI_CAMERA_INDIRECT_OFFSET_TOOLTIP):SetParentInitializer(indirectInitializer, function() return indirect:GetValue(); end);
+	end
+
+	AddHeader(layout, MOTION_SICKNESS_CHECKBOX);
+	local centered = Settings.SetupCVarCheckbox(category, "CameraKeepCharacterCentered", MOTION_SICKNESS_CHARACTER_CENTERED, CLASSICAPI_KEEP_CHARACTER_CENTERED_TOOLTIP);
+	local reduce, reduceInitializer = Settings.SetupCVarCheckbox(category, "CameraReduceUnexpectedMovement", MOTION_SICKNESS_REDUCE_CAMERA_MOTION, CLASSICAPI_REDUCE_CAMERA_MOTION_TOOLTIP);
+
+	-- A row whose feature the engine turns off while Keep Character Centered is on.
+	local function IsUncentered() return not centered:GetValue(); end
+	local function NeedsUncentered(initializer)
+		initializer:AddModifyPredicate(IsUncentered);
+		initializer:AddEvaluateStateCVar("CameraKeepCharacterCentered");
+		return initializer;
+	end
+
+	-- The vertical stabilizer runs only while Reduce Camera Motion is on.
+	NeedsUncentered(AddDropdown(category, "cameraZSmooth", CLASSICAPI_CAMERA_SMOOTH_HEIGHT, CLASSICAPI_CAMERA_SMOOTH_HEIGHT_TOOLTIP, Z_SMOOTH_CHOICES)):SetParentInitializer(reduceInitializer, function() return reduce:GetValue(); end);
+
+	AddHeader(layout, CLASSICAPI_CAMERA_POSITION_ON_SCREEN);
+	do
+		-- Reduce Camera Motion turns the offset off too.
+		local overShoulder = NeedsUncentered(AddNumberBox(category, "test_cameraOverShoulder", CLASSICAPI_CAMERA_OVER_SHOULDER, CLASSICAPI_CAMERA_OVER_SHOULDER_TOOLTIP));
+		overShoulder:AddModifyPredicate(function() return not reduce:GetValue(); end);
+		overShoulder:AddEvaluateStateCVar("CameraReduceUnexpectedMovement");
+	end
+	do
+		-- A float cvar that the engine reads as on for any value but 0.
+		local cvar = "test_cameraDynamicPitch";
+		local function GetValue()
+			return (tonumber(GetCVar(cvar)) or 0) ~= 0;
+		end
+		local function SetValue(value)
+			SetCVar(cvar, value and "1" or "0");
+		end
+		local dynamicPitch = Settings.RegisterProxySetting(category, "PROXY_CLASSICAPI_DYNAMIC_PITCH", Settings.VarType.Boolean, CLASSICAPI_CAMERA_DYNAMIC_PITCH, false, GetValue, SetValue);
+		local dynamicPitchInitializer = NeedsUncentered(Settings.CreateCheckbox(category, dynamicPitch, CLASSICAPI_CAMERA_DYNAMIC_PITCH_TOOLTIP));
+		local function IsDynamicPitch() return dynamicPitch:GetValue(); end
+		for _, initializer in ipairs({
+			AddSlider(category, "test_cameraDynamicPitchBaseFovPad", CLASSICAPI_CAMERA_DYNAMIC_PITCH_FEET, CLASSICAPI_CAMERA_DYNAMIC_PITCH_FEET_TOOLTIP, 0, 1, 0.05, FormatPercent),
+			AddSlider(category, "test_cameraDynamicPitchBaseFovPadDownScale", CLASSICAPI_CAMERA_DYNAMIC_PITCH_DOWN, CLASSICAPI_CAMERA_DYNAMIC_PITCH_DOWN_TOOLTIP, 0, 1, 0.05, FormatPercent),
+			AddNumberBox(category, "test_cameraDynamicPitchSmartPivotCutoffDist", CLASSICAPI_CAMERA_SMART_PIVOT_DISTANCE, CLASSICAPI_CAMERA_SMART_PIVOT_DISTANCE_TOOLTIP),
+		}) do
+			NeedsUncentered(initializer):SetParentInitializer(dynamicPitchInitializer, IsDynamicPitch);
+		end
+	end
+
+	AddHeader(layout, CLASSICAPI_CAMERA_HEAD_MOVEMENT);
+	do
+		local strengthInitializer = NeedsUncentered(AddNumberBox(category, "test_cameraHeadMovementStrength", CLASSICAPI_CAMERA_HEAD_MOVEMENT_STRENGTH, CLASSICAPI_CAMERA_HEAD_MOVEMENT_STRENGTH_TOOLTIP));
+		local strength = strengthInitializer:GetSetting();
+		local function IsHeadMovement() return strength:GetValue() > 0; end
+		for _, initializer in ipairs({
+			AddNumberBox(category, "test_cameraHeadMovementRangeScale", CLASSICAPI_CAMERA_HEAD_MOVEMENT_RANGE, CLASSICAPI_CAMERA_HEAD_MOVEMENT_RANGE_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementDeadZone", CLASSICAPI_CAMERA_HEAD_MOVEMENT_DEAD_ZONE, CLASSICAPI_CAMERA_HEAD_MOVEMENT_DEAD_ZONE_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementStandingStrength", CLASSICAPI_CAMERA_HEAD_MOVEMENT_STANDING_STRENGTH, CLASSICAPI_CAMERA_HEAD_MOVEMENT_STANDING_STRENGTH_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementMovingStrength", CLASSICAPI_CAMERA_HEAD_MOVEMENT_MOVING_STRENGTH, CLASSICAPI_CAMERA_HEAD_MOVEMENT_MOVING_STRENGTH_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementStandingDampRate", CLASSICAPI_CAMERA_HEAD_MOVEMENT_STANDING_SPEED, CLASSICAPI_CAMERA_HEAD_MOVEMENT_STANDING_SPEED_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementMovingDampRate", CLASSICAPI_CAMERA_HEAD_MOVEMENT_MOVING_SPEED, CLASSICAPI_CAMERA_HEAD_MOVEMENT_MOVING_SPEED_TOOLTIP),
+			AddNumberBox(category, "test_cameraHeadMovementFirstPersonDampRate", CLASSICAPI_CAMERA_HEAD_MOVEMENT_FIRST_PERSON_SPEED, CLASSICAPI_CAMERA_HEAD_MOVEMENT_FIRST_PERSON_SPEED_TOOLTIP),
+		}) do
+			NeedsUncentered(initializer):SetParentInitializer(strengthInitializer, IsHeadMovement);
+		end
+	end
+
+	-- The engine clamps the focus strengths to 0..1.
+	AddHeader(layout, CLASSICAPI_CAMERA_TARGET_FOCUS);
+	do
+		local enemy, enemyInitializer = Settings.SetupCVarCheckbox(category, "test_cameraTargetFocusEnemyEnable", CLASSICAPI_CAMERA_FOCUS_ENEMY, CLASSICAPI_CAMERA_FOCUS_ENEMY_TOOLTIP);
+		NeedsUncentered(enemyInitializer);
+		local function IsEnemyFocus() return enemy:GetValue(); end
+		NeedsUncentered(AddSlider(category, "test_cameraTargetFocusEnemyStrengthPitch", CLASSICAPI_CAMERA_FOCUS_PITCH, CLASSICAPI_CAMERA_FOCUS_PITCH_TOOLTIP, 0, 1, 0.05, FormatPercent)):SetParentInitializer(enemyInitializer, IsEnemyFocus);
+		NeedsUncentered(AddSlider(category, "test_cameraTargetFocusEnemyStrengthYaw", CLASSICAPI_CAMERA_FOCUS_YAW, CLASSICAPI_CAMERA_FOCUS_YAW_TOOLTIP, 0, 1, 0.05, FormatPercent)):SetParentInitializer(enemyInitializer, IsEnemyFocus);
+
+		-- Keep Character Centered does not turn this one off.
+		local interact, interactInitializer = Settings.SetupCVarCheckbox(category, "test_cameraTargetFocusInteractEnable", CLASSICAPI_CAMERA_FOCUS_INTERACT, CLASSICAPI_CAMERA_FOCUS_INTERACT_TOOLTIP);
+		local function IsInteractFocus() return interact:GetValue(); end
+		AddSlider(category, "test_cameraTargetFocusInteractStrengthPitch", CLASSICAPI_CAMERA_FOCUS_PITCH, CLASSICAPI_CAMERA_FOCUS_PITCH_TOOLTIP, 0, 1, 0.05, FormatPercent):SetParentInitializer(interactInitializer, IsInteractFocus);
+		AddSlider(category, "test_cameraTargetFocusInteractStrengthYaw", CLASSICAPI_CAMERA_FOCUS_YAW, CLASSICAPI_CAMERA_FOCUS_YAW_TOOLTIP, 0, 1, 0.05, FormatPercent):SetParentInitializer(interactInitializer, IsInteractFocus);
+	end
+end
+
+-- ---------------------------------------------------------------------------
 -- Gamepad
 -- ---------------------------------------------------------------------------
 
@@ -264,10 +374,6 @@ end
 -- Retail's formatter for the gamepad sliders.
 local function FormatGamepadSlider(value)
 	return RoundToSignificantDigits(value, 5);
-end
-
-local function FormatPercent(value)
-	return FormatPercentage(value, true);
 end
 
 -- The five button cvars: "none" or a gamepad key (PADLTRIGGER and the like),
@@ -840,6 +946,7 @@ SettingsRegistrar:AddRegistrant(function()
 	RegisterInteractKey();
 	RegisterActionTargeting();
 	RegisterCombat();
+	RegisterCamera();
 	RegisterGamepad();
 	RegisterBags();
 	RegisterInterface();
