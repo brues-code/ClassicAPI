@@ -20018,6 +20018,82 @@
   },
   {
     "Type": "System",
+    "Name": "GamepadTargeting",
+    "Environment": "Game",
+    "Tables": [
+      {
+        "Type": "Enumeration",
+        "Name": "GamepadTargetingFilters",
+        "MaxValue": 2,
+        "Fields": [
+          {
+            "Type": "GamepadTargetingFilters",
+            "Name": "Hostile",
+            "EnumValue": 0
+          },
+          {
+            "Type": "GamepadTargetingFilters",
+            "Name": "Friendly",
+            "EnumValue": 1
+          },
+          {
+            "Type": "GamepadTargetingFilters",
+            "Name": "All",
+            "EnumValue": 2
+          }
+        ],
+        "NumValues": 3,
+        "MinValue": 0
+      }
+    ],
+    "Events": [],
+    "Namespace": "C_GamepadTargeting",
+    "Functions": [
+      {
+        "Type": "Function",
+        "Name": "Enable",
+        "Documentation": [
+          "Starts targeting with the camera stick: the unit it points to becomes your target."
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "Disable",
+        "Documentation": [
+          "Stops targeting with the camera stick."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "targetAlreadySelected",
+            "Documentation": [
+              "True when the stick picked the unit that was already your target."
+            ],
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "SetFilter",
+        "Documentation": [
+          "Sets which units the camera stick can target."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "filter",
+            "Documentation": [
+              "The units to pick from."
+            ],
+            "Type": "GamepadTargetingFilters"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Type": "System",
     "Name": "GamepadUI",
     "Environment": "Game",
     "Tables": [
@@ -20276,6 +20352,23 @@
             "Type": "luaIndex",
             "Name": "firstGamepadActionStorageSlotIndex",
             "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetFirstGamepadActionBarStorageSlotIndexForActiveStance",
+        "Documentation": [
+          "Returns the first action slot of the gamepad stance bar for the active stance or form."
+        ],
+        "Returns": [
+          {
+            "Nilable": true,
+            "Name": "activeStanceFirstGamepadStorageSlotIndex",
+            "Documentation": [
+              "Nil when no stance or form with its own action bar is active."
+            ],
+            "Type": "luaIndex"
           }
         ]
       },
@@ -23566,6 +23659,120 @@
         ],
         "NumValues": 7,
         "MinValue": 0
+      },
+      {
+        "Type": "Enumeration",
+        "Name": "ItemWeaponSubclass",
+        "MaxValue": 20,
+        "Fields": [
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Axe1H",
+            "EnumValue": 0
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Axe2H",
+            "EnumValue": 1
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Bows",
+            "EnumValue": 2
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Guns",
+            "EnumValue": 3
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Mace1H",
+            "EnumValue": 4
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Mace2H",
+            "EnumValue": 5
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Polearm",
+            "EnumValue": 6
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Sword1H",
+            "EnumValue": 7
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Sword2H",
+            "EnumValue": 8
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Warglaive",
+            "EnumValue": 9
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Staff",
+            "EnumValue": 10
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Bearclaw",
+            "EnumValue": 11
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Catclaw",
+            "EnumValue": 12
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Unarmed",
+            "EnumValue": 13
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Generic",
+            "EnumValue": 14
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Dagger",
+            "EnumValue": 15
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Thrown",
+            "EnumValue": 16
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Obsolete3",
+            "EnumValue": 17
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Crossbow",
+            "EnumValue": 18
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Wand",
+            "EnumValue": 19
+          },
+          {
+            "Type": "ItemWeaponSubclass",
+            "Name": "Fishingpole",
+            "EnumValue": 20
+          }
+        ],
+        "NumValues": 21,
+        "MinValue": 0
       }
     ],
     "Events": [
@@ -23770,6 +23977,23 @@
             "Type": "number",
             "Name": "setID",
             "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "PickupItem",
+        "Documentation": [
+          "Puts the first matching item from your equipment or bags on the cursor; does nothing when the cursor holds something or the item is locked."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "itemInfo",
+            "Documentation": [
+              "An item ID, an item link, or the name of an item you wear or carry."
+            ],
+            "Type": "ItemInfo"
           }
         ]
       },
@@ -25251,23 +25475,6 @@
             "Name": "itemInfo",
             "Documentation": [
               "An item ID or an item link."
-            ],
-            "Type": "ItemInfo"
-          }
-        ]
-      },
-      {
-        "Type": "Function",
-        "Name": "PickupItem",
-        "Documentation": [
-          "Puts the first matching item from your equipment or bags on the cursor; does nothing when the cursor holds something or the item is locked."
-        ],
-        "Arguments": [
-          {
-            "Nilable": false,
-            "Name": "itemInfo",
-            "Documentation": [
-              "An item ID, an item link, or the name of an item you wear or carry."
             ],
             "Type": "ItemInfo"
           }
@@ -31028,6 +31235,67 @@
             "Type": "number",
             "Name": "x",
             "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "clamp",
+        "Documentation": [
+          "Limits a value to the range from minimum to maximum."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "clampedValue",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "number",
+            "Name": "value",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "minimum",
+            "Nilable": false
+          },
+          {
+            "Type": "number",
+            "Name": "maximum",
+            "Nilable": false
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "round",
+        "Documentation": [
+          "Rounds a value to a number of decimals. A half rounds away from zero."
+        ],
+        "Returns": [
+          {
+            "Type": "number",
+            "Name": "roundedValue",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "number",
+            "Name": "value",
+            "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "decimalPlaces",
+            "Documentation": [
+              "Decimals to keep. A negative number rounds to tens, hundreds and so on."
+            ],
+            "Default": 0,
+            "Type": "number"
           }
         ]
       }
@@ -46072,6 +46340,23 @@
       },
       {
         "Type": "Function",
+        "Name": "PickupSpell",
+        "Documentation": [
+          "Puts a spell from your spellbook on the cursor. Does nothing for a passive spell."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellIdentifier",
+            "Documentation": [
+              "A spell ID, spell link, or spell name."
+            ],
+            "Type": "SpellIdentifier"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetSpellLevelInfo",
         "Documentation": [
           "Returns the three level values of a spell: its rank level, base level, and scaling cap.",
@@ -46507,6 +46792,23 @@
       },
       {
         "Type": "Function",
+        "Name": "CancelAutoRepeatSpell",
+        "Documentation": [
+          "Stops your auto repeat spell, such as Auto Shot or Shoot."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "wasCancelled",
+            "Documentation": [
+              "True, also when no spell was repeating."
+            ],
+            "Type": "bool"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "TargetSpellIsEnchanting",
         "Documentation": [
           "Returns whether the spell waiting for a target puts an enchantment on an item."
@@ -46559,6 +46861,60 @@
           {
             "Nilable": false,
             "Name": "spell",
+            "Documentation": [
+              "A spell ID, spell link, or spell name."
+            ],
+            "Type": "SpellIdentifier"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsAutoRepeatSpell",
+        "Documentation": [
+          "Returns true if the spell repeats now, such as Auto Shot."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isAutoRepeat",
+            "Documentation": [
+              "True if the spell is repeating now."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellIdentifier",
+            "Documentation": [
+              "A spell ID, spell link, or spell name."
+            ],
+            "Type": "SpellIdentifier"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsConsumableSpell",
+        "Documentation": [
+          "Returns true if a spell uses up reagents."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isConsumable",
+            "Documentation": [
+              "True if the spell uses up reagents."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellIdentifier",
             "Documentation": [
               "A spell ID, spell link, or spell name."
             ],
@@ -46974,6 +47330,51 @@
               "A spell ID, spell link, or spell name."
             ],
             "Type": "SpellIdentifier"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetSpellDisplayCount",
+        "Documentation": [
+          "Returns the count text of a spell: how many times you can cast it with the reagents you carry."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "displayCount",
+            "Documentation": [
+              "Empty for a spell that needs no reagents."
+            ],
+            "Type": "string"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellIdentifier",
+            "Documentation": [
+              "A spell ID, spell link, or spell name."
+            ],
+            "Type": "SpellIdentifier"
+          },
+          {
+            "Nilable": false,
+            "Name": "maxDisplayCount",
+            "Documentation": [
+              "The largest count to show."
+            ],
+            "Default": 9999,
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "replacementString",
+            "Documentation": [
+              "The text for a larger count."
+            ],
+            "Default": "*",
+            "Type": "cstring"
           }
         ]
       },
@@ -47555,6 +47956,38 @@
       },
       {
         "Type": "Function",
+        "Name": "IsActiveSpell",
+        "Documentation": [
+          "Returns whether a toggle spell, such as a stance, an aura or a mount, is on."
+        ],
+        "Returns": [
+          {
+            "Type": "bool",
+            "Name": "isActiveSpell",
+            "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellIdentifier",
+            "Documentation": [
+              "A spell ID, spell link, or spell name."
+            ],
+            "Type": "SpellIdentifier"
+          },
+          {
+            "Nilable": true,
+            "Name": "targetUnit",
+            "Documentation": [
+              "The unit to test. By default your pet for a pet spell, else you."
+            ],
+            "Type": "UnitToken"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetSpellLossOfControlCooldown",
         "Documentation": [
           "Returns the loss-of-control effect that stops you from casting a spell, as a cooldown; the one that ends last when several do."
@@ -48114,6 +48547,32 @@
     "Functions": [
       {
         "Type": "Function",
+        "Name": "PickupSpellBookItem",
+        "Documentation": [
+          "Puts the spell in a spellbook slot on the cursor. Does nothing for a passive spell."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellBookItemSlotIndex",
+            "Documentation": [
+              "A spellbook slot, counted from 1."
+            ],
+            "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "spellBookItemSpellBank",
+            "Documentation": [
+              "Player by default."
+            ],
+            "Default": 0,
+            "Type": "SpellBookSpellBank"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "GetSpellLevelLearned",
         "Documentation": [
           "Returns the level at which a spell becomes available."
@@ -48196,6 +48655,42 @@
             "Name": "spellBank",
             "Documentation": [
               "Which book to read; Player by default."
+            ],
+            "Default": 0,
+            "Type": "SpellBookSpellBank"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "IsSpellKnown",
+        "Documentation": [
+          "Returns whether the player, or the pet, knows the spell."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "isKnown",
+            "Documentation": [
+              "True only for this exact spell ID."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "spellID",
+            "Documentation": [
+              "The spell to test."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": false,
+            "Name": "spellBank",
+            "Documentation": [
+              "Player by default."
             ],
             "Default": 0,
             "Type": "SpellBookSpellBank"
@@ -49028,7 +49523,7 @@
             "Nilable": false,
             "Name": "isKnown",
             "Documentation": [
-              "True when the player knows this exact spell ID."
+              "True only for this exact spell ID."
             ],
             "Type": "bool"
           }
@@ -51097,6 +51592,38 @@
             "Name": "nodeSizeHint",
             "Default": 0,
             "Type": "number"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
+        "Name": "contains",
+        "Documentation": [
+          "Returns whether any value in a table equals the given value."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "containsValue",
+            "Documentation": [
+              "Always false for a nil value."
+            ],
+            "Type": "bool"
+          }
+        ],
+        "Arguments": [
+          {
+            "Type": "table",
+            "Name": "table",
+            "Nilable": false
+          },
+          {
+            "Nilable": true,
+            "Name": "value",
+            "Documentation": [
+              "The value to look for."
+            ],
+            "Type": "any"
           }
         ]
       },

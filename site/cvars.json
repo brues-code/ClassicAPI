@@ -569,6 +569,18 @@
   },
   {
     "Character": false,
+    "Name": "GamepadTargetingAnalogDeadzone",
+    "Help": "Magnitude of input the stick must receive for analog targeting to take effect (0.0-1.0)",
+    "Default": "0.6"
+  },
+  {
+    "Character": false,
+    "Name": "GamepadTargetingAnalogPullbackThreshold",
+    "Help": "Magnitude difference at which analog targeting turns itself off (0.0-1.0)",
+    "Default": "0.15"
+  },
+  {
+    "Character": false,
     "Name": "GamepadTargetingModifierVisualDelay",
     "Help": "The duration that the Targeting Modifier can be held before updating the UI. Releasing within this window will tab target.",
     "Default": "0.350000"

@@ -116,6 +116,8 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `GamepadTabFriendlyTargetAction` | `1` |  | Tab target friendlies on target action release | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamepadTabHostileTargetAction` | `1` |  | Tab target hostiles on target action release | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadTankTurnSpeed` | `0` |  | If non-zero, character turns like a tank from GamePad movement | [GamePad](GamePad.md#gamepad-movement-and-camera) |
+| `GamepadTargetingAnalogDeadzone` | `0.6` |  | Magnitude of input the stick must receive for analog targeting to take effect (0.0-1.0) | [GamePad](GamePad.md#c_gamepadtargeting) |
+| `GamepadTargetingAnalogPullbackThreshold` | `0.15` |  | Magnitude difference at which analog targeting turns itself off (0.0-1.0) | [GamePad](GamePad.md#c_gamepadtargeting) |
 | `GamepadTargetingModifierVisualDelay` | `0.350000` |  | The duration that the Targeting Modifier can be held before updating the UI. Releasing within this window will tab target. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadTouchCursorAccel` | `1.0` |  | Cursor acceleration for touchpad control | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
 | `GamePadTouchCursorEnable` | `1` |  | Enable cursor control with GamePad's touch pad | [GamePad](GamePad.md#gamepad-cvars-and-commands) |

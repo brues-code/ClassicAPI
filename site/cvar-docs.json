@@ -96,6 +96,8 @@
   "GamepadTabFriendlyTargetAction": ["GamePad", "GamePad.md#gamepad-interface-cvars"],
   "GamepadTabHostileTargetAction": ["GamePad", "GamePad.md#gamepad-interface-cvars"],
   "GamePadTankTurnSpeed": ["GamePad", "GamePad.md#gamepad-movement-and-camera"],
+  "GamepadTargetingAnalogDeadzone": ["GamePad", "GamePad.md#c_gamepadtargeting"],
+  "GamepadTargetingAnalogPullbackThreshold": ["GamePad", "GamePad.md#c_gamepadtargeting"],
   "GamepadTargetingModifierVisualDelay": ["GamePad", "GamePad.md#gamepad-interface-cvars"],
   "GamePadTouchCursorAccel": ["GamePad", "GamePad.md#gamepad-cvars-and-commands"],
   "GamePadTouchCursorEnable": ["GamePad", "GamePad.md#gamepad-cvars-and-commands"],
