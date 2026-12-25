@@ -181,9 +181,17 @@ void Meter::Resume(int64_t nowMs) {
     sessions_.back().lastActivityMs = nowMs;
 }
 
-void Meter::Expire(int64_t nowMs) {
-    if (IsOpen() && sessions_.back().Expired(nowMs))
-        End(sessions_.back().lastActivityMs);
+uint32_t Meter::Expire(int64_t nowMs) {
+    if (!IsOpen() || !sessions_.back().Expired(nowMs))
+        return 0;
+    End(sessions_.back().lastActivityMs);
+    const Totals &totals = sessions_.back().totals;
+    uint32_t held = totals.deaths.empty() ? 0 : 1u << STORAGE_DEATHS;
+    for (int i = 0; i < STORAGE_COUNT; ++i) {
+        if (!totals.storages[i].empty())
+            held |= 1u << i;
+    }
+    return held;
 }
 
 // 1.60.1's 0x141e69460, which marks an encounter's session with the "(!) "

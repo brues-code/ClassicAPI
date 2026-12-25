@@ -785,7 +785,9 @@ Each event fires one time in a frame at most.
 
 - `DAMAGE_METER_COMBAT_SESSION_UPDATED` fires when the data of a type
   changes. It fires two times: one time with `sessionID` `0` for `Overall`,
-  and one time with the ID of the session that changed.
+  and one time with the ID of the session that changed. It also fires when a
+  session ends, for each type that has data, because the duration is then
+  final.
 - `DAMAGE_METER_CURRENT_SESSION_UPDATED` fires when a new session starts.
 - `DAMAGE_METER_RESET` fires when the sessions are cleared.
 

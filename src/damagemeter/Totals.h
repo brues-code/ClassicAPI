@@ -264,8 +264,9 @@ public:
     // Combat started again: a closing session is active again.
     void Resume(int64_t nowMs);
     // Ends a session that closed for longer than kClosingMs, at the time its
-    // combat ended.
-    void Expire(int64_t nowMs);
+    // combat ended. Returns the storages it holds data in, as bits (1 <<
+    // STORAGE_*), 0 when no session ended.
+    uint32_t Expire(int64_t nowMs);
     // An encounter started: a session that has run for kEncounterJoinMs or
     // less becomes the encounter's, else that session ends and a new one
     // starts. Returns true for a new one.

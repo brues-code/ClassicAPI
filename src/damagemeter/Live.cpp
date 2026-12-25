@@ -183,6 +183,15 @@ void Clear(bool announce) {
     g_pendingCurrent = false;
 }
 
+// A session that ends has its final duration, which changes every amount per
+// second with no new data. Its types are sent once more, so a window does not
+// keep the values of the last hit (0 for a fight of one hit). 1.60.1 queues no
+// event at its end of combat (0x141e67640); this one is our choice.
+void Expire(int64_t nowMs) {
+    if (const uint32_t held = g_meter.Expire(nowMs))
+        g_dirty[g_meter.Current()->id] |= held;
+}
+
 // Gives the encounter under way its session, once: at the entry that starts it
 // (Encounter::Observe runs first), or at the next frame after a reset.
 void StartEncounter() {
@@ -195,7 +204,6 @@ void StartEncounter() {
 
 void CombatBoundary() {
     const int64_t now = Clock();
-    g_meter.Expire(now);
     if (CombatLog::Encounter::GroupFighting()) {
         if (g_meter.IsOpen())
             g_meter.Resume(now);
@@ -215,6 +223,7 @@ bool Enabled() { return CVar::Factory::GetInt(g_enabledCvar) != 0; }
 
 void OnFrame() {
     if (Enabled()) {
+        Expire(Clock());
         StartEncounter();
         CombatBoundary();
     }
@@ -414,8 +423,8 @@ void Observe(const CombatLog::Entry &entry) {
     DamageMeter::MeterEvent event;
     if (!EventOf(entry, event))
         return;
+    Expire(event.timeMs);
     StartEncounter();
-    g_meter.Expire(event.timeMs);
     if (!g_meter.IsOpen() && StartsSession(event))
         Open();
     const uint32_t changed = g_meter.Feed(event);
