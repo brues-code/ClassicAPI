@@ -154,17 +154,16 @@ function renderCVars() {
     '<code>/console &lt;name&gt; &lt;value&gt;</code> in the chat box. A per-character cvar has a ' +
     'value for each character. The game saves the other cvars in <code>WTF\\Config.wtf</code>, ' +
     'for all characters.</p>' +
-    '<table class="fields cvars"><thead><tr><th>Name</th><th>Default</th><th>Per character</th>' +
-    `<th>Help</th><th>Explained in</th></tr></thead><tbody>${rows}</tbody></table>` +
+    '<div class="scroll"><table class="fields cvars"><thead><tr><th>Name</th><th>Default</th><th>Per character</th>' +
+    `<th>Help</th><th>Explained in</th></tr></thead><tbody>${rows}</tbody></table></div>` +
     footer('the cvars');
 }
 
 function renderEvents() {
-  // An event name breaks only after an underscore, so a narrow column keeps whole words.
   const rows = state.events.map(({ sys, ev }) => {
     const payload = list(ev.Payload).map(fieldArg).join(', ');
     return `<tr><td class="name"><a href="${href(sys.Name, 'e', ev.Name)}">` +
-      `<code>${esc(ev.LiteralName).replace(/_/g, '_<wbr>')}</code></a></td>` +
+      `<code>${esc(ev.LiteralName)}</code></a></td>` +
       `<td><a href="${href(sys.Name)}">${esc(sys.Name)}</a></td>` +
       `<td>${payload ? `<code>${esc(payload)}</code>` : ''}</td>` +
       `<td>${esc(docs(ev).join(' '))}</td></tr>`;
@@ -177,8 +176,8 @@ function renderEvents() {
     '<p>ClassicAPI also changes some events that the game already has. For example, ' +
     '<code>PLAYER_ENTERING_WORLD</code> gets a payload. This list does not show those events. ' +
     `<a href="${esc(docsFile + 'Events.md')}">docs/api/Events.md</a> explains the changes.</p>` +
-    '<table class="fields events"><thead><tr><th>Event</th><th>System</th><th>Payload</th>' +
-    `<th>Description</th></tr></thead><tbody>${rows}</tbody></table>` +
+    '<div class="scroll"><table class="fields events"><thead><tr><th>Event</th><th>System</th><th>Payload</th>' +
+    `<th>Description</th></tr></thead><tbody>${rows}</tbody></table></div>` +
     footer();
 }
 
@@ -282,6 +281,8 @@ function route() {
     : parts[0] ? state.bySystem.get(parts[0]) : null;
   if (sys !== currentSystem || !sys) {
     currentSystem = sys;
+    // The list views are one wide table each, so they take the width of the window.
+    $('content').classList.toggle('wide', sys === CVARS || sys === EVENTS);
     if (sys === CVARS) renderCVars();
     else if (sys === EVENTS) renderEvents();
     else if (sys) renderSystem(sys);

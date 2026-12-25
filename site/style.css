@@ -80,6 +80,10 @@ code, .sig, input { font-family: ui-monospace, "Cascadia Mono", Consolas, monosp
 #nav .more { color: var(--muted); font-size: 13px; padding: 6px; }
 
 main { flex: 1; min-width: 0; padding: 24px 40px 60px; max-width: 1100px; }
+/* A list view: its table uses the width of the window, its text keeps the width of the other pages. */
+main.wide { max-width: 1600px; }
+main.wide > p { max-width: 1020px; }
+.scroll { overflow-x: auto; }
 
 h1 { margin: 0 0 4px; font-size: 28px; }
 h2 { margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); font-size: 20px; }
@@ -117,5 +121,3 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
 
 .cvars tr { scroll-margin-top: 12px; }
 .cvars tr.target td { background: var(--code-bg); }
-.cvars td.name { white-space: normal; overflow-wrap: anywhere; }
-.events td.name { white-space: normal; }
