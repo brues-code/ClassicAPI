@@ -14881,6 +14881,19 @@ enum Offsets {
     // references (xrefs in C:\WoW\Octo\WoW.exe; benilla ui/bindings).
     VAR_UI_RELOAD_REQUESTED = 0x00B4B3F4,
 
+    // The interface memory watchdog, the first block of that world frame
+    // update (CGGameUI::Update 0x00495590, 0x004955AB..0x0049565B): while in
+    // the world with the scriptMemory cvar's int (via its pointer 0x00882654,
+    // +0x28) above 0, Lua above the limit forces a full collection
+    // (0x00703BC0), then still above it fires MEMORY_EXHAUSTED (0x1B1) and
+    // arms a 15 s deadline (0x00B4E3E8), and past the deadline quits
+    // (0x00401560); back under, MEMORY_RECOVERED (0x1B2). Its first gate is
+    // this `JZ` on the world-entered byte (0x00B4B424) to the block's end,
+    // `0F 84 A3 00 00 00`; no jump lands in its six bytes. The deadline has no
+    // other reference, and the cvar pointer's only other readers are the glue
+    // GetScriptMemory (0x0046DA14) and SetScriptMemory (0x0046DAB0).
+    SITE_UI_UPDATE_MEMORY_WATCHDOG = 0x004955B2,
+
     // `__fastcall(int sendRelease, char earlyReturnOnGameObject,
     // char showError)` — engine's "close the current loot window"
     // inner. Behavior keyed off args:

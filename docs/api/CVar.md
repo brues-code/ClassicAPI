@@ -238,26 +238,10 @@ vice versa).
 
 ## The interface memory limit
 
-The `scriptMemory` cvar caps how much memory the interface may use, counted
-in kilobytes. Its own value is 49152, which is 48 MB.
+The interface has no memory limit. When your add-ons use much memory, the
+client does not show the popup that asks you to disable add-ons, and it does
+not close. The only bound is the memory that the client can address. The
+events `MEMORY_EXHAUSTED` and `MEMORY_RECOVERED` never fire.
 
-| Stage | What happens |
-|---|---|
-| Interface memory goes over the limit | The client frees what it can. |
-| It is still over | A popup asks you to disable add-ons and restart. |
-| 15 seconds later | The client closes. |
-
-A value of 0 turns the check off. ClassicAPI sets 0 for you, so a large
-add-on set does not meet the popup, and it does that only while the cvar
-still holds its own value. If you picked a value yourself, your value
-stands.
-
-`SetCVar` cannot change this cvar while you are in the world, because the
-client makes it read-only there. To pick your own limit, close the game and
-add the line yourself in `WTF\Config.wtf`:
-
-```
-SET scriptMemory "65536"
-```
-
-That asks for a 64 MB limit, and any value above 0 turns the check back on.
+The `scriptMemory` cvar and the Script Memory box of the AddOns dialog still
+exist, but their value has no effect.
