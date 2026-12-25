@@ -60,16 +60,8 @@ bool Fights(const MeterUnit &a, const MeterUnit &b) { return a.key != 0 && b.key
 // What a hit counts for (1.60.1's 0x141f8c660, and 0x141f8bfd0 for one that
 // was absorbed whole): its damage and what was absorbed, less the overkill in
 // a dungeon or a raid.
-//
-// 1.60.1's server sends the overkill. Ours is predicted from the health the
-// client knows (CombatLog's SetDamage), and 1.12's server sends a killing blow
-// after the death, so that health is often 0 already and the whole blow reads
-// as overkill (41 of 106 killing blows in the logs checked 2026-12-25). A
-// living unit has health to lose, so no hit is all overkill: such a value is
-// unknown, and the hit counts whole.
 double Dealt(const MeterEvent &e) {
-    const bool known = e.overkill > 0 && e.overkill < e.amount;
-    return e.amount + e.absorbed - (e.instanced && known ? e.overkill : 0);
+    return e.amount + e.absorbed - (e.instanced ? std::max(e.overkill, 0.0) : 0);
 }
 
 } // namespace

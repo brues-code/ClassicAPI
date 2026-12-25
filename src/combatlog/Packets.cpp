@@ -39,7 +39,7 @@
 //   0x263 SPELLORDAMAGE_IMMUNE  caster, target (u64), spell, u8 debug
 // What 1.12 does not send is filled as 4.3.4 fills "none": healing absorbed
 // 0, no periodic critical. Overkill and overhealing, which 1.12 does not send
-// either, are computed from the target's health (see Predicted). Schools are
+// either, are computed from the target's health (PredictedHealth). Schools are
 // indexes here and masks in the event. A damage shield names no spell: the
 // owner's one damage-shield aura of the damage's school names it, else its
 // spell prefix is spellId 0 with the damage school.
@@ -53,10 +53,10 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "aura/Data.h"
+#include "combatlog/PredictedHealth.h"
 #include "net/PacketDispatch.h"
 #include "object/Resolve.h"
 #include "spell/Lookup.h"
-#include "time/Clock.h"
 
 #include <cstdint>
 
@@ -112,111 +112,14 @@ bool PlayerControlled(const void *unit) {
                                  Offsets::UNIT_FLAG_PLAYER_CONTROLLED) != 0;
 }
 
-// 4.3.4's ModifyPredictedHealth, for the overkill and overhealing 1.12 does
-// not send. The server sends each damage and heal message from the handler
-// that deals it, and the unit's health in the update that ends the tick, so
-// a message's target still shows the health before it (verified live: a
-// target at 148, 113, 91, 63, 37, 10 of 194 under Fireballs of 34, 22, 27,
-// 26, 27, then the kill at 10 with a 26). Overkill is the damage past that
-// health and overhealing the heal past the missing health — the server's own
-// arithmetic, one tick early. A tick's second message on a unit must count
-// its first, so the messages since the health field was last read are kept
-// as a delta; a changed field is a fresh snapshot that already counts them.
-struct Predicted {
-    uint64_t guid = 0;
-    int health = 0; // the field's value the delta was taken against
-    int delta = 0;  // the messages since, as a change of health
-    uint32_t stampMs = 0;
-};
-constexpr int kPredictedMax = 16;
-constexpr uint32_t kPredictedStaleMs = 2000;
-Predicted g_predicted[kPredictedMax];
-
-// A server that hides health sends a percentage with this maximum (tortoise-
-// wow Object::BuildValuesUpdate with ShowHealthValues off — the stock setting,
-// for every unit outside the player's group; Turtle shows real values). Its
-// damage would read as overkill, so such a unit gets none.
-constexpr int kHiddenMaxHealth = 100;
-
-// The exception to "a changed field is a fresh snapshot" is the kill: the
-// server deals the damage, which kills, before it sends the damage message
-// (tortoise Unit::AttackerStateUpdate: DealMeleeDamage, then
-// SendAttackStateUpdate — "in sniffs", as on the original servers), so the
-// field reads 0 when the killing blow's message arrives. A drop to 0 while the
-// messages left the unit alive keeps that health for the killing blow.
-Predicted &PredictedFor(uint64_t guid, int health, uint32_t now) {
-    Predicted *oldest = &g_predicted[0];
-    for (Predicted &p : g_predicted) {
-        if (p.guid == guid) {
-            const bool stale = Time::Clock::Elapsed(p.stampMs, now) > kPredictedStaleMs;
-            if (p.health != health || stale) {
-                const int predicted = p.health + p.delta;
-                p.delta = (health == 0 && !stale && predicted > 0) ? predicted : 0;
-                p.health = health;
-            }
-            p.stampMs = now;
-            return p;
-        }
-        if (p.guid == 0 || static_cast<int32_t>(p.stampMs - oldest->stampMs) < 0)
-            oldest = &p;
-    }
-    *oldest = {guid, health, 0, now};
-    return *oldest;
-}
-
-// The target's health as the tick's earlier messages leave it, and its
-// maximum. False for a unit out of view or one whose health is hidden.
-bool PredictedHealth(uint64_t guid, int *health, int *max, Predicted **entry) {
-    const void *unit = Unit(guid);
-    const auto *fields =
-        unit != nullptr ? Object::Fields(unit) : nullptr;
-    if (fields == nullptr)
-        return false;
-    *max = Game::Read<int>(fields, Offsets::OFF_UNIT_FIELD_MAXHEALTH);
-    if (*max == kHiddenMaxHealth)
-        return false;
-    const int current = Game::Read<int>(fields, Offsets::OFF_UNIT_FIELD_HEALTH);
-    *entry = &PredictedFor(guid, current, Time::Clock::NowMs());
-    *health = current + (*entry)->delta;
-    return true;
-}
-
-// The damage suffix's amount and overkill — the damage past the target's
-// health, counting the damage for the tick's later messages — and the
-// target's health before the hit, as 3.80.2's damage builder (FUN_14143b030)
-// reads it before it predicts the hit (the death recap's currentHP). A target
-// whose health is hidden keeps its field's value there and has no overkill.
+// The damage suffix's amount and overkill, and the target's health before the
+// hit, as 3.80.2's damage builder (FUN_14143b030) reads it before it predicts
+// the hit (the death recap's currentHP).
 void SetDamage(Entry &e, uint64_t dest, int damage) {
+    const PredictedHealth::Hit hit = PredictedHealth::Damage(dest, damage);
     e.v[1] = damage;
-    e.v[2] = 0;
-    int health, max;
-    Predicted *p;
-    if (!PredictedHealth(dest, &health, &max, &p)) {
-        const void *unit = Unit(dest);
-        const auto *fields = unit != nullptr ? Object::Fields(unit) : nullptr;
-        e.currentHP =
-            fields != nullptr ? Game::Read<int>(fields, Offsets::OFF_UNIT_FIELD_HEALTH) : 0;
-        return;
-    }
-    e.currentHP = health > 0 ? health : 0;
-    if (damage <= 0)
-        return;
-    const int overkill = damage > health ? damage - health : 0;
-    p->delta -= damage - overkill;
-    e.v[2] = overkill;
-}
-
-// The heal past the health the target is missing, counting the heal for the
-// tick's later messages.
-int Overhealing(uint64_t dest, int amount) {
-    int health, max;
-    Predicted *p;
-    if (amount <= 0 || !PredictedHealth(dest, &health, &max, &p))
-        return 0;
-    const int missing = max > health ? max - health : 0;
-    const int overhealing = amount > missing ? amount - missing : 0;
-    p->delta += amount - overhealing;
-    return overhealing;
+    e.v[2] = hit.overkill;
+    e.currentHP = hit.health;
 }
 
 // SendDamageEvent.
@@ -275,7 +178,7 @@ void Heal(uint64_t caster, uint64_t target, const uint8_t *spell, int amount, bo
     Entry e = Begin(caster, target, periodic ? SPELL_PERIODIC_HEAL : SPELL_HEAL, spell);
     e.info |= INFO_HEAL;
     e.v[0] = amount;
-    e.v[1] = Overhealing(target, amount);
+    e.v[1] = PredictedHealth::Heal(target, amount);
     e.v[2] = 0; // absorbed: 1.12 has no healing absorbs
     e.critical = critical;
     Queue(e);

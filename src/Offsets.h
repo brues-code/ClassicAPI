@@ -3245,7 +3245,9 @@ enum Offsets {
     //   int __fastcall cb(uint32_t fieldOffset /*ecx, as registered*/,
     //                     uint32_t size /*edx*/,
     //                     uint32_t guidLo, uint32_t guidHi,
-    //                     const uint32_t *oldValue /*the node's mirror*/,
+    //                     const uint32_t *oldValue /*the node's mirror; for a
+    //                       type-wide one the object's copy, which each update
+    //                       takes just before it writes, 0x00466590*/,
     //                     void *userArg1)   → return 1, callee cleans 0x10.
     // The live (new) value is NOT passed — read it from the object (the
     // engine's bag callback reads the invMgr GUID array).

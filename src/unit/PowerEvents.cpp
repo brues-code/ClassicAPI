@@ -25,14 +25,11 @@
 // 1.12 has the same type-wide observers: CGUnit_C::RegisterFieldWatchers
 // registers its unit handlers with FUN_TYPE_OBSERVER_REGISTER, and its own
 // OnPowerFieldChanged watches the power block (it only refreshes usability).
-// So the two handlers join that list, one record per slot so the callback's
-// field offset names the power type (the slot is the type in 1.12). Every
-// in-world registration pass removes and re-adds them: the first pass of a
-// session runs in CGGameUI::InitializeGame, after MirrorInitialize has built
-// the tables the record's copy offset comes from, and the removal keeps
-// `/reload` from stacking a second record. 1.12 predicts no power, so every
-// change is a server update and UNIT_POWER_FREQUENT fires with
-// UNIT_POWER_UPDATE, as 4.3.4's handler does on a server update.
+// So the two handlers join that list (Unit::FieldWatch), one record per slot so
+// the callback's field offset names the power type (the slot is the type in
+// 1.12). 1.12 predicts no power, so every change is a server update and
+// UNIT_POWER_FREQUENT fires with UNIT_POWER_UPDATE, as 4.3.4's handler does on
+// a server update.
 //
 // 4.3.4 also fires them from its party-record dispatcher for a group member's
 // stats packet; Group::MemberEvents does that through SignalPower /
@@ -43,6 +40,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "event/Custom.h"
+#include "unit/FieldWatch.h"
 #include "unit/Power.h"
 #include "unit/Signal.h"
 
@@ -64,11 +62,6 @@ const Event::Custom::AutoReserve kUpdate{"UNIT_POWER_UPDATE", &kUpdateDoc};
 const Event::Custom::AutoReserve kFrequent{"UNIT_POWER_FREQUENT", &kFrequentDoc};
 const Event::Custom::AutoReserve kMax{"UNIT_MAXPOWER", &kMaxDoc};
 
-using Register_t = void(__fastcall *)(int bank, uint32_t fieldOffset, uint32_t size,
-                                      const void *callback, void *userArg, int kind);
-using Unregister_t = void(__fastcall *)(int bank, uint32_t fieldOffset, const void *callback,
-                                        void *userArg);
-
 // Fires each of `slots` with (unit, powerToken) for the unit, event by event
 // as 4.3.4's handler signals them.
 void Signal(uint64_t guid, const char *type, const int *slots, int count) {
@@ -76,35 +69,24 @@ void Signal(uint64_t guid, const char *type, const int *slots, int count) {
         ::Unit::Signal::Fire(guid, slots[i], "%s%s", type);
 }
 
-uint64_t Guid(uint32_t lo, uint32_t hi) { return (static_cast<uint64_t>(hi) << 32) | lo; }
-
 int __fastcall OnPowerChanged(uint32_t fieldOffset, uint32_t, uint32_t guidLo, uint32_t guidHi,
                               const void *, void *) {
-    SignalPower(Guid(guidLo, guidHi),
+    SignalPower(FieldWatch::Guid(guidLo, guidHi),
                 static_cast<int>(fieldOffset - Offsets::OFF_UNIT_FIELD_POWER1) / 4);
     return 1;
 }
 
 int __fastcall OnMaxPowerChanged(uint32_t fieldOffset, uint32_t, uint32_t guidLo,
                                  uint32_t guidHi, const void *, void *) {
-    SignalMaxPower(Guid(guidLo, guidHi),
+    SignalMaxPower(FieldWatch::Guid(guidLo, guidHi),
                    static_cast<int>(fieldOffset - Offsets::OFF_UNIT_FIELD_MAXPOWER1) / 4);
     return 1;
 }
 
-void Watch(uint32_t fieldOffset, const void *callback) {
-    const auto unreg = reinterpret_cast<Unregister_t>(Offsets::FUN_TYPE_OBSERVER_UNREGISTER);
-    const auto reg = reinterpret_cast<Register_t>(Offsets::FUN_TYPE_OBSERVER_REGISTER);
-    unreg(Offsets::DESC_OBSERVER_BANK_UNIT, fieldOffset, callback, nullptr);
-    reg(Offsets::DESC_OBSERVER_BANK_UNIT, fieldOffset, 4, callback, nullptr, 0);
-}
-
 void RegisterWatchers() {
     for (int type = 0; type < Offsets::UNIT_POWER_TYPE_COUNT; ++type) {
-        Watch(Offsets::OFF_UNIT_FIELD_POWER1 + type * 4,
-              reinterpret_cast<const void *>(&OnPowerChanged));
-        Watch(Offsets::OFF_UNIT_FIELD_MAXPOWER1 + type * 4,
-              reinterpret_cast<const void *>(&OnMaxPowerChanged));
+        FieldWatch::Watch(Offsets::OFF_UNIT_FIELD_POWER1 + type * 4, &OnPowerChanged);
+        FieldWatch::Watch(Offsets::OFF_UNIT_FIELD_MAXPOWER1 + type * 4, &OnMaxPowerChanged);
     }
 }
 
