@@ -37,8 +37,6 @@
 #include "Offsets.h"
 #include "frame/Layout.h"
 #include "nameplate/Side.h"
-#include "object/Resolve.h"
-#include "unit/Identity.h"
 
 #include <cstdint>
 
@@ -63,16 +61,7 @@ bool AnySet() {
 }
 
 // The plate's type: 0 for a unit the player cannot attack, else 1.
-int PlateType(const uint8_t *plate) {
-    const uint8_t *player = Unit::Identity::PlayerObject();
-    if (player == nullptr)
-        return 1;
-    const void *unit = Object::ByGuid(Offsets::TYPEMASK_UNIT,
-                                      Game::Read<uint64_t>(plate, Offsets::OFF_NAMEPLATE_GUID));
-    if (unit == nullptr)
-        return 1;
-    return NamePlate::Side::IsFriendly(player, unit) ? 0 : 1;
-}
+int PlateType(const uint8_t *plate) { return NamePlate::Side::IsEnemyPlate(plate) ? 1 : 0; }
 
 // Whether the cursor in `event` lies inside the plate's hit rect, each edge
 // moved in by the plate type's insets.

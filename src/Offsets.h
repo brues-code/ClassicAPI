@@ -3545,6 +3545,54 @@ enum Offsets {
     // not a unit, else the base frame's (0x0076B320), which tests the
     // event's cursor (OFF_UI_MOUSE_EVENT_X / _Y) against OFF_FRAME_HIT_RECT.
     FUN_NAMEPLATE_HIT_TEST = 0x007CBA30,
+    // The plate range: the gate (FUN_NAMEPLATE_GATE, at 0x0060F7B8) gives a
+    // unit a plate only while its squared distance from the camera's unit is
+    // below this .data float, its only reader. Its only other reference is
+    // the static initializer 0x005FA130 (`fld [0x0080C448]; fmul
+    // [0x0080C448]; fstp`), so it starts as the square of the float at
+    // 0x0080C448: 20.0 in the stock 1.12.1 exe, 41.0 in Turtle's and Octo's
+    // (read from each image on disk). nampower's NP_NameplateDistance writes
+    // the same float (its offsets.hpp NameplateDistanceSq).
+    VAR_NAMEPLATE_RANGE_SQ = 0x00C4D988,
+    // LayoutNamePlates — `void __fastcall(CGWorldFrame *)`, plain RET
+    // (disassembled): seats every plate on the shown list, in list order,
+    // with FUN_NAMEPLATE_SEAT(SCREEN_RECTS_NAMEPLATES, plate +
+    // OFF_FRAME_LAYOUT_SUBOBJECT, world frame + OFF_FRAME_LAYOUT_SUBOBJECT,
+    // plate + OFF_NAMEPLATE_POINT, 0), then drains the layout queue
+    // (FUN_LAYOUT_QUEUE_DRAIN). Its only caller is the world render
+    // (0x00483647), which calls it while bit 0 of the world frame's +0x3F0 is
+    // set, right after emptying claim list 0 (0x00483640), and clears the bit
+    // after (0x0048364C). FUN_WORLDFRAME_SET_NAMEPLATE_UPDATE — `void
+    // __fastcall(CGWorldFrame *)`, `or [ecx+0x3F0],1; ret` — sets it; its
+    // callers are UpdateNamePlate's new plate (0x0060874B) and moved point
+    // (0x006087DD). DucielPerf times the 0x00483647 call site and chains
+    // through whatever it calls. benilla-re ui/smartrect "Per frame order".
+    FUN_NAMEPLATE_LAYOUT = 0x00608CE0,
+    FUN_WORLDFRAME_SET_NAMEPLATE_UPDATE = 0x004840C0,
+    // The plate's screen point, float x then y: where its TOP goes, in layout
+    // units from the world frame's BOTTOMLEFT. UpdateNamePlate (0x006086E0)
+    // stores GetNamePlateScreenPos's result here when it changed.
+    OFF_NAMEPLATE_POINT = 0x508,
+    // SeatNamePlate — `void __fastcall(int id, layout, rootLayout, const
+    // float point[2], int flag)`, RET 0xC (disassembled): takes the layout's
+    // width and height (VTBL_LAYOUT_GET_WIDTH / _HEIGHT), hangs the rect
+    // {top, left, bottom, right} = {y, x - w/2, y - h, x + w/2} from the
+    // point, normalizes it, moves it off the rects claimed in list `id`
+    // (0x00509720), clamps the centre x to [w/2, K1 - w/2] and the top to
+    // [h/2, K2 - h/2] (the upper bound wins; K1 / K2 =
+    // VAR_COORD_DDC_WIDTH_SCALE / _HEIGHT_SCALE), claims the rect at the
+    // clamped place, then clears the layout's points and sets TOP (CENTER for
+    // a nonzero flag) to the root's BOTTOMLEFT at (centre x, top).
+    FUN_NAMEPLATE_SEAT = 0x00509EC0,
+    // The screen-rect claim lists (benilla-re ui/smartrect "Claim lists"):
+    // FUN_SCREEN_RECT_NORMALIZE — `void __fastcall(float rect[4])`, plain RET:
+    // moves a {top, left, bottom, right} rect onto the screen keeping its
+    // size; FUN_SCREEN_RECT_CLAIM — `void __fastcall(int id, const float
+    // rect[4])`, plain RET: appends the rect to list `id`. List 0 holds the
+    // nameplates (the seat's own claims), list 1 the combat text.
+    FUN_SCREEN_RECT_NORMALIZE = 0x00509E20,
+    FUN_SCREEN_RECT_CLAIM = 0x00509660,
+    SCREEN_RECTS_NAMEPLATES = 0,
     // unit+0xE64 is the unit's chat bubble (0x608AC0 fills it, 0x608C00
     // releases it; benilla-re objectlayer/unitnames.md "Chat bubbles").
     OFF_UNIT_CHAT_BUBBLE = 0xE64,

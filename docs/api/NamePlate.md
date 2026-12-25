@@ -94,6 +94,74 @@ color at once. Addons that draw their own plates keep their own colors.
 /dump SetCVar("nameplateUseClassColorForFriendlyPlayerUnitNames", "1")
 ```
 
+## `nameplateMaxDistance`
+
+The farthest distance, in yards, at which a unit shows a nameplate. The
+default is `41`. The game uses values from `0` to `1000`. A value less
+than `0` counts as `0`, and a value more than `1000` counts as `1000`. A
+change takes effect immediately. The game saves the value with your
+settings.
+
+The game measures the distance from the unit that the camera follows.
+Usually, this unit is your character. Only a unit that the game loaded
+gets a nameplate. A larger value does not add units that the game did
+not load.
+
+nampower's `NP_NameplateDistance` cvar sets the same distance. The cvar
+that you set last applies. Two more rules apply:
+
+- When the game starts, `nameplateMaxDistance` applies. A `/reload` does
+  not apply it again.
+- If you set a distance in `NP_NameplateDistance`,
+  `nameplateMaxDistance` copies that distance one time. This occurs when
+  the game starts and `nameplateMaxDistance` has its default value.
+
+```lua
+/dump SetCVar("nameplateMaxDistance", "60")
+```
+
+## `nameplateStackingTypes`
+
+This cvar selects which nameplates stack. When a nameplate that stacks
+overlaps another nameplate that stacks, the nameplate moves up and sits on
+top of the other nameplate. Each bit of the value is one
+`Enum.NamePlateStackType`. Use `C_CVar.GetCVarBitfield` and
+`C_CVar.SetCVarBitfield` to read and set the bits.
+
+| Bit | `Enum.NamePlateStackType` | Nameplates that stack |
+|---|---|---|
+| 1 | `Enemy` | nameplates of units that do not get a friendly nameplate |
+| 2 | `Friendly` | nameplates of friendly units |
+
+`Enum.NamePlateStackType.None` is `0`. By default, no bit is set. Then
+the game keeps nameplates apart as usual. It moves each nameplate up,
+down, left, or right until the nameplate does not touch the others. The
+game saves the value with your settings.
+
+- Nameplates stack in the order of their `nameplateN` number. A nameplate
+  moves up onto each nameplate with a lower number that it overlaps.
+- Two nameplates overlap when their boxes touch. The box of a nameplate is
+  its width times `nameplateOverlapH` (default `0.8`) and its height times
+  `nameplateOverlapV` (default `1.1`). The box has the same center as the
+  nameplate.
+- If `nameplateOverlapH` is smaller, nameplates that are side by side can
+  come closer before one moves. If `nameplateOverlapV` is larger, stacked
+  nameplates have more space between them.
+- In a stack of 6 or more nameplates, the space between two nameplates is
+  0.7 of the usual space.
+- A nameplate moves smoothly to its new position. When it no longer
+  overlaps, it moves back down smoothly.
+- While a nameplate is above its usual position, its bottom stays below
+  92% of the screen height. For the nameplate of your target or of a soft
+  target, the bottom also stays above 10% of the screen height.
+- Nameplates that do not stack stay apart from the stacked nameplates and
+  from each other. This is the same as when no bit is set.
+
+```lua
+/dump C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
+/dump SetCVar("nameplateOverlapV", "0.8")  -- stacked nameplates sit closer together
+```
+
 ## `C_NamePlate.GetNamePlates([includeForbidden [, buf]])`
 
 Returns a 1-based table of nameplate `Frame` objects — one per

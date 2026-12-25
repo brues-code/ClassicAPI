@@ -74,6 +74,10 @@ local function FormatHundredths(value)
 	return string.format("%.2f", value);
 end
 
+local function FormatYards(value)
+	return string.format(CLASSICAPI_YARDS_FORMAT, value);
+end
+
 local function AddSlider(category, cvar, name, tooltip, minValue, maxValue, step, formatter)
 	local options = Settings.CreateSliderOptions(minValue, maxValue, step);
 	options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, formatter);
@@ -521,8 +525,48 @@ local function RegisterInterface()
 
 		AddCVarCheckbox(category, "nameplateShowFriendlyNpcs", UNIT_NAMEPLATES_SHOW_FRIENDLY_NPCS, UNIT_NAMEPLATES_SHOW_FRIENDLY_NPCS_TOOLTIP);
 	end
+	-- The 3.80 client's stacking dropdown (Nameplates.lua): a checkbox for each
+	-- Enum.NamePlateStackType, "None" while none is ticked. Retail has no row for
+	-- the two overlap cvars; here they sit under the dropdown, enabled while a
+	-- box is ticked.
+	do
+		local stackingCVar = "nameplateStackingTypes";
+		local function GetValue()
+			return Settings.GetCVarMask(stackingCVar, Enum.NamePlateStackType);
+		end
+		local function SetValue(mask)
+			CVarCallbackRegistry:SetCVarBitfieldMask(stackingCVar, mask);
+		end
+		local function GetOptions()
+			local container = Settings.CreateControlTextContainer();
+			container:AddCheckbox(Enum.NamePlateStackType.Enemy, UNIT_NAMEPLATES_STACK_ENEMY_UNITS, UNIT_NAMEPLATES_STACK_ENEMY_UNITS_TOOLTIP);
+			container:AddCheckbox(Enum.NamePlateStackType.Friendly, UNIT_NAMEPLATES_STACK_FRIENDLY_UNITS, UNIT_NAMEPLATES_STACK_FRIENDLY_UNITS_TOOLTIP);
+			return container:GetData();
+		end
+		local defaultValue = CVarCallbackRegistry:GetCVarBitfieldDefault(stackingCVar);
+		local setting = Settings.RegisterProxySetting(category, "UNIT_NAMEPLATES_ENABLE_STACKING", Settings.VarType.Number, UNIT_NAMEPLATES_ENABLE_STACKING, defaultValue, GetValue, SetValue);
+		local initializer = Settings.CreateDropdown(category, setting, GetOptions, UNIT_NAMEPLATES_ENABLE_STACKING_TOOLTIP);
+		initializer.getSelectionTextFunc = function(selections)
+			if #selections == 0 then
+				return UNIT_NAMEPLATES_STACK_NONE;
+			end
+			-- nil keeps DropdownSelectionTextMixin's own text.
+			return nil;
+		end;
+
+		local function IsStacking() return setting:GetValue() ~= 0; end
+		AddNumberBox(category, "nameplateOverlapH", CLASSICAPI_NAMEPLATE_OVERLAP_H, CLASSICAPI_NAMEPLATE_OVERLAP_H_TOOLTIP):SetParentInitializer(initializer, IsStacking);
+		AddNumberBox(category, "nameplateOverlapV", CLASSICAPI_NAMEPLATE_OVERLAP_V, CLASSICAPI_NAMEPLATE_OVERLAP_V_TOOLTIP):SetParentInitializer(initializer, IsStacking);
+	end
 	AddSlider(category, "nameplateSelectedAlpha", CLASSICAPI_TARGET_NAMEPLATE_ALPHA, CLASSICAPI_TARGET_NAMEPLATE_ALPHA_TOOLTIP, 0, 1, 0.05, FormatHundredths);
 	AddSlider(category, "nameplateNotSelectedAlpha", CLASSICAPI_OTHER_NAMEPLATE_ALPHA, CLASSICAPI_OTHER_NAMEPLATE_ALPHA_TOOLTIP, 0, 1, 0.05, FormatHundredths);
+	-- Classic's distance slider (Classic\NameplatesOverrides.lua), in steps of
+	-- 1 yard. Classic stops at 41, its built-in range. Here it goes to 250, the
+	-- continent and instance visibility of tortoise-wow's sample server config;
+	-- the cvar itself takes up to 1000. Classic's label formatter,
+	-- IncrementByOne, is a local of another file there (Graphics.lua), so its
+	-- slider shows no number. This one shows the yards.
+	AddSlider(category, "nameplateMaxDistance", UNIT_NAMEPLATES_MAX_DISTANCE, OPTION_TOOLTIP_UNIT_NAMEPLATES_MAX_DISTANCE, 20, 250, 1, FormatYards);
 
 	AddHeader(layout, CLASSICAPI_NUMBERS);
 	AddCVarCheckbox(category, "breakUpLargeNumbers", CLASSICAPI_SEPARATE_LARGE_NUMBERS, CLASSICAPI_SEPARATE_LARGE_NUMBERS_TOOLTIP);
