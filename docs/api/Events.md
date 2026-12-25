@@ -599,7 +599,7 @@ Then comes the suffix:
 | `_DURABILITY_DAMAGE` | `itemId`, `itemName` |
 | `_AURA_APPLIED`, `_AURA_REMOVED`, `_AURA_REFRESH` | `auraType`: `"BUFF"` or `"DEBUFF"` |
 | `_AURA_APPLIED_DOSE`, `_AURA_REMOVED_DOSE` | `auraType`, `amount` |
-| `UNIT_DIED`, `UNIT_DESTROYED` | `recapID`, `unconsciousOnDeath`. `recapID` is the [death recap](DeathRecap.md) of your own death, and `-1` for every other death. `unconsciousOnDeath` is always `0`. |
+| `UNIT_DIED`, `UNIT_DESTROYED` | `recapID`, `unconsciousOnDeath`. `recapID` is the [death recap](DeathRecap.md) of the death, for you and the members of your party or raid. It is `-1` for every other unit, and when the death has no recap. `unconsciousOnDeath` is always `0`. |
 | `_CAST_START`, `_CAST_SUCCESS`, `_INSTAKILL`, `_RESURRECT`, `_SUMMON`, `_CREATE`, `_DURABILITY_DAMAGE_ALL`, `PARTY_KILL` | *(none)* |
 
 The subevents that fire:

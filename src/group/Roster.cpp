@@ -61,6 +61,8 @@ bool RaidMemberOnline(const uint8_t *member) {
            (Game::Read<uint32_t>(member, Offsets::OFF_RAID_SLOT_FLAGS) & Offsets::RAID_SLOT_FLAG_ONLINE) != 0;
 }
 
+bool IsMember(uint64_t guid) { return IsRaidMember(guid) || IsPartyMember(guid); }
+
 bool IsGroupUnit(uint64_t guid) {
     using IsGroupMemberOrPet_t = int(__fastcall *)(const uint64_t *guid);
     if (guid == 0 || (PartyCount() == 0 && RaidCount() == 0))

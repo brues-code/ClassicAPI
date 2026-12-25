@@ -250,16 +250,15 @@ end);
 
 ------------------------------------------------------------------------------
 -- Death recap links (`|Hdeath:<recapID>|h`, C_DeathRecap.GetRecapLink), as
--- Classic Era's ItemRefHandlersShared.lua handles them. Era has no recap
--- window: its OpenDeathRecapUI is defined with its body commented out, so a
--- click is taken and does nothing. Defined here the same way, which also
--- keeps the damage meter's recap button from calling nil.
+-- retail's ItemRefHandlersShared.lua handles them. The recap window is another
+-- addon's: one that has it defines OpenDeathRecapUI(recapID), retail's name
+-- (pfUI does). Without one a click is taken and does nothing, and the damage
+-- meter shows a death's hits in its own window.
 ------------------------------------------------------------------------------
-function OpenDeathRecapUI(id)
-end
-
 LinkUtil.RegisterLinkHandler(LinkTypes.DeathRecap, function(link, text, linkData, contextData)
-	OpenDeathRecapUI(tonumber(string.match(linkData.options or "", "^(%d+)")));
+	if OpenDeathRecapUI then
+		OpenDeathRecapUI(tonumber(string.match(linkData.options or "", "^(%d+)")));
+	end
 end);
 
 ------------------------------------------------------------------------------

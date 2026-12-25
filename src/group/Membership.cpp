@@ -123,7 +123,7 @@ int __fastcall Script_UnitInAnyGroup(void *L) {
     if (home && guid != 0)
         in = guid == Unit::Identity::PlayerGuid()
                  ? InGroup()
-                 : Group::Roster::IsPartyMember(guid) || Group::Roster::IsRaidMember(guid);
+                 : Group::Roster::IsMember(guid);
     Game::Lua::PushBool(L, in);
     return 1;
 }

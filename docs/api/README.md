@@ -288,6 +288,7 @@ build instructions.
   - [`C_DeathInfo.UseSelfResurrectOption(optionType, id)`](DeathInfo.md#c_deathinfouseselfresurrectoptionoptiontype-id)
 
 - [DeathRecap](DeathRecap.md)
+  - [Death recap window](DeathRecap.md#death-recap-window)
   - [`C_DeathRecap.GetRecapEvents([recapID])`](DeathRecap.md#c_deathrecapgetrecapeventsrecapid)
   - [`C_DeathRecap.GetRecapLink([recapID])`](DeathRecap.md#c_deathrecapgetrecaplinkrecapid)
   - [`C_DeathRecap.GetRecapMaxHealth([recapID])`](DeathRecap.md#c_deathrecapgetrecapmaxhealthrecapid)

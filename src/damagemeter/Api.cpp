@@ -180,7 +180,7 @@ const Game::Doc::Field kSourceFields[] = {
         "The amount over the session's whole seconds; 0 for Interrupts, Dispels and Deaths."),
     Req("isLocalPlayer", "bool"),
     Req("deathRecapID", "number",
-        "In Deaths mode, the death's C_DeathRecap ID: only your own deaths have one; else 0."),
+        "In Deaths mode, the death's C_DeathRecap ID, for you and your party or raid; else 0."),
     Req("deathTimeSeconds", "number",
         "In Deaths mode, the whole seconds from the session's start, -1 in Overall; else 0."),
     Req("classification", "cstring", "A creature's UnitClassification; empty for a player or a pet."),

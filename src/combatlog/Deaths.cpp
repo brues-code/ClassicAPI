@@ -31,7 +31,6 @@
 #include "net/PacketDispatch.h"
 #include "object/Resolve.h"
 #include "tick/WorldTick.h"
-#include "unit/Identity.h"
 
 #include <cstdint>
 #include <vector>
@@ -66,14 +65,12 @@ PresentDeath_t PresentDeath_o = nullptr;
 // into a later frame, which then keeps 1.12's order.
 std::vector<Entry> g_held;
 
-// 3.80.2's UNIT_DIED handler (FUN_1414407d0) gives every death the death
-// suffix: the recap ID for the local player's (made before the entry is
-// queued, so the walk stops at the previous death), -1 for any other unit.
+// The UNIT_DIED handler of the later clients gives every death the death
+// suffix: its recap ID (made before the entry is queued, so the walk stops at
+// the unit's previous death), or -1.
 void Release(Entry e) {
     e.info |= INFO_DEATH;
-    e.v[0] = e.dest != 0 && e.dest == Unit::Identity::PlayerGuid()
-                 ? DeathRecap::OnPlayerDied(e.dest)
-                 : -1;
+    e.v[0] = DeathRecap::OnDeath(e.dest);
     Queue(e);
 }
 

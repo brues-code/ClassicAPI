@@ -151,7 +151,7 @@ A `DamageMeterCombatSource` has these fields:
 | `deathTimeSeconds` | For `Deaths`: the seconds from the start of the session to the last death of the source. `-1` for `Overall` and `Expired`. `0` for the other types. |
 | `sourceDisplayType` | `Enum.DamageMeterSourceDisplayType`: `Ally` for your group, `Enemy` for an enemy, and `None` for other units. |
 | `factionGroup` | `Alliance` or `Horde` for a player. Nil for other units. |
-| `deathRecapID` | For `Deaths`: the [death recap](DeathRecap.md) of your last death. `0` for other units, and when your death has no recap. |
+| `deathRecapID` | For `Deaths`: the [death recap](DeathRecap.md) of the death, for you and the members of your party or raid. `0` for a pet, and when the death has no recap. |
 | `specIconID` | Always `0`. |
 
 A `DamageMeterCombatSessionSource` has `combatSpells`, an array of

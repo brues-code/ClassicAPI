@@ -115,10 +115,6 @@ bool StartsWith(const std::string &text, size_t at, const char *prefix) {
     return text.compare(at, std::strlen(prefix), prefix) == 0;
 }
 
-bool InGroup(uint64_t guid) {
-    return Group::Roster::IsRaidMember(guid) || Group::Roster::IsPartyMember(guid);
-}
-
 void Refresh() {
     for (auto &entry : g_members)
         entry.second.asked = false;
@@ -170,7 +166,7 @@ void OnTick() {
     }
 
     for (auto it = g_members.begin(); it != g_members.end();) {
-        if (InGroup(it->first))
+        if (Group::Roster::IsMember(it->first))
             ++it;
         else
             it = g_members.erase(it);

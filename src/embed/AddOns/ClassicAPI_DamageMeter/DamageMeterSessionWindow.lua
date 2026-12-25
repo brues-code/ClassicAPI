@@ -1051,7 +1051,9 @@ end
 
 function DamageMeterSessionWindowMixin:ShowSourceWindow(source, sticky)
 	-- Leverage the death recap UI to show death breakdown.
-	if source.deathRecapID and source.deathRecapID ~= 0 then
+	-- ClassicAPI: when an addon has one (see LinkUtil.lua), else the source
+	-- window lists the hits.
+	if OpenDeathRecapUI and source.deathRecapID and source.deathRecapID ~= 0 then
 		OpenDeathRecapUI(source.deathRecapID);
 		return;
 	end

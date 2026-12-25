@@ -17,10 +17,11 @@
 
 namespace CombatLog::DeathRecap {
 
-// The recap of the local player's death, made from the kept combat log before
-// the death's UNIT_DIED entry is queued (3.80.2's FUN_1414407d0). Every call
-// takes the next recap ID. Returns that ID, or -1 when the log holds no hit
-// to recap, which 3.80.2 then keeps no recap for.
-int OnPlayerDied(uint64_t player);
+// The recap of a unit's death, made from the kept combat log before the
+// death's UNIT_DIED entry is queued (1.60.1's 0x141F92720). Only the player
+// and the members of its party or raid get one, and each of their deaths takes
+// the next recap ID. Returns that ID, or -1 for any other unit and for a death
+// the log holds no hit for, which keeps no recap.
+int OnDeath(uint64_t unit);
 
 } // namespace CombatLog::DeathRecap
