@@ -176,6 +176,23 @@ end
 `GetTicksPerSecond` returns the number of clock units in one second for
 the clock that the profiler uses. `IsEnabled` always returns `true`.
 
+## `addonPerformanceMsgWarning`
+
+This cvar sets when the addon list warns about the CPU time of addons. The
+value is a fraction of the CPU time of the game: `0.1` is 10%. The default
+`0` gives no warning, and so does a value of `1` or more.
+
+- At the top, the addon list shows the current, average and peak CPU time
+  of all addons. A time that is more than the value shows in red with an
+  alert icon. The tooltip of a red time tells you to disable some addons.
+- The tooltip of an addon always shows its average CPU time. It shows its
+  current, peak and encounter CPU time only when they are more than the
+  value, in red with an alert icon.
+
+```lua
+SetCVar("addonPerformanceMsgWarning", 0.05)   -- warn at more than 5%
+```
+
 ## `_classicapi_LuaHeapAudit()` / `_classicapi_GcTagOf(value)`
 
 Two aids for developers who test the memory values.

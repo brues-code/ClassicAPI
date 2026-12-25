@@ -69,6 +69,7 @@ build instructions.
   - [`Path` and `ControlPoint`](Animation.md#path-and-controlpoint)
   - [`<Animations>` in XML](Animation.md#animations-in-xml)
   - [`SetMaxAnimFramerate(framesPerSec)` / `GetMaxAnimFramerate()`](Animation.md#setmaxanimframerateframespersec--getmaxanimframerate)
+  - [`ShakeStrengthUI`](Animation.md#shakestrengthui)
 
 - [APIDocumentation](APIDocumentation.md)
   - [`/classicapi`](APIDocumentation.md#classicapi)
@@ -626,6 +627,7 @@ build instructions.
   - [Devices](GamePad.md#devices)
   - [Configs](GamePad.md#configs)
   - [GamePad cvars and commands](GamePad.md#gamepad-cvars-and-commands)
+  - [Gamepad interface cvars](GamePad.md#gamepad-interface-cvars)
   - [GamePad events](GamePad.md#gamepad-events)
   - [Gamepad buttons and bindings](GamePad.md#gamepad-buttons-and-bindings)
   - [Emulated modifiers](GamePad.md#emulated-modifiers)
@@ -738,6 +740,7 @@ build instructions.
   - [`IsKeyDown(keyOrMouseName [, excludeBindingState])`](Input.md#iskeydownkeyormousename--excludebindingstate)
   - [`ToggleSit()`](Input.md#togglesit)
   - [`JumpOrAscendStart()` / `AscendStop()` / `SitStandOrDescendStart()` / `DescendStop()`](Input.md#jumporascendstart--ascendstop--sitstandordescendstart--descendstop)
+  - [Interface style (`InputDeviceInterfaceStyle`, `C_InputInterfaceStyle.GetCurrentStyle()`)](Input.md#interface-style-inputdeviceinterfacestyle-c_inputinterfacestylegetcurrentstyle)
 
 - [Instance](Instance.md)
   - [`GetInstanceInfo()`](Instance.md#getinstanceinfo)
@@ -1243,6 +1246,7 @@ build instructions.
   - [`C_AddOnProfiler.GetApplicationMetric(metric)` / `C_AddOnProfiler.GetOverallMetric(metric)`](Profiling.md#c_addonprofilergetapplicationmetricmetric--c_addonprofilergetoverallmetricmetric)
   - [`C_AddOnProfiler.GetTopKAddOnsForMetric(metric, k)`](Profiling.md#c_addonprofilergettopkaddonsformetricmetric-k)
   - [`C_AddOnProfiler.GetTicksPerSecond()` / `C_AddOnProfiler.IsEnabled()`](Profiling.md#c_addonprofilergettickspersecond--c_addonprofilerisenabled)
+  - [`addonPerformanceMsgWarning`](Profiling.md#addonperformancemsgwarning)
   - [`_classicapi_LuaHeapAudit()` / `_classicapi_GcTagOf(value)`](Profiling.md#_classicapi_luaheapaudit--_classicapi_gctagofvalue)
 
 - [PvP](PvP.md)
@@ -1619,5 +1623,6 @@ build instructions.
   - [Global colors in XML](XMLUtil.md#global-colors-in-xml)
   - [Masks in XML](XMLUtil.md#masks-in-xml)
   - [`function` and `method` on XML script handlers](XMLUtil.md#function-and-method-on-xml-script-handlers)
+  - [`inherit` on XML script handlers](XMLUtil.md#inherit-on-xml-script-handlers)
   - [`style` on button font elements](XMLUtil.md#style-on-button-font-elements)
   - [`alpha`, `scale` and `registerForDrag` in XML](XMLUtil.md#alpha-scale-and-registerfordrag-in-xml)

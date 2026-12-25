@@ -839,6 +839,25 @@ The flags belong to the slot, not to the bag in it. When you put a
 different bag in the slot, the flags stay. The flags are saved for each
 character.
 
+Each slot keeps its flags in a per-character cvar, as the sum of the
+`Enum.BagSlotFlags` values that are set:
+
+| `bagIndex` | CVar |
+|------------|------|
+| `1` | `bagSlotFlags1` |
+| `2` | `bagSlotFlags2` |
+| `3` | `bagSlotFlags3` |
+| `4` | `bagSlotFlags4` |
+| `5` | `bankBagSlotFlags1` |
+| `6` | `bankBagSlotFlags2` |
+| `7` | `bankBagSlotFlags3` |
+| `8` | `bankBagSlotFlags4` |
+| `9` | `bankBagSlotFlags5` |
+| `10` | `bankBagSlotFlags6` |
+
+A change of one of these cvars changes the flags of its slot, but no event
+fires. To change the flags, use `SetBagSlotFlag`.
+
 `Enum.BagSlotFlags.DisableAutoSort` keeps the bag out of
 `C_Container.SortBags()` and `C_Container.SortBankBags()`. The other
 flags are saved and returned, but nothing in the game acts on them. For

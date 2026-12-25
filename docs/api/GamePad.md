@@ -118,6 +118,33 @@ The touchpad also gives two buttons. A click on the left half of the
 touchpad is a press of the `PADBACK` button by default. A click on the
 right half is a press of `PAD6`.
 
+## Gamepad interface cvars
+
+A gamepad interface addon, for example `Blizzard_Gamepad`, reads these
+cvars. The game saves them, but nothing in ClassicAPI acts on them. When
+`Blizzard_Gamepad` is installed, the Gamepad page of the ClassicAPI options
+shows all of them except the compass filters.
+
+| Cvar | Default | Value |
+|------|---------|-------|
+| `GamepadCompassCustomFilterBoss` | `0` | `1` adds boss icons to the custom filter of the compass. |
+| `GamepadCompassCustomFilterCritter` | `0` | `1` adds critter icons to the custom filter of the compass. |
+| `GamepadCompassCustomFilterEnemy` | `0` | `1` adds enemy icons to the custom filter of the compass. |
+| `GamepadCompassCustomFilterFriendly` | `0` | `1` adds friendly icons to the custom filter of the compass. |
+| `GamepadCompassCustomFilterParty` | `0` | `1` adds party icons to the custom filter of the compass. |
+| `GamepadEnableReticleSwingTimer` | `1` | `1` shows a swing timer on the gamepad reticle while you attack. |
+| `GamepadHudModifierUsesToggle` | `0` | `1`: a tap turns the HUD modifier on or off. `0`: the modifier is on while you hold it. |
+| `GamepadRaidTargetingHoverMode` | `0` | `1`: raid targeting spells target the indicated player, and your current target does not change. |
+| `GamepadShowPersistentInputLegend` | `1` | `1` always shows the list of gamepad actions on the screen. |
+| `GamepadSwapFriendlyTargetActions` | `0` | `1` swaps the d-pad actions and the face button actions while you hold the friendly target modifier. |
+| `GamepadSwapHostileTargetActions` | `0` | `1` swaps the d-pad actions and the face button actions while you hold the hostile target modifier. |
+| `GamepadSwapTargetModifiers` | `0` | `1` swaps the friendly target modifier and the hostile target modifier. |
+| `GamepadTabFriendlyTargetAction` | `1` | `1`: when you release the friendly target action, it targets the next friendly unit. |
+| `GamepadTabHostileTargetAction` | `1` | `1`: when you release the hostile target action, it targets the next hostile unit. |
+| `GamepadTargetingModifierVisualDelay` | `0.35` | The time in seconds that you can hold the targeting modifier before the interface changes. A release in this time targets the next unit. |
+| `GamepadUsePartyTargeting` | `1` | `1`: the d-pad targets party members. `0`: the d-pad uses directional targeting. |
+| `SmartNavigationScrollSpeed` | `5000` | The speed at which the right stick scrolls an area. |
+
 ## GamePad events
 
 | Event | Arguments | Fires when |

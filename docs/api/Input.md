@@ -204,3 +204,31 @@ bindings do not change.
 -- Bind a gamepad button to swim up
 SetBinding("PAD1", "JUMPORASCEND")
 ```
+
+## Interface style (`InputDeviceInterfaceStyle`, `C_InputInterfaceStyle.GetCurrentStyle()`)
+
+The interface style is keyboard and mouse, or gamepad. A gamepad interface
+addon reads the style to know which interface to build.
+
+- The cvar `InputDeviceInterfaceStyle` holds the style as a value of
+  `Enum.InputDeviceInterfaceType`: `0` (`Mkb`, keyboard and mouse) or `1`
+  (`Gamepad`). The default is `0`. Other values are refused.
+- `C_InputInterfaceStyle.GetCurrentStyle()` returns the style that the
+  interface loaded with.
+- In the world, a change of the cvar reloads the interface. `SetCVar`
+  returns first, and the code after it runs. Then the interface reloads
+  with the new style. A set to the current value does not reload.
+- On the login screens, a change does not reload. The interface in the
+  world loads with the new style.
+- You can register the event `INPUT_DEVICE_INTERFACE_TRANSITION`
+  (`newMode`, `oldMode`), but it never fires.
+
+The "Enable Gamepad UI" checkbox on the Gamepad page of the ClassicAPI
+options sets the cvar. `C_InputInterfaceStyle.GetCurrentStyle()` is
+available on the login screen as well as in-game.
+
+```lua
+SetCVar("InputDeviceInterfaceStyle", Enum.InputDeviceInterfaceType.Gamepad)
+-- the interface reloads, then:
+C_InputInterfaceStyle.GetCurrentStyle()   -- 1
+```

@@ -503,6 +503,47 @@ usual point, once the frame is built, and with
 on (the default) the function gets `self` and the script's arguments like
 any other handler.
 
+## `inherit` on XML script handlers
+
+A script element with `inherit="prepend"` or `inherit="append"` adds its
+handler to the handler that the frame got from its templates. Without
+`inherit`, the handler of the element replaces the handler of the
+template.
+
+- `prepend`: the handler of the template runs first, then the handler of
+  the element.
+- `append`: the handler of the element runs first, then the handler of the
+  template.
+
+Both handlers get the same arguments. The handler of the element can be a
+body, a `function` or a `method`.
+
+```xml
+<Button inherits="MyButtonTemplate">
+    <Scripts>
+        <OnEnter inherit="prepend">self.Highlight:Show();</OnEnter>
+    </Scripts>
+</Button>
+```
+
+- If one frame has two elements for the same script, both apply, in the
+  order of the document.
+- On the definition of an [intrinsic type](#intrinsic-frame-types-in-xml),
+  `inherit` has no effect.
+
+When `frameScriptFunctionInheritanceWarningMode` is `1`, `FrameXML.log`
+gets a warning for two errors in a script that uses `inherit`. The cvar is
+`0` by default.
+
+- `Frame <name>: Using inheritance but will result in duplicate calls to <handler>`:
+  the handler of the element is the same function as the handler of the
+  template, so the function runs two times.
+- `Frame <name>: Already has a handler named <handler>`: the handler is
+  already a handler of the intrinsic type of the frame.
+
+`<handler>` is the `function` or `method` name of the element, or
+`External` for a body.
+
 ## `style` on button font elements
 
 A button's font element can name its font with `style`:

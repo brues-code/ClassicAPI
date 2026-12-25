@@ -284,6 +284,7 @@ approximately a tenth of a second.
 | cvar | default | values |
 |---|---|---|
 | `SoftTargetIconInteract` | `1` | `1` shows the icon, `0` hides it. |
+| `SoftTargetIconGameObject` | `0` | The game saves this value, but it has no effect. `SoftTargetIconInteract` also controls the icon over game objects. |
 | `SoftTargetNameplateSize` | `19` | The size in pixels of an icon on a nameplate. `0` hides the icons on nameplates. This also applies to the soft enemy and soft friend icons. |
 | `SoftTargetWorldtextSize` | `32` | The size in screen pixels of an icon that is not on a nameplate. This also applies to the soft enemy and soft friend icons. |
 | `SoftTargetWorldtextNearScale` | `1` | The size multiplier for a near icon. `1` or less gives all icons the same size. |

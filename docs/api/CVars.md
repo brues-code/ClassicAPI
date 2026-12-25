@@ -20,7 +20,7 @@ a cvar from the chat box, type `/console <name> <value>`.
 | CVar | Default | Per character | Help | Documented in |
 | --- | --- | --- | --- | --- |
 | `ActionButtonUseKeyDown` | `0` |  | Activate the action button on a keydown | [Bindings](Bindings.md#actionbuttonusekeydown) |
-| `addonPerformanceMsgWarning` | `0` |  | Threshold for when a performance warning is shown for a specific AddOn as a percentage of application performance. |  |
+| `addonPerformanceMsgWarning` | `0` |  | Threshold for when a performance warning is shown for a specific AddOn as a percentage of application performance. | [Profiling](Profiling.md#addonperformancemsgwarning) |
 | `advancedCombatLogging` | `0` |  | Whether we want advanced combat log data sent from the server | [CombatLog](CombatLog.md#combat-log-file-advancedcombatlogging) |
 | `advancedCombatLoggingMovement` | `0` |  | Whether to write the movement the client receives to a second combat log file | [CombatLog](CombatLog.md#movement-file-advancedcombatloggingmovement) |
 | `autoCompleteResortNamesOnRecency` | `1` |  | Shows people you recently spoke with higher up on the AutoComplete list. | [AutoComplete](AutoComplete.md#name-completion-settings) |
@@ -31,17 +31,17 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `autoStand` | `0` |  | Automatically stand when needed | [Spell](Spell.md#stand-dismount-and-form-settings-autostand-autodismount-autounshift) |
 | `autoUnshift` | `0` |  | Automatically leave shapeshift form when needed | [Spell](Spell.md#stand-dismount-and-form-settings-autostand-autodismount-autounshift) |
 | `backpackAutosortDisabled` | `0` | Yes |  | [Container](Container.md#c_containergetbackpackautosortdisabled--c_containersetbackpackautosortdisableddisable) |
-| `bagSlotFlags1` | `0` | Yes |  |  |
-| `bagSlotFlags2` | `0` | Yes |  |  |
-| `bagSlotFlags3` | `0` | Yes |  |  |
-| `bagSlotFlags4` | `0` | Yes |  |  |
+| `bagSlotFlags1` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bagSlotFlags2` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bagSlotFlags3` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bagSlotFlags4` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
 | `bankAutosortDisabled` | `0` | Yes |  | [Container](Container.md#c_containergetbankautosortdisabled--c_containersetbankautosortdisableddisable) |
-| `bankBagSlotFlags1` | `0` | Yes |  |  |
-| `bankBagSlotFlags2` | `0` | Yes |  |  |
-| `bankBagSlotFlags3` | `0` | Yes |  |  |
-| `bankBagSlotFlags4` | `0` | Yes |  |  |
-| `bankBagSlotFlags5` | `0` | Yes |  |  |
-| `bankBagSlotFlags6` | `0` | Yes |  |  |
+| `bankBagSlotFlags1` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bankBagSlotFlags2` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bankBagSlotFlags3` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bankBagSlotFlags4` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bankBagSlotFlags5` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
+| `bankBagSlotFlags6` | `0` | Yes |  | [Container](Container.md#c_containergetbagslotflagbagindex-flag--c_containersetbagslotflagbagindex-flag-isset) |
 | `breakUpLargeNumbers` | `1` |  | Toggles using commas in large numbers | [Localization](Localization.md#breakuplargenumbers-cvar) |
 | `CameraFollowGamepadAdjustDelay` | `1.000000` |  | Delay before follow resuming after manually adjusting the camera with Gamepad input | [Camera](Camera.md#camera-follow) |
 | `CameraFollowGamepadAdjustEaseIn` | `1.000000` |  | Ease-in time for follow resuming after manually adjusting the camera with Gamepad input | [Camera](Camera.md#camera-follow) |
@@ -68,17 +68,17 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `damageMeterResetOnNewInstance` | `0` | Yes | If true, reset the damage meter any time the player enters a new instance. | [DamageMeter](DamageMeter.md#damage-meter-cvars-damagemeterenabled-damagemeterresetonnewinstance) |
 | `dontShowEquipmentSetsOnItems` | `0` |  | Don't show which equipment sets an item is associated with | [GameTooltip](GameTooltip.md#equipment-sets-on-item-tooltips) |
 | `expandedCursors` | `0` |  | Show what an NPC or object offers on the cursor: anvil for repairs, ! and ? for quests, hook for your bobber | [Cursor](Cursor.md#expanded-cursors-expandedcursors) |
-| `frameScriptFunctionInheritanceWarningMode` | `0` |  | Displays Lua errors about script handlers that are using inheritance improperly (might add more modes in the future, 0 is off, 1 is on) |  |
+| `frameScriptFunctionInheritanceWarningMode` | `0` |  | Displays Lua errors about script handlers that are using inheritance improperly (might add more modes in the future, 0 is off, 1 is on) | [XMLUtil](XMLUtil.md#inherit-on-xml-script-handlers) |
 | `GamePadAnalogMovement` | `0` |  | Enable analog movement in any direction, rather than just the 8 cardinal directions | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadCameraLookMaxPitch` | `0` |  | Max pitch 'Look' stick can adjust camera angle | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadCameraLookMaxYaw` | `0` |  | Max yaw 'Look' stick can adjust camera angle | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadCameraPitchSpeed` | `1` |  | Pitch speed of GamePad camera moving up/down | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadCameraYawSpeed` | `1` |  | Yaw speed of GamePad camera turning left/right | [GamePad](GamePad.md#gamepad-movement-and-camera) |
-| `GamepadCompassCustomFilterBoss` | `0` |  | Adds Boss icons to the compass's custom filter. |  |
-| `GamepadCompassCustomFilterCritter` | `0` |  | Adds Critter icons to the compass's custom filter. |  |
-| `GamepadCompassCustomFilterEnemy` | `0` |  | Adds Enemy icons to the compass's custom filter. |  |
-| `GamepadCompassCustomFilterFriendly` | `0` |  | Adds Friendly icons to the compass's custom filter. |  |
-| `GamepadCompassCustomFilterParty` | `0` |  | Adds Party icons to the compass's custom filter. |  |
+| `GamepadCompassCustomFilterBoss` | `0` |  | Adds Boss icons to the compass's custom filter. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadCompassCustomFilterCritter` | `0` |  | Adds Critter icons to the compass's custom filter. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadCompassCustomFilterEnemy` | `0` |  | Adds Enemy icons to the compass's custom filter. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadCompassCustomFilterFriendly` | `0` |  | Adds Friendly icons to the compass's custom filter. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadCompassCustomFilterParty` | `0` |  | Adds Party icons to the compass's custom filter. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadCursorAutoDisableJump` | `1` |  | GamePad cursor control will auto-disable when you jump | [GamePad](GamePad.md#gamepad-cursor) |
 | `GamePadCursorAutoDisableSticks` | `2` |  | GamePad cursor control will auto-disable on stick input (0=none, 1=movement, 2=movement+cursor) | [GamePad](GamePad.md#gamepad-cursor) |
 | `GamePadCursorAutoEnable` | `1` |  | Auto enable GamePad cursor control when opening UIs that may need it | [GamePad](GamePad.md#gamepad-cursor) |
@@ -97,26 +97,26 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `GamePadEmulateShift` | `PADLTRIGGER` |  | GamePad button that should emulate the Shift key | [GamePad](GamePad.md#emulated-modifiers) |
 | `GamePadEmulateTapWindowMs` | `350` |  | GamePad buttons emulating Ctrl/Alt/Shift will be 'tapped' if released withing this time in MS | [GamePad](GamePad.md#emulated-modifiers) |
 | `GamePadEnable` | `0` |  | Whether GamePad input should be enabled | [GamePad](GamePad.md) |
-| `GamepadEnableReticleSwingTimer` | `1` |  | Shows a swing timer on the gamepad reticle while attacking. |  |
+| `GamepadEnableReticleSwingTimer` | `1` |  | Shows a swing timer on the gamepad reticle while attacking. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadFaceMovementMaxAngle` | `0` |  | Max movement to camera angle to face movement direction instead of camera direction. 0 = always, 180 = never (115 allows using strafe with quick turn around) | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadFaceMovementMaxAngleCombat` | `180` |  | Max movement to camera angle to face movement direction instead of camera direction, in combat. 0 = always, 180 = never (115 allows using strafe with quick turn around) | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamePadFactionColor` | `1` |  | Enable setting GamePad's led color to match current faction | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
-| `GamepadHudModifierUsesToggle` | `0` |  | Allows the HUD Modifier state to be toggled on/off when tapped instead of when held/released. |  |
+| `GamepadHudModifierUsesToggle` | `0` |  | Allows the HUD Modifier state to be toggled on/off when tapped instead of when held/released. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadOverlapMouseMs` | `2000` |  | Duration after gamepad+mouse input to switch to just one or the other. | [GamePad](GamePad.md#gamepad-movement-and-camera) |
 | `GamepadPossessBarOverride` | `1` |  | Specifies which of the gamepad action bars is overriden by the possess action bar when it is available. | [GamePad](GamePad.md#gamepad-action-bar-storage) |
-| `GamepadRaidTargetingHoverMode` | `0` |  | When raid targeting spells will target the indicated player without changing the player's current target. |  |
+| `GamepadRaidTargetingHoverMode` | `0` |  | When raid targeting spells will target the indicated player without changing the player's current target. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadRunThreshold` | `0.5` |  | 0-1 Amount of stick movement before character transitions from walk to run | [GamePad](GamePad.md#gamepad-movement-and-camera) |
-| `GamepadShowPersistentInputLegend` | `1` |  | Indicates if the list of gamepad actions should always be shown on screen. |  |
+| `GamepadShowPersistentInputLegend` | `1` |  | Indicates if the list of gamepad actions should always be shown on screen. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadSingleActiveID` | `0` |  | ID of single GamePad device to use. 0 = Use all devices' combined input | [GamePad](GamePad.md#devices) |
 | `GamepadStanceBarOverride` | `3` |  | Specifies which of the gamepad action bars is overriden by the stance action bar when it is available. | [GamePad](GamePad.md#gamepad-action-bar-storage) |
 | `GamePadStickAxisButtons` | `0` |  | Enables virtual buttons for the GamePad stick cardinal directions | [GamePad](GamePad.md#devices) |
-| `GamepadSwapFriendlyTargetActions` | `0` |  | Swaps the dpad and face button actions when holding the friendly target modifier. |  |
-| `GamepadSwapHostileTargetActions` | `0` |  | Swaps the dpad and face button actions when holding the hostile target modifier. |  |
-| `GamepadSwapTargetModifiers` | `0` |  | Swaps the friendly and hostile target modifiers. |  |
-| `GamepadTabFriendlyTargetAction` | `1` |  | Tab target friendlies on target action release |  |
-| `GamepadTabHostileTargetAction` | `1` |  | Tab target hostiles on target action release |  |
+| `GamepadSwapFriendlyTargetActions` | `0` |  | Swaps the dpad and face button actions when holding the friendly target modifier. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadSwapHostileTargetActions` | `0` |  | Swaps the dpad and face button actions when holding the hostile target modifier. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadSwapTargetModifiers` | `0` |  | Swaps the friendly and hostile target modifiers. | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadTabFriendlyTargetAction` | `1` |  | Tab target friendlies on target action release | [GamePad](GamePad.md#gamepad-interface-cvars) |
+| `GamepadTabHostileTargetAction` | `1` |  | Tab target hostiles on target action release | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadTankTurnSpeed` | `0` |  | If non-zero, character turns like a tank from GamePad movement | [GamePad](GamePad.md#gamepad-movement-and-camera) |
-| `GamepadTargetingModifierVisualDelay` | `0.350000` |  | The duration that the Targeting Modifier can be held before updating the UI. Releasing within this window will tab target. |  |
+| `GamepadTargetingModifierVisualDelay` | `0.350000` |  | The duration that the Targeting Modifier can be held before updating the UI. Releasing within this window will tab target. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadTouchCursorAccel` | `1.0` |  | Cursor acceleration for touchpad control | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
 | `GamePadTouchCursorEnable` | `1` |  | Enable cursor control with GamePad's touch pad | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
 | `GamePadTouchCursorMoveThreshold` | `0.042` |  | Change before touchpad moves the cursor (larger for easier taps) | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
@@ -126,9 +126,9 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `GamePadTouchTapOnlyClick` | `1` |  | Only use taps for cursor clicks, do not use tap presses | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
 | `GamePadTouchTapRightClick` | `0` |  | Taps for cursor clicks are right clicks instead of left clicks | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
 | `GamePadTurnWithCamera` | `1` |  | Turn character to match when camera facing is changed (1=in-combat, 2=always) | [GamePad](GamePad.md#gamepad-movement-and-camera) |
-| `GamepadUsePartyTargeting` | `1` |  | If enabled, target specific party members with the dpad rather than using directional targeting |  |
+| `GamepadUsePartyTargeting` | `1` |  | If enabled, target specific party members with the dpad rather than using directional targeting | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `GamePadVibrationStrength` | `1` |  | GamePad vibration effect strength | [GamePad](GamePad.md#gamepad-cvars-and-commands) |
-| `InputDeviceInterfaceStyle` | `0` |  | The interface style: 0 keyboard and mouse, 1 gamepad |  |
+| `InputDeviceInterfaceStyle` | `0` |  | The interface style: 0 keyboard and mouse, 1 gamepad | [Input](Input.md#interface-style-inputdeviceinterfacestyle-c_inputinterfacestylegetcurrentstyle) |
 | `lastCharacterGuid` | (empty) |  | Last character selected's guid | [CharacterList](CharacterList.md#savecharacterordertranslationtable--gluexml-only) |
 | `maxFPS` | `120` |  | Set FPS limit. Min 8 | [System](System.md#frame-rate-limits-usemaxfps-maxfps-usemaxfpsbk-maxfpsbk-maxfpsloading) |
 | `maxFPSBk` | `30` |  | Set background FPS limit. Min 8 | [System](System.md#frame-rate-limits-usemaxfps-maxfps-usemaxfpsbk-maxfpsbk-maxfpsloading) |
@@ -151,8 +151,8 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `nameplateStackingTypes` | `\002` |  | Determines which types of nameplates stack to prevent overlapping each other. | [NamePlate](NamePlate.md#nameplatestackingtypes) |
 | `nameplateUseClassColorForFriendlyPlayerUnitNames` | `0` |  | Used to display the class color in friendly player unit nameplate names. | [NamePlate](NamePlate.md#nameplateuseclasscolorforfriendlyplayerunitnames) |
 | `scriptProfile` | `0` |  | Whether or not script profiling is enabled | [Profiling](Profiling.md#scriptprofile) |
-| `ShakeStrengthUI` | `1.000000` |  | Motion sickness control for how much effects can shake in 2D UI |  |
-| `SmartNavigationScrollSpeed` | `5000.000000` |  | How fast areas are scrolled using the right stick. |  |
+| `ShakeStrengthUI` | `1.000000` |  | Motion sickness control for how much effects can shake in 2D UI | [Animation](Animation.md#shakestrengthui) |
+| `SmartNavigationScrollSpeed` | `5000.000000` |  | How fast areas are scrolled using the right stick. | [GamePad](GamePad.md#gamepad-interface-cvars) |
 | `SoftTargetEnemy` | `1` |  | Sets when enemy soft targeting should be enabled. 0=off, 1=gamepad, 2=KBM, 3=always | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
 | `SoftTargetEnemyArc` | `2` |  | 0 = No yaw arc allowance, must be directly in front. 1 = Must be in front yaw arc. 2 = Can be anywhere in tab targeting area. | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
 | `SoftTargetEnemyRange` | `45` |  | Max range to soft target enemies (limited to tab targeting range) | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
@@ -162,7 +162,7 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `SoftTargetFriendRange` | `45` |  | Max range to soft target friends (limited to tab targeting range) | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
 | `SoftTargetIconEnemy` | `0` |  | Show icon for soft enemy target | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
 | `SoftTargetIconFriend` | `0` |  | Show icon for soft friend target | [Targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend) |
-| `SoftTargetIconGameObject` | `0` |  | Show icon for sot interact game objects (interactable objects you cannot normally target) |  |
+| `SoftTargetIconGameObject` | `0` |  | Show icon for sot interact game objects (interactable objects you cannot normally target) | [Targeting](Targeting.md#soft-interact-softinteract--anyinteract) |
 | `SoftTargetIconInteract` | `1` |  | Show icon for soft interact target | [Targeting](Targeting.md#soft-interact-softinteract--anyinteract) |
 | `SoftTargetInteract` | `1` |  | Sets when soft interact should be enabled. 0=off, 1=gamepad, 2=KBM, 3=always | [Targeting](Targeting.md#soft-interact-softinteract--anyinteract) |
 | `SoftTargetInteractArc` | `0` |  | 0 = No yaw arc allowance, must be directly in front. 1 = Must be in front yaw arc. 2 = Can be anywhere in targeting area. | [Targeting](Targeting.md#soft-interact-softinteract--anyinteract) |

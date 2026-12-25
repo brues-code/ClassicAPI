@@ -432,3 +432,13 @@ print(GetMaxAnimFramerate())   -- 60
 
 - The value is for all animations.
 - `0` stops the animations from changing until they finish.
+
+## `ShakeStrengthUI`
+
+This cvar sets how far interface effects shake a frame.
+`ScriptAnimationUtil.ShakeFrame` and `ScriptAnimationUtil.ShakeFrameRandom`
+multiply each shake offset by the value. The default is `1`. At `0` or
+less, the frame does not shake.
+
+The "UI Shake Strength" box under Motion on the Interface page of the
+ClassicAPI options sets the cvar.
