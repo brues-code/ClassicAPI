@@ -26,7 +26,7 @@ PlaySound("igMainMenuOpen")      -- plays, returns nothing
 The id is the only thing added here. For a channel, or to be told when the
 sound ends, use `C_Sound.PlaySound` below.
 
-## `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback])`
+## `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback, overridePriority, volumeOverride])`
 
 Plays a SoundKitID, and takes only a number. Returns
 `willPlay, soundHandle`.
@@ -49,6 +49,8 @@ same weighting it uses for its own sounds.
 | `channel` | The volume slider that applies: `"SFX"`, `"Music"`, `"Ambience"` or `"Master"`. Upper and lower case do not matter. Leave it out, or give another value, for `"SFX"`. `"Master"` uses only the master volume. `"Ambience"` uses the sound volume for a SoundKitID. |
 | `forceNoDuplicates` | Pass `true` to play nothing while the same file is already playing. An entry with several files can still play a second copy if the client picks a different file. |
 | `runFinishCallback` | Pass `true` to get the [`SOUNDKIT_FINISHED`](Events.md#soundkit_finished-event) event when this sound ends. |
+| `overridePriority` | Has no effect. |
+| `volumeOverride` | Scales the sound's volume. `1` leaves it alone, `0` is silent. Leave it out to play at the sound's own volume. |
 
 ## `C_Sound.PlaySoundWithOptions(params)`
 
@@ -123,7 +125,7 @@ local willPlay, handle = PlaySoundFile("Sound\\Interface\\RaidWarning.wav", "Mas
 ```
 
 `channel` takes the same values as in
-[`C_Sound.PlaySound`](#c_soundplaysoundsoundkitid--channel-forcenoduplicates-runfinishcallback).
+[`C_Sound.PlaySound`](#c_soundplaysoundsoundkitid--channel-forcenoduplicates-runfinishcallback-overridepriority-volumeoverride).
 For a file, `"Ambience"` uses the ambience volume.
 
 The client limits how many files can play at the same time. When the limit

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// Player state queries that modern WoW exposes as no-arg globals
+// Player state queries that modern WoW exposes as globals
 // (`IsMounted`, `IsStealthed`, etc.) but vanilla 1.12 doesn't bind
 // to Lua. The underlying data IS in the engine — broadcast in
 // UpdateFields for some, tracked locally for others — we just
@@ -19,6 +19,8 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "lua/Arg.h"
+#include "object/Resolve.h"
 #include "spell/Cancel.h"
 #include "unit/Identity.h"
 
@@ -44,12 +46,19 @@ int PlayerOutdoorState() {
     return fn(player) != 0 ? 1 : 0;
 }
 
-uint32_t PlayerMovementFlags() {
-    auto *player = Unit::Identity::PlayerObject();
-    if (player == nullptr)
-        return 0;
-    return *reinterpret_cast<const uint32_t *>(
-        player + Offsets::OFF_PLAYER_MOVEMENT_FLAGS);
+// The movement flags of the optional unit token at stack[1], the player's when
+// none is given; 0 for a unit that is not in view. False after a bad argument.
+bool MovementFlagsArg(void *L, const char *usage, uint32_t &flags) {
+    uint64_t guid = 0;
+    if (!Game::Lua::Arg::UnitToken(L, 1, usage, guid, true))
+        return false;
+    const void *unit = Game::Lua::Type(L, 1) > Game::Lua::TYPE_NIL
+                           ? ::Object::ByGuid(Offsets::TYPEMASK_UNIT, guid)
+                           : Unit::Identity::PlayerObject();
+    const auto *info =
+        unit != nullptr ? Game::Read<const uint8_t *>(unit, Offsets::OFF_UNIT_MOVEMENT_INFO_PTR) : nullptr;
+    flags = info != nullptr ? Game::Read<uint32_t>(info, Offsets::OFF_MOVEMENT_FLAGS) : 0;
+    return true;
 }
 
 uint32_t MountDisplayID(const uint8_t *desc) {
@@ -108,25 +117,28 @@ int __fastcall Script_IsStealthed(void *L) {
     return 1;
 }
 
-// `IsFalling()` — true iff the player is currently mid-fall or
-// jumping. Reads the local CGPlayer movement-flags word at
-// `+0x9E8` and tests the FALLING / FALLING_FAR bits. Modern
-// `IsFalling` returns true for the entire airtime of a jump — we
-// match by accepting either bit (FALLING during the active jump,
-// FALLING_FAR for sustained falls).
+// `IsFalling([unit])` — true iff the unit is currently mid-fall or
+// jumping. Tests the FALLING / FALLING_FAR bits of its movement
+// flags. Modern `IsFalling` returns true for the entire airtime of
+// a jump — we match by accepting either bit (FALLING during the
+// active jump, FALLING_FAR for sustained falls).
 int __fastcall Script_IsFalling(void *L) {
-    const uint32_t flags = PlayerMovementFlags();
+    uint32_t flags;
+    if (!MovementFlagsArg(L, "Usage: local result = IsFalling([unit])", flags))
+        return 0;
     const uint32_t fallMask = Offsets::MOVEFLAG_FALLING |
                               Offsets::MOVEFLAG_FALLING_FAR;
     Game::Lua::PushBool(L, (flags & fallMask) != 0);
     return 1;
 }
 
-// `IsSwimming()` — true iff the player is currently swimming
+// `IsSwimming([unit])` — true iff the unit is currently swimming
 // (in liquid, with the swim animation/control set). Single-bit
-// check on the SWIMMING flag in the local movement-flags word.
+// check on the SWIMMING flag in its movement flags.
 int __fastcall Script_IsSwimming(void *L) {
-    const uint32_t flags = PlayerMovementFlags();
+    uint32_t flags;
+    if (!MovementFlagsArg(L, "Usage: local result = IsSwimming([unit])", flags))
+        return 0;
     Game::Lua::PushBool(L, (flags & Offsets::MOVEFLAG_SWIMMING) != 0);
     return 1;
 }
@@ -206,10 +218,15 @@ const Game::Doc::Function kDismount{
 const Game::Doc::Function kIsStealthed{
     "Returns whether you are stealthed, for example in Stealth or Prowl.", {}, kResultRets,
     "PlayerGlobals"};
+const Game::Doc::Field kOptionalUnitArgs[] = {
+    Game::Doc::Opt("unit", "UnitToken", nullptr, "You when nil."),
+};
 const Game::Doc::Function kIsFalling{
-    "Returns whether you are jumping or falling.", {}, kResultRets, "UnitGlobals"};
+    "Returns whether a unit is jumping or falling; false for a unit that is not in view.",
+    kOptionalUnitArgs, kResultRets, "UnitGlobals"};
 const Game::Doc::Function kIsSwimming{
-    "Returns whether you are swimming.", {}, kResultRets, "UnitGlobals"};
+    "Returns whether a unit is swimming; false for a unit that is not in view.",
+    kOptionalUnitArgs, kResultRets, "UnitGlobals"};
 const Game::Doc::Function kIsAssistingRitual{
     "Returns whether you are helping with a warlock's summoning ritual by clicking its portal.",
     {}, kResultRets, "PlayerGlobals", true};

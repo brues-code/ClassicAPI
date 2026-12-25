@@ -56,7 +56,10 @@ bool ScrubName(const char *src, std::string *out);
 // directly. Names must already be scrubbed (`ScrubName`).
 uint32_t Create(const char *name, const char *icon);
 bool SaveExisting(uint32_t setID, const char *icon);
-bool Rename(uint32_t setID, const char *newName);
+// Renames the set and, unless `icon` is null or empty, gives it the icon. A
+// name that another set has changes nothing, the icon included (1.60.1's
+// 0x1425C7D10).
+bool Modify(uint32_t setID, const char *newName, const char *icon);
 bool Delete(uint32_t setID);
 
 // Records that 0-based action slot `slot0` holds `setID` (0 = holds no

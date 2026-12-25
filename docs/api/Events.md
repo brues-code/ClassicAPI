@@ -1531,7 +1531,7 @@ C_Sound.PlaySound(8959, nil, nil, true)
 
 | Argument | Meaning |
 |---|---|
-| `arg1` | `soundHandle` — the handle [`C_Sound.PlaySound`](Sound.md#c_soundplaysoundsoundkitid--channel-forcenoduplicates-runfinishcallback) returned for the sound that just ended. |
+| `arg1` | `soundHandle` — the handle [`C_Sound.PlaySound`](Sound.md#c_soundplaysoundsoundkitid--channel-forcenoduplicates-runfinishcallback-overridepriority-volumeoverride) returned for the sound that just ended. |
 
 A sound stopped with [`StopSound`](Sound.md#stopsoundsoundhandle--fadeouttime)
 also sends the event.

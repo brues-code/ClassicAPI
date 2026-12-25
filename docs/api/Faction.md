@@ -271,6 +271,19 @@ C_Reputation.SetFactionInactiveByID(87)
 C_Reputation.IsFactionActiveByID(87)        -- now false
 ```
 
+## `C_Reputation.SetFactionActive(factionSortIndex, setActive)`
+
+Moves the faction at a position in the reputation list out of the "Inactive"
+category, or into it when `setActive` is `false`. Both arguments are
+necessary.
+
+```lua
+C_Reputation.SetFactionActive(5, false)   -- file faction 5 under "Inactive"
+```
+
+The displayed list changes, so the positions of the other factions can change.
+Read them again after the call. A position with no faction does nothing.
+
 ## `C_Reputation.SetFactionInactiveByID(factionID)` / `C_Reputation.SetFactionActiveByID(factionID)`
 
 ClassicAPI extension. Moves a faction into or out of the "Inactive"

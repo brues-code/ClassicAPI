@@ -32,9 +32,9 @@
 //
 //   GetActionCooldown       SpellCooldownInfo (Spell::Cooldown::PushInfo):
 //                           1..120 FUN_ACTION_SLOT_COOLDOWN, ours
-//                           ExtendedState::CooldownFor. isOnGCD for a spell
-//                           (the history's global leg), nil for an item, as
-//                           3.80.2 sets it only when a category decided.
+//                           ExtendedState::CooldownFor. isOnGCD,
+//                           activeCategory and timeUntilEndOfStartRecovery for
+//                           a spell (Spell::Cooldown::SourceOf), nil for an item.
 //   GetActionCooldownDuration(actionID [, ignoreGCD])
 //                           a duration object of that cooldown; zero when it
 //                           is not active, or when ignoreGCD and it is the GCD.
@@ -142,8 +142,8 @@ struct Cooldown {
     uint32_t startMs = 0;
     uint32_t durationMs = 0;
     bool enabled = false;
-    bool hasGCD = false; // a spell decided it, so isOnGCD is reported
-    bool onGCD = false;
+    bool isSpell = false; // else an item's, which has no source to report
+    ::Spell::Cooldown::Source source;
 };
 
 Cooldown SlotCooldown(int slot0) {
@@ -178,8 +178,8 @@ Cooldown SlotCooldown(int slot0) {
         pet = ours.pet;
     }
     if (spellID > 0) {
-        cd.hasGCD = true;
-        cd.onGCD = ::Spell::Cooldown::ReportsGlobalCooldown(spellID, pet, cd.startMs, cd.durationMs);
+        cd.isSpell = true;
+        cd.source = ::Spell::Cooldown::SourceOf(spellID, pet, cd.durationMs);
     }
     return cd;
 }
@@ -193,7 +193,7 @@ int __fastcall Script_GetActionCooldown(void *L) {
         return 0;
     const Cooldown cd = SlotCooldown(slot0);
     ::Spell::Cooldown::PushInfo(L, cd.startMs, cd.durationMs, cd.enabled,
-                                cd.hasGCD ? &cd.onGCD : nullptr);
+                                cd.isSpell ? &cd.source : nullptr);
     return 1;
 }
 
@@ -209,7 +209,7 @@ int __fastcall Script_GetActionCooldownDuration(void *L) {
     const bool ignoreGCD = Game::Lua::ToBoolean(L, 2) != 0;
     const Cooldown cd = SlotCooldown(slot0);
     const bool active = cd.enabled && cd.startMs != 0 && cd.durationMs != 0;
-    if (!active || (ignoreGCD && cd.hasGCD && cd.onGCD))
+    if (!active || (ignoreGCD && cd.source.global))
         Duration::Object::PushFromStart(L, 0, 0);
     else
         Duration::Object::PushFromStart(L, cd.startMs, cd.durationMs);

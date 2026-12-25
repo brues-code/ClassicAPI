@@ -186,11 +186,15 @@ equipped items. Same ignored-slot handling as `CreateEquipmentSet`.
 If `icon` is provided it replaces the set's previous icon; otherwise
 the icon is left unchanged.
 
-## `C_EquipmentSet.ModifyEquipmentSet(setID, newName)`
+## `C_EquipmentSet.ModifyEquipmentSet(setID, newName [, newIcon])`
 
-Renames an existing set. Fails silently if the new name is empty,
-already in use by a different set, or the setID doesn't exist. The new
-name follows the same rules as in `CreateEquipmentSet`.
+Gives a set a new name and a new icon. `newIcon` is a texture name, as in
+`CreateEquipmentSet`. Without it, the set keeps its icon. To change only the
+icon, pass the name that the set has.
+
+When a different set has the name, or no set has the ID, the function changes
+nothing, and the icon stays the same too. The new name follows the same rules
+as in `CreateEquipmentSet`. An empty name raises an error.
 
 ## `C_EquipmentSet.DeleteEquipmentSet(setID)`
 

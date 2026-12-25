@@ -14,6 +14,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "dbc/Lookup.h"
+#include "lua/Arg.h"
 #include "unit/Identity.h"
 
 #include <cstdint>
@@ -602,6 +603,25 @@ static int __fastcall Script_C_Reputation_SetFactionActiveByID(void *L) {
         L, 0, "Usage: C_Reputation.SetFactionActiveByID(factionID)");
 }
 
+// `C_Reputation.SetFactionActive(factionSortIndex, setActive)` — both ways in
+// one function, unlike the stock global of the name, which reads the index
+// alone and always makes the faction active (0x004D6A40 `xor dl, dl`). The same
+// chain as the stock pair: resolve the index, then the engine's setter.
+static int __fastcall Script_C_Reputation_SetFactionActive(void *L) {
+    constexpr const char *kUsage = "Usage: C_Reputation.SetFactionActive(factionSortIndex, setActive)";
+    uint32_t index;
+    bool active = false;
+    if (!Game::Lua::Arg::Index(L, 1, kUsage, index) || !Game::Lua::Arg::Bool(L, 2, kUsage, active))
+        return 0;
+    const int factionID = Resolver()(static_cast<int>(index));
+    if (factionID == 0)
+        return 0;
+    using SetInactive_t = void(__fastcall *)(int factionID, int newState);
+    reinterpret_cast<SetInactive_t>(static_cast<uintptr_t>(Offsets::FUN_FACTION_SET_INACTIVE))(
+        factionID, active ? 0 : 1);
+    return 0;
+}
+
 // `C_Reputation.SetSelectedFactionByID(factionID)` — ClassicAPI
 // extension. Selects a faction in the reputation pane by ID rather
 // than by displayed-list position, the same convenience
@@ -785,10 +805,14 @@ const Game::Doc::Function kSetFactionActiveByID{
 const Game::Doc::Function kSetFactionInactive{
     "Moves the faction at a position in the reputation list under the Inactive header.",
     kSortIndexArgs, {}};
+const Game::Doc::Field kSetFactionActiveArgs[] = {
+    Game::Doc::Req("factionSortIndex", "luaIndex", "A position in the reputation list."),
+    Game::Doc::Req("setActive", "bool", "False moves the faction under the Inactive header."),
+};
 const Game::Doc::Function kSetFactionActive{
     "Moves the faction at a position in the reputation list out from under the Inactive "
-    "header.",
-    kSortIndexArgs, {}};
+    "header, or under it.",
+    kSetFactionActiveArgs, {}};
 
 const Game::Doc::Function kToggleFactionAtWar{
     "Toggles whether the player is at war with the faction at a position in the reputation "
@@ -866,11 +890,8 @@ static void RegisterLuaFunctions() {
         reinterpret_cast<Game::Lua::CFunction>(
             static_cast<uintptr_t>(Offsets::FUN_SCRIPT_SET_FACTION_INACTIVE)),
         &kSetFactionInactive);
-    Game::Lua::RegisterTableFunction(
-        "C_Reputation", "SetFactionActive",
-        reinterpret_cast<Game::Lua::CFunction>(
-            static_cast<uintptr_t>(Offsets::FUN_SCRIPT_SET_FACTION_ACTIVE)),
-        &kSetFactionActive);
+    Game::Lua::RegisterTableFunction("C_Reputation", "SetFactionActive",
+                                     &Script_C_Reputation_SetFactionActive, &kSetFactionActive);
     Game::Lua::RegisterTableFunction(
         "C_Reputation", "ToggleFactionAtWar",
         reinterpret_cast<Game::Lua::CFunction>(

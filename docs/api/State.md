@@ -41,10 +41,11 @@ if IsStealthed() then
 end
 ```
 
-## `IsFalling()`
+## `IsFalling([unit])`
 
-Returns `true` if the player is currently mid-jump or falling,
-`false` otherwise. Local-player only.
+Returns `true` if the unit is in the air from a jump or a fall. Without
+`unit`, the function uses you. Returns `false` for a unit that is not in
+view.
 
 ```lua
 if not IsFalling() then
@@ -52,12 +53,10 @@ if not IsFalling() then
 end
 ```
 
-## `IsSwimming()`
+## `IsSwimming([unit])`
 
-Returns `true` if the player is currently swimming (in liquid, with
-the swim animation/movement set), `false` otherwise.
-
-Local-player only.
+Returns `true` if the unit swims. Without `unit`, the function uses you.
+Returns `false` for a unit that is not in view.
 
 ```lua
 if IsSwimming() then

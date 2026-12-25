@@ -39,10 +39,12 @@
 #include "item/Location.h"
 #include "item/Record.h"
 #include "object/Resolve.h"
+#include "player/CanUseItem.h"
 #include "unit/Identity.h"
 #include "tick/WorldTick.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 namespace Merchant::Frame {
@@ -189,7 +191,26 @@ int __fastcall Script_GetItemInfo(void *L) {
     const int32_t numAvailable = *reinterpret_cast<const int32_t *>(
         entry + Offsets::OFF_MERCHANT_NUM_AVAILABLE);
 
+    // The name, icon and usability as Script_GetMerchantItemInfo (0x004FB150)
+    // gives them: the icon comes with the list, the name with the item record,
+    // and an item counts as usable until its record says otherwise.
+    using ItemRecord_t = const uint8_t *(__fastcall *)(uint32_t itemID);
+    const uint8_t *record = reinterpret_cast<ItemRecord_t>(Offsets::FUN_MERCHANT_ITEM_RECORD)(itemID);
+    const uint8_t *player = Unit::Identity::PlayerObject();
+    using InventoryIcon_t = const char *(__fastcall *)(uint32_t displayID);
+    char texture[260];
+    std::snprintf(texture, sizeof texture, "Interface\\Icons\\%s",
+                  reinterpret_cast<InventoryIcon_t>(Offsets::FUN_ITEM_DISPLAY_INVENTORY_ICON)(
+                      Game::Read<uint32_t>(entry, Offsets::OFF_MERCHANT_DISPLAY_ID)));
+
     Game::Lua::NewTable(L);
+    if (record != nullptr)
+        Game::Lua::SetFieldString(L, "name", Game::Read<const char *>(record, Offsets::OFF_ITEMSTATS_NAME));
+    Game::Lua::SetFieldString(L, "texture", texture);
+    Game::Lua::SetFieldBool(L, "isUsable",
+                            record == nullptr || player == nullptr || Player::CanUseItem::Check(player, record));
+    Game::Lua::SetFieldBool(L, "isQuestStartItem",
+                            record != nullptr && Game::Read<uint32_t>(record, Offsets::OFF_ITEMSTATS_START_QUEST) != 0);
     Game::Lua::SetFieldNumber(L, "itemID", static_cast<double>(itemID));
     Game::Lua::SetFieldNumber(L, "price", static_cast<double>(price));
     Game::Lua::SetFieldNumber(L, "stackCount", static_cast<double>(stackCount));
@@ -358,6 +379,13 @@ const Game::Doc::Function kGetBuybackItemID{
     kGetBuybackItemIDRets};
 
 const Game::Doc::Field kMerchantItemInfoFields[] = {
+    Game::Doc::Opt("name", "string", nullptr,
+                   "Nil until the client has the item's data; MERCHANT_UPDATE fires when it arrives."),
+    Game::Doc::Req("texture", "string", "Icon texture path; give it to texture:SetTexture."),
+    Game::Doc::Req("isUsable", "bool",
+                   "False when you do not meet the item's requirements; true until the client has "
+                   "the item's data."),
+    Game::Doc::Req("isQuestStartItem", "bool", "True when the item begins a quest."),
     Game::Doc::Req("itemID", "number"),
     Game::Doc::Req("price", "number", "In copper, for one purchase of stackCount items."),
     Game::Doc::Req("stackCount", "number", "The number of items that one purchase gives."),

@@ -250,7 +250,7 @@ Returns a map's details table, or `nil` for an id that names no map:
 |---|---|
 | `mapID` | the id you passed |
 | `name` | localized map name |
-| `mapType` | `Enum.UIMapType`: `1` world, `2` continent, `3` zone, `4` dungeon |
+| `mapType` | [`Enum.UIMapType`](Globals.md#enumuimaptype): `1` world, `2` continent, `3` zone, `4` dungeon |
 | `parentMapID` | the map one level up. `0` for the world map and for dungeon maps |
 | `flags` | always `0` |
 
@@ -283,12 +283,17 @@ Read the ids from `GetMapChildrenInfo`, `GetFallbackWorldMapID`, or
 The world map names the whole world but carries no coordinate rect, so the
 coordinate functions return `nil` for it.
 
-## `C_Map.GetMapChildrenInfo(uiMapID)`
+## `C_Map.GetMapChildrenInfo(uiMapID [, mapType, allDescendants])`
 
 Returns an array of [`C_Map.GetMapInfo`](#c_mapgetmapinfouimapid) tables for
-the maps one level below `uiMapID` — the continents of the world map, or the
-zones of a continent. A zone has no children, so it gives an empty table.
-Always returns a table.
+the maps below `uiMapID`: the continents of the world map, or the zones of a
+continent. A zone has no children, so it gives an empty table. Always returns
+a table.
+
+| Argument | Meaning |
+|---|---|
+| `mapType` | An [`Enum.UIMapType`](Globals.md#enumuimaptype) value. The array then holds only maps of this type. |
+| `allDescendants` | Pass `true` to get every level below `uiMapID`. Without it, the array holds only the next level. |
 
 ```lua
 local continents = C_Map.GetMapChildrenInfo(C_Map.GetFallbackWorldMapID())
@@ -296,7 +301,13 @@ local continents = C_Map.GetMapChildrenInfo(C_Map.GetFallbackWorldMapID())
 
 local zones = C_Map.GetMapChildrenInfo(-13)
 -- 35 entries: Durotar (14), Mulgore (215), ...
+
+-- the zones of all continents
+local allZones = C_Map.GetMapChildrenInfo(C_Map.GetFallbackWorldMapID(), Enum.UIMapType.Zone, true)
 ```
+
+With `allDescendants`, the zones of a continent come directly after the
+continent.
 
 The zone list covers every map a continent has a world map for, city maps
 included.

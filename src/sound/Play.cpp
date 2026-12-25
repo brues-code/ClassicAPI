@@ -11,8 +11,8 @@
 // You should have received a copy of the GNU General Public License along with
 // ClassicAPI. If not, see <https://www.gnu.org/licenses/>.
 
-// `C_Sound.PlaySound(soundKitID [, channel [, forceNoDuplicates
-// [, runFinishCallback]]])`, `C_Sound.PlaySoundWithOptions`,
+// `C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates,
+// runFinishCallback, overridePriority, volumeOverride])`, `C_Sound.PlaySoundWithOptions`,
 // `C_Sound.IsPlaying`, `C_Sound.GetSoundScaledVolume`, `StopSound`, the
 // `SOUNDKIT_FINISHED` event, the global `PlaySound` widened to take a
 // SoundKitID as well as the row name it has always taken, and
@@ -264,19 +264,30 @@ int PushResult(void *L, void *sound) {
     return 2;
 }
 
-// C_Sound.PlaySound(soundKitID [, channel [, forceNoDuplicates
-//                   [, runFinishCallback]]]) -> willPlay, soundHandle
+// The volume option: scales the sound's own volume, so 1.0 is unchanged and 0
+// is silent. Below 0 (what a missing one reads as) leaves it alone.
+void SetVolume(PlayOptions &opts, double volume) {
+    if (volume >= 0.0)
+        opts.volumeScale = static_cast<float>(volume);
+}
+
+// C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, runFinishCallback,
+//                   overridePriority, volumeOverride]) -> willPlay, soundHandle
+//
+// `overridePriority` is taken and ignored: nothing here ranks sounds.
 int __fastcall Script_C_Sound_PlaySound(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_NUMBER) {
         Game::Lua::Error(L,
-            "Usage: C_Sound.PlaySound(soundKitID [, channel [, forceNoDuplicates "
-            "[, runFinishCallback]]])");
+            "Usage: C_Sound.PlaySound(soundKitID [, channel, forceNoDuplicates, "
+            "runFinishCallback, overridePriority, volumeOverride])");
         return 0;
     }
     PlayOptions opts;
     opts.channel = ChannelArg(L, 2);
     opts.noDuplicates = Game::Lua::ToBoolean(L, 3) != 0;
     opts.runFinishCallback = Game::Lua::ToBoolean(L, 4) != 0;
+    if (Game::Lua::Type(L, 6) == Game::Lua::TYPE_NUMBER)
+        SetVolume(opts, Game::Lua::ToNumber(L, 6));
     return PushResult(L, PlayKit(static_cast<int>(Game::Lua::ToNumber(L, 1)), opts));
 }
 
@@ -327,8 +338,7 @@ bool FieldBool(void *L, int idx, const char *name) {
 // The table form of PlaySound. Honors `soundKitID`, `forceNoDuplicates`,
 // `runFinishCallback` and `volumeOverride`; accepts and ignores
 // `uiSoundSubType` and `overridePriority`, which have nothing behind them
-// here. `volumeOverride` scales the sound's own volume, so 1.0 is
-// unchanged and 0 is silent.
+// here.
 int __fastcall Script_PlaySoundWithOptions(void *L) {
     if (Game::Lua::Type(L, 1) != Game::Lua::TYPE_TABLE) {
         Game::Lua::Error(L, "Usage: C_Sound.PlaySoundWithOptions(params)");
@@ -338,9 +348,7 @@ int __fastcall Script_PlaySoundWithOptions(void *L) {
     PlayOptions opts;
     opts.noDuplicates = FieldBool(L, 1, "forceNoDuplicates");
     opts.runFinishCallback = FieldBool(L, 1, "runFinishCallback");
-    const double volume = FieldNumber(L, 1, "volumeOverride", -1.0);
-    if (volume >= 0.0)
-        opts.volumeScale = static_cast<float>(volume);
+    SetVolume(opts, FieldNumber(L, 1, "volumeOverride", -1.0));
     return PushResult(L, PlayKit(soundKitID, opts));
 }
 

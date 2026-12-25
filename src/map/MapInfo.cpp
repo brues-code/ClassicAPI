@@ -14,7 +14,8 @@
 // `C_Map` map hierarchy — the tree the coordinate layer hangs off:
 //
 //   GetMapInfo(uiMapID)               -> UiMapDetails table
-//   GetMapChildrenInfo(uiMapID)       -> array of UiMapDetails
+//   GetMapChildrenInfo(uiMapID [, mapType, allDescendants])
+//                                     -> array of UiMapDetails
 //   GetMapInfoAtPosition(uiMapID,x,y) -> UiMapDetails at a point
 //   GetFallbackWorldMapID()           -> the world map's uiMapID
 //
@@ -48,6 +49,7 @@
 #include "Offsets.h"
 #include "dbc/Lookup.h"
 #include "dbc/Names.h"
+#include "lua/Arg.h"
 #include "map/Area.h"
 #include "map/Instance.h"
 #include "storm/File.h"
@@ -59,11 +61,21 @@ namespace Map::MapInfo {
 
 namespace {
 
-// Enum.UIMapType values we can produce.
+// Enum.UIMapType. 1.12 has no maps of the types 0, 5 and 6.
 constexpr int kMapTypeWorld = 1;
 constexpr int kMapTypeContinent = 2;
 constexpr int kMapTypeZone = 3;
 constexpr int kMapTypeDungeon = 4;
+constexpr int kMapTypeOrphan = 6;
+const Game::Lua::EnumIntegerEntry kUIMapTypeEntries[] = {
+    {"Cosmic", 0},
+    {"World", kMapTypeWorld},
+    {"Continent", kMapTypeContinent},
+    {"Zone", kMapTypeZone},
+    {"Dungeon", kMapTypeDungeon},
+    {"Micro", 5},
+    {"Orphan", kMapTypeOrphan},
+};
 
 const uint8_t *MapRecord(int mapID) {
     return DBC::Record(Offsets::VAR_MAP_RECORDS, Offsets::VAR_MAP_COUNT, static_cast<uint32_t>(mapID));
@@ -104,30 +116,31 @@ bool IsStrayRow(int row, int mapID) {
     return Map::Instance::Type(mapID) == 0 && Map::Area::ContinentRowForMapID(mapID) != row;
 }
 
-// Builds the UiMapDetails table for `uiMapID` and leaves it on the stack top.
-// Returns false (pushing nothing) when the id names no map.
-bool PushMapInfo(void *L, int uiMapID) {
+struct Details {
     const char *name = nullptr;
     int mapType = kMapTypeZone;
     int parentMapID = 0;
+};
 
+// The details of `uiMapID`, or false when the id names no map.
+bool ReadDetails(int uiMapID, Details &out) {
     const int row = Map::Area::RowForUiMapID(uiMapID);
     if (uiMapID == Map::Area::kWorldUiMapID) {
         // The whole-world map: no row, no parent.
-        name = kWorldMapDir;
-        mapType = kMapTypeWorld;
+        out.name = kWorldMapDir;
+        out.mapType = kMapTypeWorld;
     } else if (row <= 0) {
         return false;
     } else if (uiMapID > 0) {
         // A zone: AreaTable name, parented to its continent.
-        name = DBC::AreaName(static_cast<uint32_t>(uiMapID),
-                             /*resolveToParent=*/false);
-        mapType = kMapTypeZone;
+        out.name = DBC::AreaName(static_cast<uint32_t>(uiMapID),
+                                 /*resolveToParent=*/false);
+        out.mapType = kMapTypeZone;
         int continentID = 0;
         if (Map::Area::RowRect(row, nullptr, &continentID)) {
             const int contRow = Map::Area::ContinentRowForMapID(continentID);
             if (contRow > 0)
-                parentMapID = -contRow;
+                out.parentMapID = -contRow;
         }
     } else {
         // A continent or instance map: Map.dbc supplies the display name and
@@ -137,23 +150,35 @@ bool PushMapInfo(void *L, int uiMapID) {
         if (IsStrayRow(row, mapID))
             return false;
         const int instanceType = Map::Instance::Type(mapID);
-        name = MapName(mapID);
-        if (name == nullptr)
-            name = RowName(row); // custom map with no Map.dbc row
+        out.name = MapName(mapID);
+        if (out.name == nullptr)
+            out.name = RowName(row); // custom map with no Map.dbc row
         if (instanceType == 0) {
-            mapType = kMapTypeContinent;
-            parentMapID = Map::Area::kWorldUiMapID;
+            out.mapType = kMapTypeContinent;
+            out.parentMapID = Map::Area::kWorldUiMapID;
         } else {
-            mapType = kMapTypeDungeon;
+            out.mapType = kMapTypeDungeon;
         }
     }
+    return true;
+}
 
+void PushDetails(void *L, int uiMapID, const Details &details) {
     Game::Lua::NewTable(L);
     Game::Lua::SetFieldNumber(L, "mapID", static_cast<double>(uiMapID));
-    Game::Lua::SetFieldString(L, "name", name);
-    Game::Lua::SetFieldNumber(L, "mapType", static_cast<double>(mapType));
-    Game::Lua::SetFieldNumber(L, "parentMapID", static_cast<double>(parentMapID));
+    Game::Lua::SetFieldString(L, "name", details.name);
+    Game::Lua::SetFieldNumber(L, "mapType", static_cast<double>(details.mapType));
+    Game::Lua::SetFieldNumber(L, "parentMapID", static_cast<double>(details.parentMapID));
     Game::Lua::SetFieldNumber(L, "flags", 0.0);
+}
+
+// Builds the UiMapDetails table for `uiMapID` and leaves it on the stack top.
+// Returns false (pushing nothing) when the id names no map.
+bool PushMapInfo(void *L, int uiMapID) {
+    Details details;
+    if (!ReadDetails(uiMapID, details))
+        return false;
+    PushDetails(L, uiMapID, details);
     return true;
 }
 
@@ -167,28 +192,31 @@ int __fastcall Script_GetMapInfo(void *L) {
     return 1;
 }
 
-// `C_Map.GetMapChildrenInfo(uiMapID)` — the maps one level below `uiMapID`:
-// the continents of the world map, or the zones of a continent / instance map.
-// Always returns a table (empty for a zone, which has no children).
-int __fastcall Script_GetMapChildrenInfo(void *L) {
-    const bool ok = Game::Lua::IsNumber(L, 1);
-    const int uiMapID = ok ? static_cast<int>(Game::Lua::ToNumber(L, 1)) : 0;
-    const int row = ok ? Map::Area::RowForUiMapID(uiMapID) : -1;
+// What GetMapChildrenInfo gathers into the table on the stack top.
+struct ChildQuery {
+    bool anyType = true;
+    int mapType = 0;
+    bool allDescendants = false;
+    int count = 0;
+};
+
+// Appends the maps one level below `uiMapID`: the continents of the world map,
+// or the zones of a continent / instance map; a zone has none. 1.60.1's walk
+// (0x1426BB3F0): each child that has the asked type, then what is below it,
+// whether or not the child itself was of that type.
+void AppendChildren(void *L, int uiMapID, ChildQuery &query) {
+    const int row = Map::Area::RowForUiMapID(uiMapID);
 
     // A zone (positive id) has no children; anything else enumerates below.
-    const bool wantContinents = ok && uiMapID == Map::Area::kWorldUiMapID;
+    const bool wantContinents = uiMapID == Map::Area::kWorldUiMapID;
     int parentMapDbcID = 0;
     const bool wantZones = (row > 0) && uiMapID < 0 &&
                            Map::Area::RowRect(row, nullptr, &parentMapDbcID) &&
                            !IsStrayRow(row, parentMapDbcID);
-
-    Game::Lua::SetTop(L, 0);
-    Game::Lua::NewTable(L);
     if (!wantContinents && !wantZones)
-        return 1;
+        return;
 
     const int count = Game::Read<int>(Offsets::VAR_WORLDMAP_AREA_COUNT);
-    int outIdx = 0;
     for (int id = 1; id <= count; ++id) {
         const uint8_t *rec = DBC::Record(Offsets::VAR_WORLDMAP_AREA_RECORDS,
                                          Offsets::VAR_WORLDMAP_AREA_COUNT,
@@ -213,15 +241,36 @@ int __fastcall Script_GetMapChildrenInfo(void *L) {
             childID = areaID;
         }
 
-        outIdx += 1;
-        Game::Lua::PushNumber(L, static_cast<double>(outIdx));
-        if (!PushMapInfo(L, childID)) {
-            Game::Lua::SetTop(L, -2); // drop the index; nothing to store
-            outIdx -= 1;
-            continue;
+        Details details;
+        if (ReadDetails(childID, details) && (query.anyType || details.mapType == query.mapType)) {
+            Game::Lua::PushNumber(L, static_cast<double>(++query.count));
+            PushDetails(L, childID, details);
+            Game::Lua::SetTable(L, -3);
         }
-        Game::Lua::SetTable(L, -3);
+        if (query.allDescendants)
+            AppendChildren(L, childID, query);
     }
+}
+
+// `C_Map.GetMapChildrenInfo(uiMapID [, mapType, allDescendants])` — the maps
+// below `uiMapID`, one level or all, of one type or any. Always returns a table.
+int __fastcall Script_GetMapChildrenInfo(void *L) {
+    constexpr const char *kUsage =
+        "Usage: local info = C_Map.GetMapChildrenInfo(uiMapID [, mapType, allDescendants])";
+    const bool ok = Game::Lua::IsNumber(L, 1);
+    const int uiMapID = ok ? static_cast<int>(Game::Lua::ToNumber(L, 1)) : 0;
+    ChildQuery query;
+    query.anyType = Game::Lua::Type(L, 2) <= Game::Lua::TYPE_NIL;
+    uint32_t mapType = 0;
+    if (!Game::Lua::Arg::Enum(L, 2, kUsage, kMapTypeOrphan, mapType, true) ||
+        !Game::Lua::Arg::Bool(L, 3, kUsage, query.allDescendants, true))
+        return 0;
+    query.mapType = static_cast<int>(mapType);
+
+    Game::Lua::SetTop(L, 0);
+    Game::Lua::NewTable(L);
+    if (ok)
+        AppendChildren(L, uiMapID, query);
     return 1;
 }
 
@@ -415,12 +464,16 @@ const Game::Doc::Field kMapInfoRets[] = {
 const Game::Doc::Function kGetMapInfo{"Returns the details of a map.", kUiMapIDArgs,
                                       kMapInfoRets};
 
+const Game::Doc::Field kMapChildrenInfoArgs[] = {
+    Game::Doc::Req("uiMapID", "number"),
+    Game::Doc::Opt("mapType", "UIMapType", nullptr, "Only maps of this type; any type when nil."),
+    Game::Doc::Opt("allDescendants", "bool", nullptr, "True for every level below the map, not only the next."),
+};
 const Game::Doc::Field kMapChildrenInfoRets[] = {
     Game::Doc::Req("info", "table", "An array of UiMapDetails; empty for a zone."),
 };
 const Game::Doc::Function kGetMapChildrenInfo{
-    "Returns the details of the maps one level below a map.", kUiMapIDArgs,
-    kMapChildrenInfoRets};
+    "Returns the details of the maps below a map.", kMapChildrenInfoArgs, kMapChildrenInfoRets};
 
 const Game::Doc::Field kMapInfoAtPositionArgs[] = {
     Game::Doc::Req("uiMapID", "number"),
@@ -469,6 +522,7 @@ const Game::Doc::Function kGetMapArtLayers{"Returns the art layers of a map.", k
                                            kMapArtLayersRets};
 
 void RegisterLuaFunctions() {
+    Game::Lua::RegisterIntegerEnum("Enum", "UIMapType", kUIMapTypeEntries, "Map");
     Game::Lua::RegisterTableFunction("C_Map", "GetMapInfo", &Script_GetMapInfo, &kGetMapInfo);
     Game::Lua::RegisterTableFunction("C_Map", "GetMapChildrenInfo",
                                      &Script_GetMapChildrenInfo, &kGetMapChildrenInfo);

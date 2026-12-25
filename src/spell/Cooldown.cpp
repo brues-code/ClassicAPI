@@ -26,7 +26,9 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "dbc/Lookup.h"
 #include "storm/List.h"
+#include "time/Clock.h"
 
 #include <cstdint>
 
@@ -58,8 +60,8 @@ int __fastcall Script_C_Spell_GetSpellCooldown(void *L) {
     // `buf` (arg 2, a ClassicAPI extension): action bars call this per button
     // per cooldown update.
     const bool refill = Game::Lua::PushOutTable(L, 2);
-    const bool onGCD = ReportsGlobalCooldown(spellID, pet, startMs, durationMs);
-    FillInfo(L, refill, startMs, durationMs, enabled, &onGCD);
+    const Source source = SourceOf(spellID, pet, durationMs);
+    FillInfo(L, refill, startMs, durationMs, enabled, &source);
     return 1;
 }
 
@@ -73,6 +75,11 @@ const Game::Doc::Field kSpellCooldownInfoFields[] = {
     Game::Doc::Req("isActive", "bool",
                    "True while the cooldown is enabled and has a start time and a duration."),
     Game::Doc::Req("modRate", "number", "Always 1."),
+    Game::Doc::Opt("activeCategory", "number", nullptr,
+                   "The spell category the cooldown comes from; nil for the spell's own cooldown, "
+                   "for an item, and when none runs."),
+    Game::Doc::Opt("timeUntilEndOfStartRecovery", "number", nullptr,
+                   "Seconds until the cooldown ends; nil for an item and when none runs."),
     Game::Doc::Opt("isOnGCD", "bool", nullptr,
                    "True when the reported cooldown is the global cooldown; nil for an item."),
 };
@@ -96,35 +103,64 @@ const Game::Doc::Function kGetSpellCooldown{
 
 } // namespace
 
-// Whether the engine's reported cooldown came from the history's global leg:
-// the reader keeps the latest-ending leg, and only a global leg pairs a
-// record's `+0x10` start with its GCD time, so a live global leg carrying
-// exactly the reported start and duration is the one it kept. The match mirrors
-// the leg's own test (category equal, including 0; GCD time nonzero).
-bool ReportsGlobalCooldown(int spellID, bool pet, uint32_t startMs,
-                           uint32_t durationMs) {
-    if (durationMs == 0)
-        return false;
-    const auto *spellRec = Spell::Lookup::RecordForID(spellID);
-    if (spellRec == nullptr)
-        return false;
-    const uint32_t category = Game::Read<uint32_t>(
-        spellRec, Offsets::OFF_SPELL_RECORD_START_RECOVERY_CATEGORY);
-    const uintptr_t list = Offsets::VAR_SPELL_HISTORY +
-                           (pet ? Offsets::SPELL_HISTORY_STRIDE : 0);
-    for (uintptr_t rec = Game::Read<uintptr_t>(list + Offsets::OFF_SPELL_HISTORY_HEAD);
-         Storm::IsNode(rec);
+// Whether a history record's category cooldown covers every spell.
+static bool CoversAll(uint32_t category) {
+    const uint8_t *rec =
+        DBC::Record(Offsets::VAR_SPELL_CATEGORY_RECORDS, Offsets::VAR_SPELL_CATEGORY_COUNT, category);
+    return rec != nullptr &&
+           (Game::Read<uint32_t>(rec, Offsets::OFF_SPELL_CATEGORY_FLAGS) & Offsets::SPELL_CATEGORY_FLAG_COVERS_ALL) != 0;
+}
+
+// The walk of SpellHistory::GetCooldown (0x006E13E0), test for test, which
+// reports the times of the one that ends last (the later one of a tie) but not
+// which it was. 1.60.1's reader is the same walk with an out for the category;
+// it keeps the category of an earlier leg when the spell's own cooldown then
+// ends later, which its own documentation contradicts. Ours clears it.
+Source SourceOf(int spellID, bool pet, uint32_t durationMs) {
+    Source source;
+    const auto *spell = Spell::Lookup::RecordForID(spellID);
+    if (durationMs == 0 || spell == nullptr)
+        return source;
+    const auto category = Game::Read<uint32_t>(spell, Offsets::OFF_SPELL_RECORD_CATEGORY);
+    const auto gcdCategory = Game::Read<uint32_t>(spell, Offsets::OFF_SPELL_RECORD_START_RECOVERY_CATEGORY);
+    const uint32_t now = Time::Clock::NowMs();
+    uint32_t end = now;
+    const auto weigh = [&](uint32_t legEnd, uint32_t legCategory, bool global) {
+        if (static_cast<int32_t>(legEnd - end) < 0)
+            return;
+        end = legEnd;
+        source.category = legCategory;
+        source.global = global;
+    };
+    const uintptr_t list = Offsets::VAR_SPELL_HISTORY + (pet ? Offsets::SPELL_HISTORY_STRIDE : 0);
+    for (auto rec = Game::Read<uintptr_t>(list + Offsets::OFF_SPELL_HISTORY_HEAD); Storm::IsNode(rec);
          rec = Game::Read<uintptr_t>(rec + Offsets::OFF_SPELL_HISTORY_RECORD_NEXT)) {
-        if (Game::Read<uint32_t>(rec + Offsets::OFF_SPELL_HISTORY_RECORD_GCD_CATEGORY) == category &&
-            Game::Read<uint32_t>(rec + Offsets::OFF_SPELL_HISTORY_RECORD_GCD_TIME) == durationMs &&
-            Game::Read<uint32_t>(rec + Offsets::OFF_SPELL_HISTORY_RECORD_START) == startMs)
-            return true;
+        const auto field = [rec](uintptr_t offset) { return Game::Read<uint32_t>(rec + offset); };
+        const uint32_t start = field(Offsets::OFF_SPELL_HISTORY_RECORD_START);
+        // On hold until an event starts it: until then it runs from now.
+        const bool onHold = Game::Read<uint8_t>(rec + Offsets::OFF_SPELL_HISTORY_RECORD_ON_HOLD) != 0;
+
+        const uint32_t own = field(Offsets::OFF_SPELL_HISTORY_RECORD_TIME);
+        if (field(Offsets::OFF_SPELL_HISTORY_RECORD_SPELL) == static_cast<uint32_t>(spellID) &&
+            field(Offsets::OFF_SPELL_HISTORY_RECORD_ITEM) == 0 && (own != 0 || onHold))
+            weigh(own + (onHold ? now + 1 : start), 0, false);
+
+        const uint32_t recCategory = field(Offsets::OFF_SPELL_HISTORY_RECORD_CATEGORY);
+        const uint32_t categoryTime = field(Offsets::OFF_SPELL_HISTORY_RECORD_CATEGORY_TIME);
+        if (categoryTime != 0 && ((recCategory != 0 && recCategory == category) || CoversAll(recCategory)))
+            weigh(categoryTime + (onHold ? now : field(Offsets::OFF_SPELL_HISTORY_RECORD_CATEGORY_START)), category,
+                  false);
+
+        const uint32_t globalTime = field(Offsets::OFF_SPELL_HISTORY_RECORD_GCD_TIME);
+        if (globalTime != 0 && field(Offsets::OFF_SPELL_HISTORY_RECORD_GCD_CATEGORY) == gcdCategory)
+            weigh(start + globalTime, gcdCategory, true);
     }
-    return false;
+    source.remainingMs = end - now;
+    return source;
 }
 
 void FillInfo(void *L, bool refill, uint32_t startMs, uint32_t durationMs, bool enabled,
-              const bool *isOnGCD) {
+              const Source *source) {
     // Engine returns ms with the same epoch as `GetTime()` — multiply
     // by 0.001 to match modern's seconds-from-`GetTime` shape, same
     // conversion `Script_GetSpellCooldown` does at the Lua boundary.
@@ -135,15 +171,23 @@ void FillInfo(void *L, bool refill, uint32_t startMs, uint32_t durationMs, bool 
     // Vanilla has no haste-on-cooldown mechanic. Hard-code 1.0 so
     // modern code that divides remaining-time by `modRate` works.
     Game::Lua::SetFieldNumber(L, "modRate", 1.0);
-    if (isOnGCD != nullptr)
-        Game::Lua::SetFieldBool(L, "isOnGCD", *isOnGCD);
+    if (source != nullptr)
+        Game::Lua::SetFieldBool(L, "isOnGCD", source->global);
     else if (refill)
         Game::Lua::SetFieldNil(L, "isOnGCD");
+    if (source != nullptr && source->category != 0)
+        Game::Lua::SetFieldNumber(L, "activeCategory", static_cast<double>(source->category));
+    else if (refill)
+        Game::Lua::SetFieldNil(L, "activeCategory");
+    if (source != nullptr && source->remainingMs != 0)
+        Game::Lua::SetFieldNumber(L, "timeUntilEndOfStartRecovery", static_cast<double>(source->remainingMs) * 0.001);
+    else if (refill)
+        Game::Lua::SetFieldNil(L, "timeUntilEndOfStartRecovery");
 }
 
-void PushInfo(void *L, uint32_t startMs, uint32_t durationMs, bool enabled, const bool *isOnGCD) {
+void PushInfo(void *L, uint32_t startMs, uint32_t durationMs, bool enabled, const Source *source) {
     Game::Lua::NewTable(L);
-    FillInfo(L, false, startMs, durationMs, enabled, isOnGCD);
+    FillInfo(L, false, startMs, durationMs, enabled, source);
 }
 
 bool Query(int spellID, uint32_t *startMs, uint32_t *durationMs,

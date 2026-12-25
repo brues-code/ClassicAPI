@@ -20,6 +20,7 @@
 #include "spell/Arg.h"
 #include "spell/Lookup.h"
 #include "spell/Range.h"
+#include "spell/Tabs.h"
 #include "unit/Position.h"
 #include "unit/Power.h"
 
@@ -680,7 +681,7 @@ static const Game::Lua::EnumIntegerEntry kSpellBookItemTypeEntries[] = {
 //   - `iconID` is the icon PATH string (vanilla has no fileID), same as
 //     C_Spell.GetSpellInfo.iconID -- feed it straight to texture:SetTexture.
 //   - `isOffSpec` is always false (vanilla has no specializations).
-//   - `skillLineIndex` is omitted (nil) -- spellbook tabs aren't SkillLines.
+// `skillLineIndex` is the spellbook tab (Spell::Tabs), nil in the pet book.
 static int __fastcall Script_C_SpellBook_GetSpellBookItemInfo(void *L) {
     if (!Game::Lua::IsNumber(L, 1))
         return 0; // modern returns nil (not an error) for a bad index
@@ -713,6 +714,8 @@ static int __fastcall Script_C_SpellBook_GetSpellBookItemInfo(void *L) {
     SetField(L, "iconID", info.iconPath); // path string -- see note above
     SetFieldBool(L, "isPassive", (attr & Offsets::SPELL_ATTR_PASSIVE) != 0);
     SetFieldBool(L, "isOffSpec", false);
+    if (const int tab = bookType == 0 ? Spell::Tabs::IndexForSlot(slot) : 0)
+        SetField(L, "skillLineIndex", static_cast<double>(tab));
     return 1;
 }
 
@@ -907,6 +910,8 @@ static const Game::Doc::Field kSpellBookItemInfoFields[] = {
                    "Icon texture path; give it to texture:SetTexture."),
     Game::Doc::Req("isPassive", "bool", "True for a passive spell."),
     Game::Doc::Req("isOffSpec", "bool", "Always false."),
+    Game::Doc::Opt("skillLineIndex", "luaIndex", nullptr,
+                   "The spellbook tab that holds the slot; nil in the pet book."),
 };
 static const Game::Doc::Structure kSpellBookItemInfoStruct{
     "SpellBookItemInfo", "SpellBook", kSpellBookItemInfoFields,

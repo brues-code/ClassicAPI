@@ -240,7 +240,7 @@ bool SaveExisting(uint32_t setID, const char *icon) {
     return true;
 }
 
-bool Rename(uint32_t setID, const char *newName) {
+bool Modify(uint32_t setID, const char *newName, const char *icon) {
     EnsureLoaded();
     if (g_path.empty() || newName == nullptr || newName[0] == '\0')
         return false;
@@ -252,6 +252,8 @@ bool Rename(uint32_t setID, const char *newName) {
     if (clash != nullptr && clash->setID != setID)
         return false;
     g_sets[idx].name = newName;
+    if (icon != nullptr && icon[0] != '\0')
+        g_sets[idx].icon = icon;
     Persist();
     FireChanged();
     return true;

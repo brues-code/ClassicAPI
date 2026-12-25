@@ -261,14 +261,14 @@ int __fastcall Script_ModifyEquipmentSet(void *L) {
     const char *raw = ArgString(L, 2);
     if (setID == 0 || raw == nullptr || raw[0] == '\0') {
         Game::Lua::Error(L,
-                         "Usage: C_EquipmentSet.ModifyEquipmentSet(setID, newName)");
+                         "Usage: C_EquipmentSet.ModifyEquipmentSet(setID, newName [, newIcon])");
         return 0;
     }
     std::string name;
     if (!ArgName(L, 2, &name))
         return 0;
-    if (Data::Rename(setID, name.c_str()))
-        Action::Repaint(setID); // buttons show the name
+    if (Data::Modify(setID, name.c_str(), ArgString(L, 3)))
+        Action::Repaint(setID); // buttons show the name and the icon
     return 0;
 }
 
@@ -635,10 +635,11 @@ const Game::Doc::Function kSaveEquipmentSet{
 const Game::Doc::Field kModifyArgs[] = {
     Game::Doc::Req("setID", "number"),
     Game::Doc::Req("newName", "cstring"),
+    Game::Doc::Opt("newIcon", "string", nullptr, "A new texture name; nil keeps the icon."),
 };
 const Game::Doc::Function kModifyEquipmentSet{
-    "Renames an equipment set; does nothing when another set has the name.", kModifyArgs,
-    {}};
+    "Gives an equipment set a new name and icon; does nothing when another set has the name.",
+    kModifyArgs, {}};
 
 const Game::Doc::Function kDeleteEquipmentSet{
     "Deletes an equipment set and removes it from the action bars.", kSetIDArgs, {}};

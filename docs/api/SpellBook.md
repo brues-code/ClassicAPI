@@ -59,14 +59,13 @@ Table fields:
 | `iconID` | string | The icon **path** — feed it straight to `texture:SetTexture(...)`. |
 | `isPassive` | boolean | `true` for a passive spell. |
 | `isOffSpec` | boolean | Always `false`. |
+| `skillLineIndex` | number | The spellbook tab that holds the slot, as in [`C_SpellBook.GetSpellBookItemSkillLineIndex`](#c_spellbookgetspellbookitemskilllineindexslotindex-spellbank). `nil` in the pet book. |
 
 Returns `nil` for an empty or out-of-range slot.
 
 > **Deviations forced by the data.** `iconID` is a
 > texture path, not a `fileID` (there is no fileID system) — the same
 > deviation as [`C_Spell.GetSpellInfo`](Spell.md#c_spellgetspellinfospellid--buf).
-> `skillLineIndex` is not returned (`nil`) — use
-> [`C_SpellBook.GetSpellBookItemSkillLineIndex`](#c_spellbookgetspellbookitemskilllineindexslotindex-spellbank).
 > `isOffSpec` is always `false` — there are no specializations.
 
 ## `C_SpellBook.GetNumSpellBookSkillLines()`

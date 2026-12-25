@@ -332,3 +332,19 @@ They are still defined, so comparing against any field is valid.
 
 `PetAction` and `Pet` are reported with the same meaning as the
 `"petaction"` and `"pet"` strings of [`GetCursorInfo`](Cursor.md#getcursorinfo).
+
+## `Enum.UIMapType`
+
+The kind of a map: the `mapType` field of
+[`C_Map.GetMapInfo`](Map.md#c_mapgetmapinfouimapid) and the filter of
+[`C_Map.GetMapChildrenInfo`](Map.md#c_mapgetmapchildreninfouimapid--maptype-alldescendants).
+
+| Value | Field | Notes |
+|------:|-------|-------|
+| `0` | `Cosmic` | Never occurs. |
+| `1` | `World` | The whole-world map. |
+| `2` | `Continent` | |
+| `3` | `Zone` | |
+| `4` | `Dungeon` | A dungeon, a raid or a battleground. |
+| `5` | `Micro` | Never occurs. |
+| `6` | `Orphan` | Never occurs. |

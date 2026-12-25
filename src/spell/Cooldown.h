@@ -34,22 +34,32 @@ bool Query(int spellID, uint32_t *startMs, uint32_t *durationMs,
 bool Query(int spellID, bool pet, uint32_t *startMs, uint32_t *durationMs,
            bool *enabled);
 
-// Whether a reported cooldown came from the history's global leg (the
-// SpellCooldownInfo `isOnGCD` field): a live global leg of the spell's
-// StartRecoveryCategory carrying exactly that start and duration.
-bool ReportsGlobalCooldown(int spellID, bool pet, uint32_t startMs, uint32_t durationMs);
+// What a reported cooldown comes from. The engine's reader (0x006E13E0) weighs
+// three cooldowns of each cast in the history, the spell's own, its category's
+// and the global one, and reports the one that ends last.
+struct Source {
+    uint32_t category = 0;    // of the category or the global one; 0 for the spell's own
+    bool global = false;
+    uint32_t remainingMs = 0; // until it ends; 0 when no cooldown runs
+};
+
+// The source of the cooldown Query reported for the spell from that history;
+// `durationMs` is what it reported (0: no cooldown, no source).
+Source SourceOf(int spellID, bool pet, uint32_t durationMs);
 
 // Sets the SpellCooldownInfo fields on the table at the top of the stack:
 // startTime / duration in GetTime() seconds, isEnabled, isActive (enabled
-// with a start and a duration, as 3.80.2's builder FUN_1417fb4a0 sets it),
-// modRate 1, and isOnGCD when `isOnGCD` is not null (3.80.2 leaves it nil
-// when no category decided the duration). activeCategory /
-// timeUntilEndOfStartRecovery stay nil. On a refilled `buf` table
-// (`refill`, Game::Lua::PushOutTable), an absent isOnGCD is cleared.
+// with a start and a duration, as 3.80.2's builder FUN_1417fb4a0 sets it) and
+// modRate 1. With a `source`: isOnGCD, activeCategory when a category decided
+// and timeUntilEndOfStartRecovery when time is left (1.60.1's 0x1428A2390; the
+// name says less than it holds, the time left on whatever is reported). An
+// item's cooldown has none (`source` null, 1.60.1's 0x1424C41C0) and leaves the
+// three nil. On a refilled `buf` table (`refill`, Game::Lua::PushOutTable), the
+// absent ones are cleared.
 void FillInfo(void *L, bool refill, uint32_t startMs, uint32_t durationMs, bool enabled,
-              const bool *isOnGCD);
+              const Source *source);
 
 // Pushes a new SpellCooldownInfo table, filled by FillInfo.
-void PushInfo(void *L, uint32_t startMs, uint32_t durationMs, bool enabled, const bool *isOnGCD);
+void PushInfo(void *L, uint32_t startMs, uint32_t durationMs, bool enabled, const Source *source);
 
 } // namespace Spell::Cooldown

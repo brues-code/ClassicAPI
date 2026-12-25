@@ -895,8 +895,8 @@ spellbook slot first.
 
 ```lua
 local info = C_Spell.GetSpellCooldown(1953)   -- Blink
--- on cooldown:   { startTime=728565.79, duration=15,  isEnabled=true, modRate=1, isOnGCD=false }
--- on the GCD:    { startTime=728580.12, duration=1.5, isEnabled=true, modRate=1, isOnGCD=true }
+-- on cooldown:   { startTime=728565.79, duration=15,  isEnabled=true, modRate=1, isOnGCD=false, timeUntilEndOfStartRecovery=12.4 }
+-- on the GCD:    { startTime=728580.12, duration=1.5, isEnabled=true, modRate=1, isOnGCD=true, activeCategory=133, timeUntilEndOfStartRecovery=1.1 }
 -- off cooldown:  { startTime=0,         duration=0,   isEnabled=true, modRate=1, isOnGCD=false }
 ```
 
@@ -907,15 +907,14 @@ local info = C_Spell.GetSpellCooldown(1953)   -- Blink
 | `isEnabled` | boolean | `false` when the cooldown is "on hold" (e.g. some channeled abilities). `true` for normal cooldowns. |
 | `modRate` | number | Always `1.0` — there is no haste-on-cooldown mechanic. |
 | `isOnGCD` | boolean | `true` when `startTime` and `duration` are the global cooldown. `false` when they are the spell's own cooldown, or when no cooldown is active. |
+| `activeCategory` | number | The spell category that the cooldown comes from: a cooldown that a group of spells shares, or the global cooldown. `nil` when it is the spell's own cooldown, or when no cooldown is active. |
+| `timeUntilEndOfStartRecovery` | number | The seconds until the cooldown in `startTime` and `duration` ends. `nil` when no cooldown is active. |
 
 If you give `buf` (ClassicAPI extension), the function writes the cooldown into
 `buf` and returns `buf`. It makes no new table. Use this form in code that
 runs for each button on each update. A new table for each call makes the
 garbage collector run more often. On this client, each collection stops the
 game for a moment. The next call with the same `buf` writes over it.
-
-The `activeCategory` and `timeUntilEndOfStartRecovery` fields read as
-`nil` since they have no source here.
 
 A spell in your pet's spellbook, and not in yours, reports your pet's
 cooldown.

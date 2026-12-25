@@ -9392,14 +9392,15 @@ enum Offsets {
     // war setter. Polyfilled in `src/faction/UnitFactionPolyfill.cpp`.
     FUN_FACTION_SET_INACTIVE = 0x004D60F0,
 
-    // `Script_SetFactionInactive` / `Script_SetFactionActive` — the stock
-    // `SetFactionInactive(index)` / `SetFactionActive(index)` globals. Each
-    // resolves its 1-based index through `FUN_RESOLVE_FACTION_INDEX` and,
-    // for a non-zero factionID, calls SET_INACTIVE with 1 / 0 respectively.
-    // Standard Lua C ABI, so both re-register under a namespace table as-is.
-    // Setting by faction id is the same call without the index resolve.
+    // `Script_SetFactionInactive` — the stock `SetFactionInactive(index)`
+    // global. It resolves its 1-based index through
+    // `FUN_RESOLVE_FACTION_INDEX` and, for a non-zero factionID, calls
+    // SET_INACTIVE with 1. Standard Lua C ABI, so it re-registers under a
+    // namespace table as-is. `SetFactionActive(index)` (0x004D6A00) is the same
+    // with 0; it reads no second argument, so it cannot stand for
+    // C_Reputation.SetFactionActive. Setting by faction id is the same call
+    // without the index resolve.
     FUN_SCRIPT_SET_FACTION_INACTIVE = 0x004D69B0,
-    FUN_SCRIPT_SET_FACTION_ACTIVE = 0x004D6A00,
 
     // `Script_IsFactionInactive` — the stock `IsFactionInactive(index)`
     // global (pushes 1 / nil, not a boolean). Its worker at `0x004D6210`
@@ -10513,9 +10514,23 @@ enum Offsets {
     SPELL_HISTORY_STRIDE = 0x18,                 // pet list = base + 1 * stride
     OFF_SPELL_HISTORY_HEAD = 0x08,
     OFF_SPELL_HISTORY_RECORD_NEXT = 0x04,
-    OFF_SPELL_HISTORY_RECORD_START = 0x10,       // u32 tick, the global leg's start
+    OFF_SPELL_HISTORY_RECORD_SPELL = 0x08,
+    OFF_SPELL_HISTORY_RECORD_ITEM = 0x0C,        // 0 for a cast without an item
+    OFF_SPELL_HISTORY_RECORD_START = 0x10,       // u32 tick, the spell's and the global leg's start
+    OFF_SPELL_HISTORY_RECORD_TIME = 0x14,        // u32 ms, the spell's own cooldown
+    OFF_SPELL_HISTORY_RECORD_CATEGORY = 0x18,
+    OFF_SPELL_HISTORY_RECORD_CATEGORY_START = 0x1C, // u32 tick
+    OFF_SPELL_HISTORY_RECORD_CATEGORY_TIME = 0x20,  // u32 ms, 0 = no category cooldown
+    OFF_SPELL_HISTORY_RECORD_ON_HOLD = 0x24,     // u8, the first two legs run from now
     OFF_SPELL_HISTORY_RECORD_GCD_CATEGORY = 0x28,
     OFF_SPELL_HISTORY_RECORD_GCD_TIME = 0x2C,    // u32 ms, 0 = no global cooldown
+
+    // SpellCategory.dbc (id, flags). A category with flag 0x2 covers every
+    // spell in the reader's category leg (0x006E1567 `test byte [esi+4], 2`).
+    VAR_SPELL_CATEGORY_RECORDS = 0x00C0D864,
+    VAR_SPELL_CATEGORY_COUNT = 0x00C0D868,
+    OFF_SPELL_CATEGORY_FLAGS = 0x04,
+    SPELL_CATEGORY_FLAG_COVERS_ALL = 0x2,
 
     // Per-item cooldown query — `bool __fastcall(uint itemID,
     // int *outDuration, int *outStart, uint *outEnable)`. Looks up
@@ -14003,12 +14018,8 @@ enum Offsets {
     OFF_UNIT_FIELD_VIRTUAL_ITEM_INFO = 0x88,
     UNIT_VIRTUAL_ITEM_SLOTS = 3,
 
-    // Local player movement-flags u32. Lives directly on the
-    // CGPlayer object (not the broadcast descriptor) — this is
-    // client-side state the engine maintains for outbound
-    // MSG_MOVE_* packets, never visible for remote units. Found
-    // empirically by diffing _classicapi_PlayerLog snapshots
-    // (standing/swimming/falling).
+    // The bits of a unit's movement flags (OFF_MOVEMENT_FLAGS in its
+    // MovementInfo).
     //
     // Bit values match vanilla MOVEFLAG_* protocol constants —
     // verified by matching observed values to the documented
@@ -14019,7 +14030,6 @@ enum Offsets {
     //   0x200000 SWIMMING
     //   0x1000000 FLYING (no flying mounts in vanilla, but the bit
     //                     exists for druid Flight Form etc.)
-    OFF_PLAYER_MOVEMENT_FLAGS = 0x9E8,
     MOVEFLAG_FORWARD = 0x1,
     MOVEFLAG_BACKWARD = 0x2,
     MOVEFLAG_STRAFE_LEFT = 0x4,
@@ -14998,12 +15008,19 @@ enum Offsets {
     OFF_MERCHANT_ITEM_ID = 0x04,
     // Additional 28-byte-entry offsets decoded from
     // `Script_GetMerchantItemInfo` at `0x004FB150`:
+    //   +0x08  uint32  ItemDisplayInfo ID (sent with the list, so the icon
+    //                  needs no item record)
     //   +0x0C  uint32  numAvailable (-1 = unlimited stock)
     //   +0x10  uint32  price in copper
     //   +0x18  uint32  stack quantity per purchase
+    OFF_MERCHANT_DISPLAY_ID = 0x08,
     OFF_MERCHANT_NUM_AVAILABLE = 0x0C,
     OFF_MERCHANT_PRICE = 0x10,
     OFF_MERCHANT_STACK_COUNT = 0x18,
+    // `const uint8_t *__fastcall(uint32_t itemID)` — the item record as the
+    // merchant functions get it: a miss asks the server with the merchant
+    // frame's own callback (0x004FADA0) and returns null this time.
+    FUN_MERCHANT_ITEM_RECORD = 0x004FAED0,
 
     // Buyback storage. `VAR_BUYBACK_SLOTS` is a 4-byte-stride array
     // of inventory-slot indices into the player's invMgr GUID array
@@ -15641,6 +15658,7 @@ enum Offsets {
     SPELL_EFFECT_DISPEL = 38,
     OFF_SPELL_RECORD_EFFECT_IMPLICIT_TARGET_B = 0x154,// i32[3] implicit target B
     OFF_SPELL_RECORD_MANA_COST_PERCENT = 0x270,       // i32 % of base resource (0 = flat)
+    OFF_SPELL_RECORD_CATEGORY = 0x08,                 // u32 column 2; the cooldown category (0x006E13E0 `mov ecx, [eax+8]`)
     OFF_SPELL_RECORD_START_RECOVERY_CATEGORY = 0x274, // u32 column 157; the GCD category (0x006E13E0 global leg, 0x006E2DE0)
     OFF_SPELL_RECORD_START_RECOVERY_TIME = 0x278,     // i32 column 158; the GCD ms (SMSG_SPELL_COOLDOWN 0x006E9460, modifier 21)
     OFF_SPELL_RECORD_RECOVERY_TIME = 0x4C,            // i32 column 19; the spell's own cooldown ms (0x006E2C60, 0x006E9460)

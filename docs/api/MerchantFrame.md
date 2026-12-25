@@ -18,6 +18,10 @@ Table fields:
 
 | Field             | Type    | Notes |
 |-------------------|---------|-------|
+| `name`            | string  | The item's name. `nil` until the client has the item's data. `MERCHANT_UPDATE` fires when the data arrives. |
+| `texture`         | string  | The icon path. Give it to `texture:SetTexture`. |
+| `isUsable`        | boolean | `false` when you do not meet the item's requirements, for example its level or class. `true` until the client has the item's data. |
+| `isQuestStartItem` | boolean | `true` when the item begins a quest. |
 | `itemID`          | number  | Item record key, suitable for `C_Item.GetItemInfoInstant` / cache lookups. |
 | `price`           | number  | Copper cost per stack (multiply by `stackCount` for unit price). |
 | `stackCount`      | number  | Units delivered per purchase (1 for most equipment, e.g. 5 for stacks of cloth). |
@@ -29,7 +33,7 @@ Table fields:
 ```lua
 local info = C_MerchantFrame.GetItemInfo(1)
 if info then
-    print(info.itemID, info.price, info.stackCount)
+    print(info.name, info.price, info.stackCount, info.isUsable)
 end
 ```
 
