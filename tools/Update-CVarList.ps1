@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Regenerates the cvar table in docs/api/CVars.md from site/cvars.json.
+    Regenerates the cvar table in docs/api/CVars.md, and the cvar links of
+    the API site (site/cvar-docs.json), from site/cvars.json.
 
 .DESCRIPTION
     site/cvars.json is written in game by the ExportAPIDocumentation console
@@ -19,8 +20,8 @@
     -Check and fails when the committed table is out of date.
 
 .PARAMETER Check
-    Write nothing; exit 1 if docs/api/CVars.md differs from what would be
-    generated.
+    Write nothing; exit 1 if docs/api/CVars.md or site/cvar-docs.json
+    differs from what would be generated.
 
 .EXAMPLE
     ./tools/Update-CVarList.ps1
@@ -34,6 +35,7 @@ $apiDir = Join-Path $repo 'docs/api'
 $listFile = 'CVars.md'
 $listPath = Join-Path $apiDir $listFile
 $jsonPath = Join-Path $repo 'site/cvars.json'
+$sitePath = Join-Path $repo 'site/cvar-docs.json'
 . (Join-Path $PSScriptRoot 'ApiDocs.Common.ps1')
 
 if (-not [IO.File]::Exists($jsonPath)) {
@@ -70,7 +72,7 @@ foreach ($page in Get-ApiPages $apiDir) {
             $key = $m.Groups[1].Value.ToLowerInvariant()
             if (-not $names.ContainsKey($key)) { continue }
             if (-not $links.ContainsKey($key) -or $rank -lt $links[$key].Rank) {
-                $links[$key] = @{ Rank = $rank; Text = "[$title]($target)" }
+                $links[$key] = @{ Rank = $rank; Title = $title; Target = $target }
             }
         }
     }
@@ -101,8 +103,32 @@ foreach ($cvar in $cvars) {
     $perCharacter = if ($cvar.Character) { 'Yes' } else { '' }
     $help = if ($null -ne $cvar.Help) { Format-Cell $cvar.Help } else { '' }
     $key = $cvar.Name.ToLowerInvariant()
-    $link = if ($links.ContainsKey($key)) { $links[$key].Text } else { '' }
+    $link = if ($links.ContainsKey($key)) { "[$($links[$key].Title)]($($links[$key].Target))" } else { '' }
     $out.Add("| ``$($cvar.Name)`` | $default | $perCharacter | $help | $link |")
 }
 
-exit (Update-GeneratedTail $listPath '## All cvars' $out 'Update-CVarList.ps1' -Check:$Check)
+# The same links for the API site's cvar view (site/app.js): an object from
+# each linked cvar's name to [page title, "Page.md#anchor"], in the order of
+# cvars.json. Written by hand, not with ConvertTo-Json, whose output differs
+# between Windows PowerShell and PowerShell 7, so -Check can compare bytes.
+function Format-JsonString([string] $text) {
+    $escaped = [regex]::Replace($text, '[\\"\x00-\x1F]', {
+        param($m)
+        $c = [int][char]$m.Value
+        if ($c -eq 0x5C) { return '\\' }
+        if ($c -eq 0x22) { return '\"' }
+        return '\u{0:x4}' -f $c
+    })
+    return '"' + $escaped + '"'
+}
+$entries = New-Object System.Collections.Generic.List[string]
+foreach ($cvar in $cvars) {
+    $key = $cvar.Name.ToLowerInvariant()
+    if (-not $links.ContainsKey($key)) { continue }
+    $entries.Add("  $(Format-JsonString $cvar.Name): [$(Format-JsonString $links[$key].Title), $(Format-JsonString $links[$key].Target)]")
+}
+$siteJson = "{`n" + ($entries -join ",`n") + "`n}`n"
+
+$pageResult = Update-GeneratedTail $listPath '## All cvars' $out 'Update-CVarList.ps1' -Check:$Check
+$siteResult = Update-GeneratedFile $sitePath 'site/cvar-docs.json' $siteJson 'Update-CVarList.ps1' -Check:$Check
+exit ([Math]::Max($pageResult, $siteResult))

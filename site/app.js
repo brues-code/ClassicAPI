@@ -1,11 +1,18 @@
 // ClassicAPI documentation viewer. Reads api.json, which the in-game console
 // command `ExportAPIDocumentation` writes: an array of systems in Blizzard's
 // APIDocumentation shape (the tables C_APIDocumentation.GetSystem returns).
+// The same command writes cvars.json beside it, every cvar ClassicAPI adds;
+// tools/Update-CVarList.ps1 writes cvar-docs.json, the docs/api section that
+// explains each one. Those two make the cvar view (#/CVars).
 // Names are shown the way the in-game /classicapi browser shows them
 // (src/embed/AddOns/!!!ClassicAPI/APIDocumentation).
 'use strict';
 
-const REPO_DOCS = 'https://github.com/brues-code/ClassicAPI/tree/master/docs/api';
+// Where docs/api is. The Pages build names the repository and branch it
+// deployed from in meta.json; without it (served from a checkout) the links
+// are relative, since site/ sits beside docs/.
+let docsFolder = '../docs/api';
+let docsFile = '../docs/api/';
 const MAX_RESULTS = 200;
 
 const state = {
@@ -13,7 +20,12 @@ const state = {
   bySystem: new Map(), // system Name -> system
   tables: new Map(),   // Structure / Enumeration / Constants Name -> { system, table }
   items: [],           // search index
+  cvars: [],           // cvars.json: { Name, Default, Help?, Character }, sorted by name
+  cvarDocs: {},        // cvar-docs.json: Name -> [page title, "Page.md#anchor"]
 };
+
+// The cvar view has a route of its own, in the place of a system.
+const CVARS = { Name: 'CVars' };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +126,36 @@ function renderSystem(sys) {
     footer();
 }
 
+// A cvar default as the docs write it: a control character as its Lua escape ("\002").
+function cvarDefault(value) {
+  if (value === '') return '<span class="opt">(empty)</span>';
+  const shown = value.replace(/[\x00-\x1f\x7f]/g, (c) => '\\' + String(c.charCodeAt(0)).padStart(3, '0'));
+  return `<code>${esc(shown)}</code>`;
+}
+
+function renderCVars() {
+  const perCharacter = state.cvars.filter((c) => c.Character).length;
+  const rows = state.cvars.map((c) => {
+    const doc = state.cvarDocs[c.Name];
+    const link = doc ? `<a href="${esc(docsFile + doc[1])}">${esc(doc[0])}</a>` : '';
+    return `<tr id="${esc(anchorId('c', c.Name))}">` +
+      `<td class="name"><a href="${href(CVARS.Name, 'c', c.Name)}"><code>${esc(c.Name)}</code></a></td>` +
+      `<td>${cvarDefault(c.Default)}</td><td>${c.Character ? 'Yes' : ''}</td>` +
+      `<td>${esc(c.Help || '')}</td><td>${link}</td></tr>`;
+  }).join('');
+  $('content').innerHTML = '<h1>Console variables</h1>' +
+    `<p class="meta">${state.cvars.length} cvars · ${perCharacter} per character</p>` +
+    '<p>Each console variable (cvar) that ClassicAPI adds to the game, with its default value and ' +
+    'its help text in the console. The last column links to the section of docs/api that explains ' +
+    'the cvar. To change a cvar, use <code>SetCVar</code> in Lua, or type ' +
+    '<code>/console &lt;name&gt; &lt;value&gt;</code> in the chat box. A per-character cvar has a ' +
+    'value for each character. The game saves the other cvars in <code>WTF\\Config.wtf</code>, ' +
+    'for all characters.</p>' +
+    '<table class="fields cvars"><thead><tr><th>Name</th><th>Default</th><th>Per character</th>' +
+    `<th>Help</th><th>Explained in</th></tr></thead><tbody>${rows}</tbody></table>` +
+    footer('the cvars');
+}
+
 function renderHome() {
   const fns = state.systems.reduce((n, s) => n + list(s.Functions).length, 0);
   const evs = state.systems.reduce((n, s) => n + list(s.Events).length, 0);
@@ -122,15 +164,17 @@ function renderHome() {
     `<p class="meta">${state.systems.length} systems · ${fns} functions · ${evs} events · ${tbs} tables</p>` +
     '<p>Every function, event and table ClassicAPI adds to the WoW 1.12.1 Lua environment, with its ' +
     'arguments, return values and types. Pick a system, or search with the box on the left. ' +
-    `The long-form reference, with notes and examples, is in <a href="${REPO_DOCS}">docs/api</a>.</p>` +
+    `The long-form reference, with notes and examples, is in <a href="${esc(docsFolder)}">docs/api</a>.</p>` +
+    (state.cvars.length
+      ? `<p>ClassicAPI also adds ${state.cvars.length} <a href="${href(CVARS.Name)}">console variables</a>.</p>` : '') +
     '<div class="overview">' +
     state.systems.map((s) => `<a href="${href(s.Name)}">${esc(s.Name)}</a>`).join('') +
     '</div>' + footer();
 }
 
 let exportedOn = null;
-function footer() {
-  return '<footer>Generated from the API descriptions ClassicAPI registers in game' +
+function footer(source = 'the API descriptions') {
+  return `<footer>Generated from ${source} ClassicAPI registers in game` +
     (exportedOn ? `, exported ${esc(exportedOn)}` : '') + '.</footer>';
 }
 
@@ -144,7 +188,11 @@ function renderNav(current) {
       `<li><a href="${href(s.Name)}"${s === current ? ' class="current"' : ''}>${esc(s.Name)}<span class="count">${count(s)}</span></a></li>`
     ).join('') + '</ul>';
   };
-  $('nav').innerHTML = group('Systems', 'System') + group('Widget API', 'ScriptObject');
+  const cvars = state.cvars.length
+    ? `<h4>Settings</h4><ul><li><a href="${href(CVARS.Name)}"${current === CVARS ? ' class="current"' : ''}>` +
+      `Console variables<span class="count">${state.cvars.length}</span></a></li></ul>`
+    : '';
+  $('nav').innerHTML = cvars + group('Systems', 'System') + group('Widget API', 'ScriptObject');
 }
 
 function buildIndex() {
@@ -159,6 +207,9 @@ function buildIndex() {
     }
     for (const ev of list(sys.Events)) add('e', ev, ev.LiteralName, ev.LiteralName + ' ' + eventName(sys, ev), list(ev.Payload));
     for (const t of list(sys.Tables)) add('t', t, tableName(t), tableName(t), list(t.Fields).concat(list(t.Values)));
+  }
+  for (const c of state.cvars) {
+    state.items.push({ kind: 'c', sys: CVARS, obj: c, label: c.Name, key: c.Name.toLowerCase(), text: (c.Help || '').toLowerCase() });
   }
 }
 
@@ -179,7 +230,7 @@ function search(query) {
     .map((x) => x.item);
 }
 
-const KIND_NAME = { f: 'function', e: 'event', t: 'table' };
+const KIND_NAME = { f: 'function', e: 'event', t: 'table', c: 'cvar' };
 
 function renderResults(query) {
   const results = search(query);
@@ -189,26 +240,27 @@ function renderResults(query) {
   }
   $('nav').innerHTML = results.slice(0, MAX_RESULTS).map((x) =>
     `<a class="result" href="${href(x.sys.Name, x.kind, x.obj.Name)}">${esc(x.label)}` +
-    `<small>${esc(x.sys.Name)} · ${KIND_NAME[x.kind]}</small></a>`
+    `<small>${x.kind === 'c' ? 'console variable' : `${esc(x.sys.Name)} · ${KIND_NAME[x.kind]}`}</small></a>`
   ).join('') + (results.length > MAX_RESULTS ? `<p class="more">${results.length - MAX_RESULTS} more; refine the search.</p>` : '');
   return results;
 }
 
-// ---- Routing: #/System or #/System/kind/Name ---------------------------------------------
+// ---- Routing: #/System or #/System/kind/Name; #/CVars or #/CVars/c/Name -----------------
 
 let currentSystem = null;
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  const sys = parts[0] ? state.bySystem.get(parts[0]) : null;
+  const sys = parts[0] === CVARS.Name && state.cvars.length ? CVARS : parts[0] ? state.bySystem.get(parts[0]) : null;
   if (sys !== currentSystem || !sys) {
     currentSystem = sys;
-    if (sys) renderSystem(sys);
+    if (sys === CVARS) renderCVars();
+    else if (sys) renderSystem(sys);
     else renderHome();
     if (!$('search').value.trim()) renderNav(sys);
   }
   const target = sys && parts[1] && parts[2] ? document.getElementById(anchorId(parts[1], parts[2])) : null;
-  document.querySelectorAll('.api.target').forEach((el) => el.classList.remove('target'));
+  document.querySelectorAll('.target').forEach((el) => el.classList.remove('target'));
   if (target) {
     target.classList.add('target');
     target.scrollIntoView();
@@ -253,11 +305,25 @@ async function main() {
     state.bySystem.set(sys.Name, sys);
     for (const t of list(sys.Tables)) state.tables.set(t.Name, { system: sys, table: t });
   }
-  buildIndex();
-  // meta.json is written by the Pages build (the date api.json last changed); absent locally.
+  // Without cvars.json there is no cvar view; without cvar-docs.json, no links in it.
   try {
-    const meta = await fetch('meta.json');
-    if (meta.ok) exportedOn = (await meta.json()).exported || null;
+    const [cvars, cvarDocs] = await Promise.all([fetch('cvars.json'), fetch('cvar-docs.json')]);
+    if (cvars.ok) state.cvars = list(await cvars.json());
+    if (cvarDocs.ok) state.cvarDocs = await cvarDocs.json();
+  } catch (_) { /* optional */ }
+  buildIndex();
+  // meta.json is written by the Pages build (the date api.json last changed, the
+  // repository and branch); absent locally.
+  try {
+    const res = await fetch('meta.json');
+    if (res.ok) {
+      const meta = await res.json();
+      exportedOn = meta.exported || null;
+      if (meta.repository && meta.branch) {
+        docsFolder = `${meta.repository}/tree/${meta.branch}/docs/api`;
+        docsFile = `${meta.repository}/blob/${meta.branch}/docs/api/`;
+      }
+    }
   } catch (_) { /* optional */ }
   wireSearch();
   window.addEventListener('hashchange', route);

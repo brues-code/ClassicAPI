@@ -61,14 +61,40 @@ function Get-ApiPages([string] $apiDir) {
     return $pages
 }
 
-# Replaces everything after the line `$marker` (a `## ` heading) in `$path`
-# with `$generated` (lines, the heading first), or with -Check only compares.
-# Returns 0, or 1 for -Check when the file is out of date.
+# Writes `$content` to `$path` (shown as `$label`), or with -Check only
+# compares. Returns 0, or 1 for -Check when the file is out of date or
+# missing.
 #
-# The search and the compare are ordinal. -ne and String.IndexOf(string)
-# compare by culture, and under ICU (PowerShell 7 on Linux, what CI runs)
-# that ignores control characters, so two texts that differ only in one
-# would compare equal.
+# The compare is ordinal. -ne compares by culture, and under ICU
+# (PowerShell 7 on Linux, what CI runs) that ignores control characters, so
+# two texts that differ only in one would compare equal.
+function Update-GeneratedFile([string] $path, [string] $label, [string] $content,
+                              [string] $script, [switch] $Check) {
+    $current = if ([IO.File]::Exists($path)) {
+        [IO.File]::ReadAllText($path, $utf8) -replace "`r`n", "`n"
+    } else { $null }
+    $same = $null -ne $current -and [string]::Equals($content, $current, [StringComparison]::Ordinal)
+    if ($Check) {
+        if (-not $same) {
+            Write-Host "$label is out of date. Run ./tools/$script and commit the result."
+            return 1
+        }
+        Write-Host "$label is up to date."
+        return 0
+    }
+    if (-not $same) {
+        [IO.File]::WriteAllText($path, $content, $utf8)
+        Write-Host "$label updated."
+    } else {
+        Write-Host "$label already up to date."
+    }
+    return 0
+}
+
+# Replaces everything after the line `$marker` (a `## ` heading) in the
+# docs/api page `$path` with `$generated` (lines, the heading first), through
+# Update-GeneratedFile. The marker search is ordinal, as the compare is
+# (String.IndexOf(string) compares by culture).
 function Update-GeneratedTail([string] $path, [string] $marker, [string[]] $generated,
                               [string] $script, [switch] $Check) {
     $name = [IO.Path]::GetFileName($path)
@@ -76,20 +102,5 @@ function Update-GeneratedTail([string] $path, [string] $marker, [string[]] $gene
     $at = $current.IndexOf("`n$marker`n", [StringComparison]::Ordinal)
     if ($at -lt 0) { throw "${name} has no '$marker' heading" }
     $result = $current.Substring(0, $at + 1) + ($generated -join "`n") + "`n"
-    $same = [string]::Equals($result, $current, [StringComparison]::Ordinal)
-    if ($Check) {
-        if (-not $same) {
-            Write-Host "docs/api/$name is out of date. Run ./tools/$script and commit the result."
-            return 1
-        }
-        Write-Host "docs/api/$name is up to date."
-        return 0
-    }
-    if (-not $same) {
-        [IO.File]::WriteAllText($path, $result, $utf8)
-        Write-Host "docs/api/$name updated."
-    } else {
-        Write-Host "docs/api/$name already up to date."
-    }
-    return 0
+    return Update-GeneratedFile $path "docs/api/$name" $result $script -Check:$Check
 }

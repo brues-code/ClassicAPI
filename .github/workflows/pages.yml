@@ -28,10 +28,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the date site/api.json last changed comes from history
-      - name: Stamp the export date
+      # meta.json: the date site/api.json last changed, and the repository and
+      # branch this deploys from, which the viewer builds its docs/api links on.
+      - name: Stamp the export date and the repository
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           exported=$(git log -1 --format=%cs -- site/api.json)
-          printf '{"exported":"%s"}\n' "$exported" > site/meta.json
+          printf '{"exported":"%s","repository":"%s","branch":"%s"}\n' "$exported" "$REPOSITORY" "$BRANCH" > site/meta.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

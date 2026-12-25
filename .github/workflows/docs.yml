@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/api/**'
       - 'site/cvars.json'
+      - 'site/cvar-docs.json'
       - 'tools/ApiDocs.Common.ps1'
       - 'tools/Update-ApiIndex.ps1'
       - 'tools/Update-CVarList.ps1'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'docs/api/**'
       - 'site/cvars.json'
+      - 'site/cvar-docs.json'
       - 'tools/ApiDocs.Common.ps1'
       - 'tools/Update-ApiIndex.ps1'
       - 'tools/Update-CVarList.ps1'
@@ -29,6 +31,6 @@ jobs:
       - name: docs/api/README.md index matches the page headings
         shell: pwsh
         run: ./tools/Update-ApiIndex.ps1 -Check
-      - name: docs/api/CVars.md matches site/cvars.json
+      - name: docs/api/CVars.md and site/cvar-docs.json match site/cvars.json
         shell: pwsh
         run: ./tools/Update-CVarList.ps1 -Check

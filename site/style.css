@@ -114,3 +114,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
   #sidebar { position: static; height: auto; max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--border); }
   main { padding: 16px; }
 }
+
+.cvars tr { scroll-margin-top: 12px; }
+.cvars tr.target td { background: var(--code-bg); }
+.cvars td.name { white-space: normal; overflow-wrap: anywhere; }
