@@ -62,7 +62,7 @@
 // engine calls for every shown frame after OnUpdate, so a hidden frame's
 // groups wait, as in 4.3.4. Only the frames that something plays on, or on
 // one of their regions, do that work (g_frameWork). Groups die with their
-// frame (Frame::Destruction).
+// region (Frame::Destruction, Frame::RegionDestruction).
 
 #include "animation/Region.h"
 
@@ -75,6 +75,7 @@
 #include "frame/Alpha.h"
 #include "frame/Destruction.h"
 #include "frame/Region.h"
+#include "frame/RegionDestruction.h"
 #include "texture/Atlas.h"
 #include "texture/CornerStore.h"
 #include "texture/Line.h"
@@ -143,6 +144,9 @@ struct FrameWork {
     bool regions = false;
 };
 std::unordered_map<void *, FrameWork> g_frameWork;
+// The groups of regions that are gone, until the next frame pass
+// (DestroyGroupsOf).
+std::vector<Group *> g_orphans;
 
 using FrameUpdate_t = void(__fastcall *)(void *frame, void *edx, float elapsed);
 using SetFrameAlpha_t = void(__fastcall *)(void *frame, void *edx, uint32_t alpha);
@@ -389,6 +393,10 @@ void AddFrameWork(void *object) {
 }
 
 void BuildFrameWork() {
+    const std::vector<Group *> orphans = std::move(g_orphans);
+    g_orphans.clear();
+    for (Group *group : orphans)
+        delete group;
     g_frameWork.clear();
     for (void *object : g_playingObjects)
         AddFrameWork(object);
@@ -498,44 +506,51 @@ const Game::HookAutoRegister _fontStringSizeHook{Offsets::FUN_FONTSTRING_ON_FRAM
 
 // ---- Lifetime ------------------------------------------------------------------------
 
-void DestroyGroupsOf(void *region) {
-    const auto it = g_states.find(region);
-    if (it != g_states.end()) {
-        if (!it->second.playing.empty())
-            ForgetPlaying(region);
-        const std::vector<Group *> groups = std::move(it->second.groups);
-        g_states.erase(it);
-        for (Group *group : groups)
-            delete group;
-    }
-    g_data.erase(region);
-}
-
-// The frame and its regions die here; its child frames run their own
-// destructors.
-void OnFrameDestroyed(void *frame) {
-    if (g_states.empty() && g_data.empty())
+// A frame, texture or font string is going; only its address is used. Its
+// groups go at the next frame pass, not here: Lua can delete a texture from
+// one of their handlers (a button's SetNormalTexture deletes the old one), and
+// that group is then still running. Until then a group has no region and does
+// not play, so what is left of its update changes nothing.
+void DestroyGroupsOf(void *object) {
+    g_data.erase(object);
+    const auto it = g_states.find(object);
+    if (it == g_states.end())
         return;
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [](void *region) { DestroyGroupsOf(region); });
-    DestroyGroupsOf(frame);
-    g_frameWork.erase(frame);
+    if (!it->second.playing.empty())
+        ForgetPlaying(object);
+    for (Group *group : it->second.groups) {
+        group->parent = nullptr;
+        group->loopState = STATE_NONE;
+        g_orphans.push_back(group);
+    }
+    g_states.erase(it);
 }
 
-const Frame::Destruction::AutoSubscribe _destructionSub{&OnFrameDestroyed};
+// Both signals: a frame's destructor does not see every region it had. A
+// button deletes its state textures and a status bar its bar texture
+// (0x00778850, 0x00782EC0) before the frame destructor body runs.
+const Frame::Destruction::AutoSubscribe _frameDestroyed{&DestroyGroupsOf};
+const Frame::RegionDestruction::AutoSubscribe _regionDestroyed{&DestroyGroupsOf};
 
-// Groups on frames that outlived a /reload: their tables and handlers were
-// in the old Lua state, so they are dropped without touching it.
+// What is left when the Lua state is replaced (/reload, logout): the groups'
+// tables and handlers were in the old one, so they go without touching it.
 void DropLeftovers() {
     Object::s_detached = true;
     for (auto &entry : g_states)
         for (Group *group : entry.second.groups)
             delete group;
+    for (Group *group : g_orphans)
+        delete group;
     Object::s_detached = false;
     g_states.clear();
+    g_orphans.clear();
     g_data.clear();
     g_playingObjects.clear();
     g_frameWork.clear();
 }
+
+const Game::ReloadAutoRegister _reloadReg{&DropLeftovers};
+const Game::GlueBootAutoRegister _glueBootReg{&DropLeftovers};
 
 // ---- Region methods (CScriptRegion_Scripts.cpp) -------------------------------------------
 
@@ -626,7 +641,6 @@ const Game::Doc::Method kRegionDocs[] = {
 };
 
 void RegisterLuaFunctions() {
-    DropLeftovers();
     RegisterClass(Group::s_class);
     RegisterClass(Anim::s_class);
     RegisterClass(Anim::s_alphaClass);
@@ -653,7 +667,8 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 void RegisterGroup(void *region, Group *group) { g_states[region].groups.push_back(group); }
 
 void NotifyBegin(void *region, Group *group) {
-    if (group == nullptr)
+    // No region: an OnPlay handler deleted it (DestroyGroupsOf).
+    if (region == nullptr || group == nullptr)
         return;
     State &state = g_states[region];
     const AnimData *data = DataOf(region);

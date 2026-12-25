@@ -17,7 +17,10 @@
 
 // Shared observer for the frame destructor body FUN_FRAME_DESTRUCTOR, which
 // every frame class's destructor runs (Offsets.h). It deletes the frame's
-// regions and child frames, so a listener runs while they all still exist.
+// regions and child frames after the listeners ran. A derived class's own part
+// is gone by then, with the regions it owned: a button's state textures
+// (0x00778850), a status bar's bar texture (0x00782EC0). To follow every
+// region, use Frame::RegionDestruction.
 //
 // MinHook allows ONE hook per address and more than one feature keeps state
 // keyed by a frame (Frame::Alpha's own alpha, the animation groups), so this
