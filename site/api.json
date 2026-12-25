@@ -9754,7 +9754,7 @@
             "Nilable": false,
             "Name": "deathRecapID",
             "Documentation": [
-              "In Deaths mode, the death's C_DeathRecap ID: only your own deaths have one; else 0."
+              "In Deaths mode, the death's C_DeathRecap ID, for you and your party or raid; else 0."
             ],
             "Type": "number"
           },
@@ -10794,7 +10794,7 @@
             "Nilable": true,
             "Name": "events",
             "Documentation": [
-              "Up to 5 combat log events, newest first, each with currentHP. Nothing is returned for an unknown ID."
+              "Up to 10 combat log events, newest first, each with currentHP. Nothing is returned for an unknown ID."
             ],
             "Type": "table"
           }
@@ -10804,7 +10804,7 @@
             "Nilable": true,
             "Name": "recapID",
             "Documentation": [
-              "The latest recap when nil."
+              "The latest recap of your own deaths when nil."
             ],
             "Type": "number"
           }
@@ -10831,7 +10831,7 @@
             "Nilable": true,
             "Name": "recapID",
             "Documentation": [
-              "The latest recap when nil."
+              "The latest recap of your own deaths when nil."
             ],
             "Type": "number"
           }
@@ -10841,7 +10841,7 @@
         "Type": "Function",
         "Name": "GetRecapMaxHealth",
         "Documentation": [
-          "Returns your maximum health when the death in a recap happened."
+          "Returns the maximum health of the unit that died, when it died."
         ],
         "Returns": [
           {
@@ -10858,7 +10858,7 @@
             "Nilable": true,
             "Name": "recapID",
             "Documentation": [
-              "The latest recap when nil."
+              "The latest recap of your own deaths when nil."
             ],
             "Type": "number"
           }
@@ -10882,7 +10882,7 @@
             "Nilable": true,
             "Name": "recapID",
             "Documentation": [
-              "The latest recap when nil."
+              "The latest recap of your own deaths when nil."
             ],
             "Type": "number"
           }
@@ -11826,7 +11826,7 @@
         "Type": "Function",
         "Name": "ModifyEquipmentSet",
         "Documentation": [
-          "Renames an equipment set; does nothing when another set has the name."
+          "Gives an equipment set a new name and icon; does nothing when another set has the name."
         ],
         "Arguments": [
           {
@@ -11838,6 +11838,14 @@
             "Type": "cstring",
             "Name": "newName",
             "Nilable": false
+          },
+          {
+            "Nilable": true,
+            "Name": "newIcon",
+            "Documentation": [
+              "A new texture name; nil keeps the icon."
+            ],
+            "Type": "string"
           }
         ]
       },
@@ -29998,6 +30006,50 @@
             "Type": "number"
           }
         ]
+      },
+      {
+        "Type": "Enumeration",
+        "Name": "UIMapType",
+        "MaxValue": 6,
+        "Fields": [
+          {
+            "Type": "UIMapType",
+            "Name": "Cosmic",
+            "EnumValue": 0
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "World",
+            "EnumValue": 1
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "Continent",
+            "EnumValue": 2
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "Zone",
+            "EnumValue": 3
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "Dungeon",
+            "EnumValue": 4
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "Micro",
+            "EnumValue": 5
+          },
+          {
+            "Type": "UIMapType",
+            "Name": "Orphan",
+            "EnumValue": 6
+          }
+        ],
+        "NumValues": 7,
+        "MinValue": 0
       }
     ],
     "Events": [
@@ -30281,7 +30333,7 @@
         "Type": "Function",
         "Name": "GetMapChildrenInfo",
         "Documentation": [
-          "Returns the details of the maps one level below a map."
+          "Returns the details of the maps below a map."
         ],
         "Returns": [
           {
@@ -30298,6 +30350,22 @@
             "Type": "number",
             "Name": "uiMapID",
             "Nilable": false
+          },
+          {
+            "Nilable": true,
+            "Name": "mapType",
+            "Documentation": [
+              "Only maps of this type; any type when nil."
+            ],
+            "Type": "UIMapType"
+          },
+          {
+            "Nilable": true,
+            "Name": "allDescendants",
+            "Documentation": [
+              "True for every level below the map, not only the next."
+            ],
+            "Type": "bool"
           }
         ]
       },
@@ -30977,6 +31045,38 @@
           "One item that the vendor sells."
         ],
         "Fields": [
+          {
+            "Nilable": true,
+            "Name": "name",
+            "Documentation": [
+              "Nil until the client has the item's data; MERCHANT_UPDATE fires when it arrives."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": false,
+            "Name": "texture",
+            "Documentation": [
+              "Icon texture path; give it to texture:SetTexture."
+            ],
+            "Type": "string"
+          },
+          {
+            "Nilable": false,
+            "Name": "isUsable",
+            "Documentation": [
+              "False when you do not meet the item's requirements; true until the client has the item's data."
+            ],
+            "Type": "bool"
+          },
+          {
+            "Nilable": false,
+            "Name": "isQuestStartItem",
+            "Documentation": [
+              "True when the item begins a quest."
+            ],
+            "Type": "bool"
+          },
           {
             "Type": "number",
             "Name": "itemID",
@@ -36407,7 +36507,7 @@
         "Type": "Function",
         "Name": "SetFactionActive",
         "Documentation": [
-          "Moves the faction at a position in the reputation list out from under the Inactive header."
+          "Moves the faction at a position in the reputation list out from under the Inactive header, or under it."
         ],
         "Arguments": [
           {
@@ -36417,6 +36517,14 @@
               "A position in the reputation list."
             ],
             "Type": "luaIndex"
+          },
+          {
+            "Nilable": false,
+            "Name": "setActive",
+            "Documentation": [
+              "False moves the faction under the Inactive header."
+            ],
+            "Type": "bool"
           }
         ]
       },
@@ -44979,6 +45087,22 @@
           },
           {
             "Nilable": true,
+            "Name": "activeCategory",
+            "Documentation": [
+              "The spell category the cooldown comes from; nil for the spell's own cooldown, for an item, and when none runs."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": true,
+            "Name": "timeUntilEndOfStartRecovery",
+            "Documentation": [
+              "Seconds until the cooldown ends; nil for an item and when none runs."
+            ],
+            "Type": "number"
+          },
+          {
+            "Nilable": true,
             "Name": "isOnGCD",
             "Documentation": [
               "True when the reported cooldown is the global cooldown; nil for an item."
@@ -47746,6 +47870,14 @@
               "Always false."
             ],
             "Type": "bool"
+          },
+          {
+            "Nilable": true,
+            "Name": "skillLineIndex",
+            "Documentation": [
+              "The spellbook tab that holds the slot; nil in the pet book."
+            ],
+            "Type": "luaIndex"
           }
         ]
       },
@@ -53960,7 +54092,7 @@
         "Type": "Function",
         "Name": "UnitHasLootInteraction",
         "Documentation": [
-          "Returns true if the unit is dead and can be looted now."
+          "Returns true if the unit is dead and you can loot it now, or are looting it."
         ],
         "Returns": [
           {
@@ -53981,7 +54113,7 @@
         "Type": "Function",
         "Name": "UnitIsInInteractRange",
         "Documentation": [
-          "Returns true if the unit is a soft target candidate you can interact with and it is in reach."
+          "Returns true if the unit or game object is close enough to interact with, whether or not you can."
         ],
         "Returns": [
           {
@@ -55649,7 +55781,7 @@
         "Type": "Function",
         "Name": "IsFalling",
         "Documentation": [
-          "Returns whether you are jumping or falling."
+          "Returns whether a unit is jumping or falling; false for a unit that is not in view."
         ],
         "Returns": [
           {
@@ -55657,19 +55789,39 @@
             "Name": "result",
             "Nilable": false
           }
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "unit",
+            "Documentation": [
+              "You when nil."
+            ],
+            "Type": "UnitToken"
+          }
         ]
       },
       {
         "Type": "Function",
         "Name": "IsSwimming",
         "Documentation": [
-          "Returns whether you are swimming."
+          "Returns whether a unit is swimming; false for a unit that is not in view."
         ],
         "Returns": [
           {
             "Type": "bool",
             "Name": "result",
             "Nilable": false
+          }
+        ],
+        "Arguments": [
+          {
+            "Nilable": true,
+            "Name": "unit",
+            "Documentation": [
+              "You when nil."
+            ],
+            "Type": "UnitToken"
           }
         ]
       },
