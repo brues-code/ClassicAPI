@@ -2673,6 +2673,8 @@ function gives an error.
 - The function calls `predicate` for all messages before it removes any
   message. If `predicate` gives an error for a message, the frame keeps that
   message.
+- If `predicate` adds, removes or clears messages, or calls `SetMaxLines`,
+  the function stops and removes no message.
 - The frame keeps its scroll offset (`GetScrollOffset`). If fewer messages
   remain than the offset, the offset becomes the oldest message.
 - The frame shows the lines that remain at once. If no message remains, the
@@ -2682,6 +2684,41 @@ function gives an error.
 -- remove the messages that were added with the extra value 7
 ChatFrame1:RemoveMessagesByPredicate(function(text, r, g, b, id)
     return id == 7
+end)
+```
+
+## `smf:TransformMessages(predicate, transformFunction)`
+
+On ScrollingMessageFrame. Changes the messages that `predicate` selects. The
+function calls `predicate(text, r, g, b, ...)` for each message, from the
+oldest to the newest, with the values that `GetMessageInfo` returns for the
+message. If `predicate` returns true, the function calls `transformFunction`
+with the same values. The message then gets the values that
+`transformFunction` returns. If `predicate` or `transformFunction` is not a
+function, the function gives an error.
+
+- `transformFunction` returns `text, r, g, b, ...` in the order of the
+  `AddMessage` arguments. Without `r`, `g` and `b`, the message takes the
+  color of the frame's font. `GetMessageInfo` returns the extra values after
+  the color.
+- If the text is not a string or a number, the message shows as an empty
+  line. `GetMessageInfo` then returns nil as the text.
+- `UpdateColorByID` finds a changed message by its new values, as for a
+  message that `AddMessage` adds.
+- A changed message shows at full alpha. It fades again from the start, as a
+  new message does.
+- If `predicate` or `transformFunction` gives an error for a message, the
+  frame keeps that message as it was.
+- If one of the two functions adds, removes or clears messages, or calls
+  `SetMaxLines`, the function stops at that message.
+- The frame keeps its scroll offset and shows the changed lines at once.
+
+```lua
+-- show the messages that were added with the extra value 7 in red
+ChatFrame1:TransformMessages(function(text, r, g, b, id)
+    return id == 7
+end, function(text, r, g, b, ...)
+    return text, 1, 0, 0, ...
 end)
 ```
 

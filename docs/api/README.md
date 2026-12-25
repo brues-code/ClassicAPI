@@ -567,6 +567,7 @@ build instructions.
   - [`smf:GetMessageInfo(index)`](Frame.md#smfgetmessageinfoindex)
   - [`smf:BackFillMessage(text, r, g, b, ...)`](Frame.md#smfbackfillmessagetext-r-g-b-)
   - [`smf:RemoveMessagesByPredicate(predicate)`](Frame.md#smfremovemessagesbypredicatepredicate)
+  - [`smf:TransformMessages(predicate, transformFunction)`](Frame.md#smftransformmessagespredicate-transformfunction)
   - [`smf:SetScrollOffset(offset)` / `smf:GetScrollOffset()` / `smf:GetMaxScrollRange()` / `smf:ScrollByAmount(amount)`](Frame.md#smfsetscrolloffsetoffset--smfgetscrolloffset--smfgetmaxscrollrange--smfscrollbyamountamount)
   - [`smf:SetInsertMode(mode)` / `smf:GetInsertMode()`](Frame.md#smfsetinsertmodemode--smfgetinsertmode)
   - [`smf:AddOnDisplayRefreshedCallback(callback)`](Frame.md#smfaddondisplayrefreshedcallbackcallback)
