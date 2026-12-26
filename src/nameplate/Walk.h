@@ -45,11 +45,8 @@ namespace NamePlate::Events {
 // are reused, so the slot array is SPARSE (gaps read back as 0).
 uint64_t GetGUIDByIndex(int oneBased);
 
-// Highest slot index in use (1-based). Callers that iterate every plate
-// must loop `1..GetSlotCount()` and skip indices where `GetGUIDByIndex`
-// returns 0 — they must NOT stop at the first gap, since the array is
-// sparse.
-int GetSlotCount();
+// The `nameplateN` number `guid` has, or 0 while it has none.
+int IndexOf(uint64_t guid);
 
 // The nameplate Frame `guid` is losing, valid ONLY while that GUID's
 // `NAME_PLATE_UNIT_REMOVED` handler is running; `nullptr` at any other time

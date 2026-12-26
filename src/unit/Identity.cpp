@@ -318,17 +318,10 @@ const char *TokenFromGUID(uint64_t target, char *buf, size_t bufSize) {
         if (GuidForToken(buf) == target) return buf;
     }
 
-    // Visible nameplates. The slot array is SPARSE (retail-exact slot
-    // assignment — freed middle slots stay as gaps until reused), so we
-    // scan `1..GetSlotCount()` and skip empties rather than stopping at
-    // the first 0. Compares GUIDs directly, skipping the token-resolver
-    // hook + SStrCmpI cost per index.
-    const int plateCount = NamePlate::Events::GetSlotCount();
-    for (int i = 1; i <= plateCount; ++i) {
-        if (NamePlate::Events::GetGUIDByIndex(i) == target) {
-            std::snprintf(buf, bufSize, "nameplate%d", i);
-            return buf;
-        }
+    // Visible nameplates, compared by GUID: no token resolve per index.
+    if (const int plate = NamePlate::Events::IndexOf(target); plate != 0) {
+        std::snprintf(buf, bufSize, "nameplate%d", plate);
+        return buf;
     }
 
     if (const int boss = Unit::Boss::IndexOf(target); boss != 0) {

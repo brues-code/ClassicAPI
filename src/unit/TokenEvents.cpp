@@ -155,11 +155,8 @@ int ListTokens(uint64_t guid, char (*out)[32], int max) {
     if (guid == 0)
         return 0;
     int n = 0;
-    for (int i = 1, count = NamePlate::Events::GetSlotCount(); n < max && i <= count; ++i)
-        if (NamePlate::Events::GetGUIDByIndex(i) == guid) {
-            std::snprintf(out[n++], sizeof out[0], "nameplate%d", i);
-            break;
-        }
+    if (const int plate = NamePlate::Events::IndexOf(guid); n < max && plate != 0)
+        std::snprintf(out[n++], sizeof out[0], "nameplate%d", plate);
     if (const int b = Unit::Boss::IndexOf(guid); n < max && b != 0)
         std::snprintf(out[n++], sizeof out[0], "boss%d", b);
     if (n < max && guid == TargetTarget())

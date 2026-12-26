@@ -28,6 +28,8 @@
 // reader, the pending-layout test and resolve GetLeft uses, and the region
 // and child lists with their shown flags.
 
+#include "frame/BoundsRect.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/Layout.h"
@@ -72,9 +74,8 @@ int __fastcall Script_GetBoundsRect(void *L) {
     void *frame = Game::Lua::ResolveFrame(L);
     if (frame == nullptr)
         return 0;
-    Rect rect{FLT_MAX, FLT_MAX, 0.0f, 0.0f};
-    AddBounds(frame, rect);
-    if (!(rect.top > rect.bottom && rect.right > rect.left))
+    Rect rect;
+    if (!Of(frame, rect))
         return 0;
     // Script GetLeft's conversion.
     Game::Lua::PushNumber(L, Frame::Layout::ToLocalUnits(frame, rect.left));
@@ -111,5 +112,11 @@ void RegisterLuaFunctions() {
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+bool Of(void *frame, Rect &rect) {
+    rect = {FLT_MAX, FLT_MAX, 0.0f, 0.0f};
+    AddBounds(frame, rect);
+    return rect.top > rect.bottom && rect.right > rect.left;
+}
 
 } // namespace Frame::BoundsRect

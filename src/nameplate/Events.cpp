@@ -391,9 +391,11 @@ const void *PlateBeingRemoved(uint64_t guid) {
     return g_removingPlate;
 }
 
-// Number of slots (1-based max index). Because the slot array is SPARSE,
-// callers that iterate all plates must scan `1..GetSlotCount()` and skip the
-// slots where `GetGUIDByIndex` returns 0 — they can't stop at the first gap.
-int GetSlotCount() { return static_cast<int>(g_slots.size()); }
+int IndexOf(uint64_t guid) {
+    if (guid == 0)
+        return 0;
+    const auto it = std::find(g_slots.begin(), g_slots.end(), guid);
+    return it != g_slots.end() ? static_cast<int>(it - g_slots.begin()) + 1 : 0;
+}
 
 } // namespace NamePlate::Events

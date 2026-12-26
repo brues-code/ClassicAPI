@@ -20,11 +20,14 @@
 //     an empty bit array (CVar::Bitfield). An enemy plate is one whose unit
 //     takes no friendly plate
 //     (NamePlate::Side::IsEnemyPlate, the hit-test insets' type);
-//   - each stacking plate, by nameplateN number, moves up onto every placed
-//     stacking plate whose box its box overlaps: its centre goes to that
-//     plate's centre plus both box half heights plus 0.001. A box is the
-//     plate's size times nameplateOverlapH (0.8) across and nameplateOverlapV
-//     (1.1) up;
+//   - plates are placed one by one (FUN_1419B5DF0): players first, then elite
+//     and boss units, then the rest, each group by nameplateN number
+//     (OrderGroup puts bosses before elites, see below). A placed plate keeps
+//     its own spot unless it overlaps one placed before it;
+//   - each stacking plate moves up onto every placed stacking plate whose box
+//     its box overlaps: its centre goes to that plate's centre plus both box
+//     half heights plus 0.001. A box is the plate's size times
+//     nameplateOverlapH (0.8) across and nameplateOverlapV (1.1) up;
 //   - in a stack 6 or more plates tall each plate sits 0.7 of that height
 //     above the one below it (0.35 for 0.5), and a plate on one that moved
 //     follows it;
@@ -38,10 +41,12 @@
 //   - 3.80.2 scales the boxes about the screen's corner, which leaves
 //     nameplateOverlapH without effect and applies nameplateOverlapV twice to
 //     the gap. Here they scale the box about its centre, as their help texts
-//     say (WrathClassicAPI's port does the same);
-//   - 3.80.2 orders plates by two keys before the nameplateN number
-//     (FUN_1419B5DF0: a unit flag and a sub-object query, both unidentified).
-//     Here the number alone;
+//     say and as Forever 1.60.1 does (14240c380);
+//   - 3.80.2 and Forever put elites (rank 1 and 2) and bosses (the template's
+//     boss flag) in one group. The adds of a raid boss are elites too, so there
+//     they can push the boss's plate up. Here bosses come first, and a boss is
+//     also rank 3, 1.12's own boss rank: the one that shows a skull for the
+//     level;
 //   - 3.80.2 anchors a plate's BOTTOM at its point; 1.12 hangs its TOP from
 //     it, so the clamps on the bottom edge go through the plate's height.
 //
@@ -62,13 +67,15 @@
 #include "Offsets.h"
 #include "cvar/Bitfield.h"
 #include "cvar/Factory.h"
+#include "nameplate/Focus.h"
 #include "nameplate/Side.h"
+#include "nameplate/Stacking.h"
 #include "nameplate/Walk.h"
+#include "object/Resolve.h"
 #include "storm/List.h"
-#include "target/SoftInteract.h"
-#include "target/SoftUnit.h"
 #include "tick/FrameTick.h"
 #include "tick/WorldTick.h"
+#include "unit/Flags.h"
 
 #include <algorithm>
 #include <climits>
@@ -85,6 +92,9 @@ using CVar::Factory::Handle;
 
 constexpr int kBitEnemy = 1;    // Enum.NamePlateStackType.Enemy
 constexpr int kBitFriendly = 2; // Enum.NamePlateStackType.Friendly
+constexpr uint32_t kRankElite = 1;
+constexpr uint32_t kRankRareElite = 2;
+constexpr uint32_t kRankWorldBoss = 3;
 constexpr int kLongStack = 6;
 constexpr float kGap = 0.5f;
 constexpr float kLongStackGap = 0.35f;
@@ -114,7 +124,8 @@ struct Plate {
     float width, height;
     float cy;     // centre y at offset 0
     float hw, hh; // the box's half extents
-    int order;    // the nameplateN number: lower is placed first
+    int group;    // OrderGroup: lower is placed first
+    int order;    // the nameplateN number, within a group
     bool stacks;
     bool focus; // the target or a soft target
     Glide *glide;
@@ -138,18 +149,26 @@ float Extent(void *layout, uintptr_t slot) {
 
 // The nameplateN number of `guid`, or INT_MAX while it has none yet.
 int SlotOf(uint64_t guid) {
-    const int count = NamePlate::Events::GetSlotCount();
-    for (int i = 1; i <= count; ++i)
-        if (NamePlate::Events::GetGUIDByIndex(i) == guid)
-            return i;
-    return INT_MAX;
+    const int index = NamePlate::Events::IndexOf(guid);
+    return index != 0 ? index : INT_MAX;
 }
 
-bool IsFocus(uint64_t guid) {
-    return guid == Game::Read<uint64_t>(Offsets::VAR_CURRENT_SELECTION_GUID_LO) ||
-           guid == Target::SoftUnit::Get(Target::SoftUnit::Side::Enemy) ||
-           guid == Target::SoftUnit::Get(Target::SoftUnit::Side::Friend) ||
-           guid == Target::SoftInteract::Get();
+// Which plates are placed first: 0 a player, 1 a boss, 2 an elite, 3 any other
+// unit, 4 none.
+int OrderGroup(uint64_t guid) {
+    const auto *unit = static_cast<const uint8_t *>(Object::ByGuid(Offsets::TYPEMASK_UNIT, guid));
+    if (unit == nullptr)
+        return 4;
+    if (Unit::Flags::IsPlayerObject(unit))
+        return 0;
+    const auto *creature = Game::Read<const uint8_t *>(unit, Offsets::OFF_UNIT_CREATURE_CACHE_ROW);
+    const bool boss = creature != nullptr && (Game::Read<uint32_t>(creature, Offsets::OFF_CREATURE_TYPE_FLAGS) &
+                                              Offsets::CREATURE_TYPE_FLAG_BOSS) != 0;
+    using GetCreatureRank_t = uint32_t(__fastcall *)(const void *unit);
+    const uint32_t rank = reinterpret_cast<GetCreatureRank_t>(Offsets::FUN_UNIT_GET_CREATURE_RANK)(unit);
+    if (boss || rank == kRankWorldBoss)
+        return 1;
+    return rank == kRankElite || rank == kRankRareElite ? 2 : 3;
 }
 
 // The shown plates, in the engine's list order, as LayoutNamePlates walks it.
@@ -174,10 +193,11 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
         p.cy = p.point[1] - p.height * 0.5f;
         p.hw = p.width * overlapH * 0.5f;
         p.hh = p.height * overlapV * 0.5f;
+        p.group = OrderGroup(guid);
         p.order = SlotOf(guid);
         p.stacks = (stackEnemy || stackFriendly) &&
                    (NamePlate::Side::IsEnemyPlate(frame) ? stackEnemy : stackFriendly);
-        p.focus = IsFocus(guid);
+        p.focus = NamePlate::Focus::Rank(guid) != 0;
 
         // A plate placed here keeps its glide while it stacks or is still
         // gliding back; one back at 0 that no longer stacks, or now showing
@@ -205,15 +225,17 @@ bool Overlaps(const Plate &a, const Plate &b) {
            std::fabs(Centre(a) - Centre(b)) < a.hh + b.hh;
 }
 
-// Each stacking plate, by nameplateN number, moves up onto every placed plate
-// its box overlaps; then a tall stack closes up.
+// Each stacking plate, in order, moves up onto every placed plate its box
+// overlaps; then a tall stack closes up.
 void Stack() {
     g_order.clear();
     for (int i = 0; i < static_cast<int>(g_plates.size()); ++i)
         if (g_plates[i].stacks)
             g_order.push_back(i);
-    std::stable_sort(g_order.begin(), g_order.end(),
-                     [](int a, int b) { return g_plates[a].order < g_plates[b].order; });
+    std::stable_sort(g_order.begin(), g_order.end(), [](int a, int b) {
+        const Plate &p = g_plates[a], &q = g_plates[b];
+        return p.group != q.group ? p.group < q.group : p.order < q.order;
+    });
 
     // Placed plates, lowest centre first.
     g_placed.clear();
@@ -399,5 +421,7 @@ void Register() {
 const Game::ModuleAutoRegister _autoreg{&Register};
 
 } // namespace
+
+bool IsOn() { return CVar::Bitfield::Get(g_types, kBitEnemy) || CVar::Bitfield::Get(g_types, kBitFriendly); }
 
 } // namespace NamePlate::Stacking

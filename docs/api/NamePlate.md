@@ -138,8 +138,14 @@ the game keeps nameplates apart as usual. It moves each nameplate up,
 down, left, or right until the nameplate does not touch the others. The
 game saves the value with your settings.
 
-- Nameplates stack in the order of their `nameplateN` number. A nameplate
-  moves up onto each nameplate with a lower number that it overlaps.
+- The game places the nameplates one after the other. Players come first,
+  then bosses, then elites, then all other units. In each group, the
+  nameplate with the lower `nameplateN` number comes first. Here, a boss is
+  a unit with the `"worldboss"` classification, or a unit that the game data
+  marks as a boss.
+- A nameplate moves up onto each nameplate that came before it and that it
+  overlaps. As a result, the nameplate of a boss does not move up because of
+  the nameplates of its adds.
 - Two nameplates overlap when their boxes touch. The box of a nameplate is
   its width times `nameplateOverlapH` (default `0.8`) and its height times
   `nameplateOverlapV` (default `1.1`). The box has the same center as the
@@ -156,6 +162,13 @@ game saves the value with your settings.
   target, the bottom also stays above 10% of the screen height.
 - Nameplates that do not stack stay apart from the stacked nameplates and
   from each other. This is the same as when no bit is set.
+- When nameplates cover each other, the nameplate of your target is on top.
+  Then come the nameplates of the soft enemy, the soft friend, and the soft
+  interact unit. For all other units, the nearer unit is on top. The
+  nameplate on top also gets the mouse clicks. Chat bubbles stay above all
+  nameplates.
+- While a nameplate is on top of another, `GetFrameLevel()` still returns the
+  frame level that the nameplate or the addon set.
 
 ```lua
 /dump C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)

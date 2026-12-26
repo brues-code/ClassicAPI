@@ -68,6 +68,12 @@ using AutoSubscribeBefore = AutoList<struct AutoSubscribeBeforeTag, Callback>;
 // which TakeAfterUpdate redirects. Same module pattern and unspecified order.
 using AutoSubscribeAfterUpdate = AutoList<struct AutoSubscribeAfterUpdateTag, Callback>;
 
+// Subscribers that run right after the draw, before every tail subscriber
+// (WorldTick's, which run scripts, among them). For putting back what an
+// after-update subscriber changed for the draw alone. Same module pattern and
+// unspecified order.
+using AutoSubscribeAfterDraw = AutoList<struct AutoSubscribeAfterDrawTag, Callback>;
+
 // Points the drain's call site at the after-update subscribers, keeping what
 // it called (the engine's drain, or another DLL's redirect of it) to call
 // after them. Runs on every registration pass, game and glue, so a site

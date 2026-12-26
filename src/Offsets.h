@@ -3671,6 +3671,10 @@ enum Offsets {
     // Used by `Script_UnitName`'s creature path and by VanillaMinimapTracking's
     // subname-based blip filter (`src/Blips.cpp::ExtractUnitSubName`).
     OFF_UNIT_CREATURE_CACHE_ROW = 0xB30,
+    // CGUnit_C::GetCreatureRank — `uint32_t __fastcall(unit)`, plain RET: the
+    // row's rank (OFF_CREATURE_RANK), 0 without a row or for a unit with a pet
+    // number (descriptor +0x214). UnitClassification's own read.
+    FUN_UNIT_GET_CREATURE_RANK = 0x00605620,
     OFF_CREATURE_CACHE_SUB_NAME = 0x10,
     // CreatureFamily id within the +0xB30 cache row — the value the engine's
     // `Script_UnitCreatureFamily` (`0x0051A310`) reads via its family helper

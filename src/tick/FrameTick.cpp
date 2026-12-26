@@ -38,6 +38,8 @@ void __stdcall UIRenderRoot_h(const float *bounds, float elapsed) {
     for (auto *node = AutoSubscribeBefore::head; node != nullptr; node = node->next)
         node->fn();
     UIRenderRoot_o(bounds, elapsed);
+    for (auto *node = AutoSubscribeAfterDraw::head; node != nullptr; node = node->next)
+        node->fn();
     for (auto *node = AutoSubscribe::head; node != nullptr; node = node->next)
         node->fn();
 }
