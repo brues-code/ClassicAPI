@@ -51,8 +51,8 @@
 // the input, it is 1.12's own: reach is UNIT_FIELD_COMBATREACH (what its
 // melee and interact ranges add), the model's box is the bounds the engine
 // stores when the model loads (+0xC0) times the scale, the frustum is the world
-// frame's own view-projection, and line of sight is CWorld::Intersect with
-// the LoS geometry, between the two units at half their model height.
+// frame's own view-projection, and line of sight is Unit::Sight's (3.80.2's own
+// test, cached).
 //
 // Not in 1.12, so not here: the "trivial" and the 0x1000 template bits, the
 // spec's melee weight (MeleeA is used), unit flags3, the exclusion's
@@ -79,6 +79,7 @@
 #include "unit/Identity.h"
 #include "unit/Position.h"
 #include "unit/Relation.h"
+#include "unit/Sight.h"
 
 #include <algorithm>
 #include <cmath>
@@ -90,8 +91,6 @@ namespace {
 
 using Transform_t = float *(__fastcall *)(float *out, const float *v, const float *m);
 using Row_t = void(__thiscall *)(void *camera, float *out);
-using Intersect_t = char(__fastcall *)(const float *start, const float *end, int unused,
-                                       float *hit, float *t, uint32_t flags);
 
 constexpr float kPi = 3.14159265f;
 constexpr float kDeg = 0.017453292f;
@@ -134,7 +133,7 @@ struct Entry {
     float cone;
     float score;
     float tabScore;
-    bool playerLos; // Visible came from the player's ray, not only the camera's
+    bool playerLos; // the player sees it, not only the camera
 };
 
 std::vector<Entry> g_entries;
@@ -236,36 +235,6 @@ bool BoxInFrustum(const Camera &c, const Entry &e) {
 // Line of sight is needed for an enemy that is not a player (FUN_1405e7030).
 bool NeedsLos(uint32_t flags) { return (flags & (Enemy | Player)) == Enemy; }
 
-// A clear ray from a point to the entry's mid-height. 3.80.2's LOS test
-// (FUN_1405f48b0 -> FUN_1405f4fe0) keeps two results per GUID, from the player
-// and from the camera (camera +0x10), and its last argument's bit 0 adds the
-// camera's: the Visible bit asks for either (arg 1), the NoLOS score term asks
-// for the player's alone (arg 0).
-bool ClearRay(const float *start, const Entry &e) {
-    const float end[3] = {e.pos[0], e.pos[1], e.pos[2] + e.base + 0.5f * e.height};
-    float hit[3];
-    float t = 1.0f;
-    const char blocked = reinterpret_cast<Intersect_t>(Offsets::FUN_CWORLD_INTERSECT)(
-        start, end, 0, hit, &t, Offsets::WORLD_TRACE_CLASS_LOS);
-    return blocked == 0 || t < 0.0f || t > 1.0f;
-}
-
-bool PlayerLos(const Entry &player, const Entry &e) {
-    const float start[3] = {player.pos[0], player.pos[1],
-                            player.pos[2] + player.base + 0.5f * player.height};
-    return ClearRay(start, e);
-}
-
-// 3.80.2's melee range (FUN_1414c71e0): both reaches plus 4/3, at least 5.
-bool MeleeRange(void *a, const float *aPos, void *b, const float *bPos) {
-    const float leeway = Game::Read<float>(static_cast<uintptr_t>(Offsets::VAR_MELEE_REACH_LEEWAY));
-    const float floor = Game::Read<float>(static_cast<uintptr_t>(Offsets::VAR_MELEE_REACH_MIN));
-    const float range = std::max(
-        Unit::Position::CombatReach(a) + Unit::Position::CombatReach(b) + leeway, floor);
-    const float dx = aPos[0] - bPos[0], dy = aPos[1] - bPos[1], dz = aPos[2] - bPos[2];
-    return dx * dx + dy * dy + dz * dz < range * range;
-}
-
 // FUN_1405e3490: the player is engaged (a pet in combat, or attacking), and
 // the unit is in it — by TargetPriorityCombatLock 1 any of in combat, a pet
 // in combat or attacking; otherwise in combat and one of the other two.
@@ -317,14 +286,11 @@ bool Friendly(const void *player, const void *unit) {
            Unit::Relation::Reaction(unit, player) >= 4;
 }
 
-// The model's box from its bounds (+0xC0, model space) and the object's
-// scale: the half width about the position, and the bottom and height.
 void ReadBox(void *object, Entry &e) {
-    const float scale = Game::Read<float>(object, Offsets::OFF_CGOBJECT_SCALE);
-    const float *b = Game::Ptr<float>(object, Offsets::OFF_CGOBJECT_BOUNDS);
-    e.radius = 0.5f * std::max(b[3] - b[0], b[4] - b[1]) * scale;
-    e.base = b[2] * scale;
-    e.height = (b[5] - b[2]) * scale;
+    const Unit::Sight::Box box = Unit::Sight::ReadBox(object);
+    e.radius = box.radius;
+    e.base = box.base;
+    e.height = box.height;
 }
 
 // 3.80.2's interact test (FUN_1405e6f70), on 1.12's own judgement: the
@@ -443,8 +409,8 @@ bool Geometry(const Camera &c, const Entry &player, float facing, const Bank &ba
         if (!NeedsLos(e.flags)) {
             e.flags |= Visible;
         } else {
-            e.playerLos = PlayerLos(player, e);
-            if (e.playerLos || ClearRay(c.pos, e))
+            e.playerLos = Unit::Sight::Sees(e.guid, false);
+            if (e.playerLos || Unit::Sight::Sees(e.guid, true))
                 e.flags |= Visible;
         }
     }
@@ -464,12 +430,12 @@ bool Geometry(const Camera &c, const Entry &player, float facing, const Bank &ba
 
     bool hitsMe = false;
     if ((e.flags & Enemy) != 0) {
-        if (MeleeRange(player.object, player.pos, e.object, e.pos))
+        if (Unit::Position::InMeleeRange(player.object, player.pos, e.object, e.pos))
             e.flags |= InMelee;
         const uint8_t *fields = Object::Fields(e.object);
         hitsMe = fields != nullptr &&
                  Game::Read<uint64_t>(fields, Offsets::OFF_UNIT_FIELD_TARGET) == player.guid &&
-                 MeleeRange(e.object, e.pos, player.object, player.pos);
+                 Unit::Position::InMeleeRange(e.object, e.pos, player.object, player.pos);
     }
     if (e.aFace > bank.angOuter && e.aCam > bank.angOuter && !hitsMe &&
         d >= rad && d >= kCloseDistance)
@@ -597,7 +563,6 @@ void Build() {
     player.guid = Unit::Identity::PlayerGuid();
     if (!Unit::Position::Read(playerObj, player.pos))
         return;
-    ReadBox(playerObj, player);
     const float facing = Unit::Position::Facing(playerObj);
     const Bank &bank = kBanks[kBank];
     Pvp pvp;

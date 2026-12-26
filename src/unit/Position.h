@@ -17,6 +17,7 @@
 #include "Offsets.h"
 #include "object/Resolve.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -110,6 +111,18 @@ inline float BoundingRadius(const void *obj) {
     if (fields == nullptr)
         return 0.0f;
     return Game::Read<float>(fields, Offsets::OFF_UNIT_FIELD_BOUNDING_RADIUS);
+}
+
+// Whether two units are in melee range of each other, as 3.80.2 asks it
+// (FUN_1414c71e0): both reaches plus the leeway, at least the engine's floor,
+// against the full 3D distance. Not the swing gate, which ignores height:
+// Combat::Swing::InMeleeRange.
+inline bool InMeleeRange(const void *a, const float aPos[3], const void *b, const float bPos[3]) {
+    const float leeway = Game::Read<float>(static_cast<uintptr_t>(Offsets::VAR_MELEE_REACH_LEEWAY));
+    const float floor = Game::Read<float>(static_cast<uintptr_t>(Offsets::VAR_MELEE_REACH_MIN));
+    const float range = std::max(CombatReach(a) + CombatReach(b) + leeway, floor);
+    const float dx = aPos[0] - bPos[0], dy = aPos[1] - bPos[1], dz = aPos[2] - bPos[2];
+    return dx * dx + dy * dy + dz * dz < range * range;
 }
 
 } // namespace Unit::Position

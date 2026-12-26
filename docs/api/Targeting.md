@@ -390,10 +390,11 @@ When you are not flagged for PvP, it does not pick a unit that is flagged
 for PvP, except in a duel, in free-for-all PvP, or on a battleground. Soft friend picks a living, friendly unit that you can assist, for
 example a party member. Neither picks you or a unit that you control. The
 unit must be on the screen, in line of sight (for an enemy that is not a
-player), not far behind you, and inside the arc. Units farther from where
-you and the camera face must be nearer: the full distance (51 yards) is
-allowed only near the front. If more than one unit qualifies, the best one
-wins. The best unit is near the center of the view and near to you. A unit
+player), not far behind you, and inside the arc. An enemy in melee range is
+always in line of sight. Units farther from where you and the camera face
+must be nearer: the full distance (51 yards) is allowed only near the
+front. If more than one unit qualifies, the best one wins. The best unit is
+near the center of the view and near to you. A unit
 in melee range, a unit in the center of the camera, and an enemy that is in
 combat with you while you attack count for more. Critters count for much
 less. The pick is made again 10 times each second. Between two picks, a soft
