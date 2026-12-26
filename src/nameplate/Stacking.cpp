@@ -28,6 +28,10 @@
 //     its box overlaps: its centre goes to that plate's centre plus both box
 //     half heights plus 0.001. A box is the plate's size times
 //     nameplateOverlapH (0.8) across and nameplateOverlapV (1.1) up;
+//   - plate:SetStackingBoundsFrame(frame) (0x140C606E0) makes the box that
+//     frame's rect instead of the plate's. The plate keeps the frame until it
+//     is given another, also when it goes on to show another unit. As in
+//     Forever (142407750), only a frame whose parent is the plate counts;
 //   - in a stack 6 or more plates tall each plate sits 0.7 of that height
 //     above the one below it (0.35 for 0.5), and a plate on one that moved
 //     follows it;
@@ -67,6 +71,8 @@
 #include "Offsets.h"
 #include "cvar/Bitfield.h"
 #include "cvar/Factory.h"
+#include "frame/Destruction.h"
+#include "frame/Layout.h"
 #include "nameplate/Focus.h"
 #include "nameplate/Side.h"
 #include "nameplate/Stacking.h"
@@ -118,11 +124,14 @@ struct Glide {
 std::unordered_map<const uint8_t *, Glide> g_glides;
 bool g_gliding = false;
 
+// Each plate's stacking bounds frame.
+std::unordered_map<const void *, void *> g_bounds;
+
 struct Plate {
     uint8_t *frame;
     float point[2]; // where the engine hangs the plate's TOP from
     float width, height;
-    float cy;     // centre y at offset 0
+    float cx, cy; // the box's centre at offset 0
     float hw, hh; // the box's half extents
     int group;    // OrderGroup: lower is placed first
     int order;    // the nameplateN number, within a group
@@ -171,6 +180,24 @@ int OrderGroup(uint64_t guid) {
     return rank == kRankElite || rank == kRankRareElite ? 2 : 3;
 }
 
+// The rect that the plate's box is made from, with the plate hung from `point`:
+// its stacking bounds frame's where that counts, else its own.
+Frame::Layout::Rect BoxRect(void *plate, const float point[2], float width, float height) {
+    const auto it = g_bounds.find(plate);
+    void *bounds = it != g_bounds.end() ? it->second : nullptr;
+    Frame::Layout::Rect whole, part;
+    if (bounds != nullptr && Game::Read<void *>(bounds, Offsets::OFF_REGION_PARENT) == plate &&
+        Frame::Layout::GetResolvedRect(plate, whole) && Frame::Layout::GetResolvedRect(bounds, part) &&
+        part.right > part.left && part.top > part.bottom) {
+        // From where the plate stands now to where the point puts it.
+        const float dx = point[0] - (whole.left + whole.right) * 0.5f;
+        const float dy = point[1] - whole.top;
+        return {part.bottom + dy, part.left + dx, part.top + dy, part.right + dx};
+    }
+    const float left = point[0] - width * 0.5f;
+    return {point[1] - height, left, point[1], left + width};
+}
+
 // The shown plates, in the engine's list order, as LayoutNamePlates walks it.
 void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV) {
     g_plates.clear();
@@ -190,9 +217,11 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
         void *layout = LayoutOf(frame);
         p.width = Extent(layout, Offsets::VTBL_LAYOUT_GET_WIDTH);
         p.height = Extent(layout, Offsets::VTBL_LAYOUT_GET_HEIGHT);
-        p.cy = p.point[1] - p.height * 0.5f;
-        p.hw = p.width * overlapH * 0.5f;
-        p.hh = p.height * overlapV * 0.5f;
+        const Frame::Layout::Rect box = BoxRect(frame, p.point, p.width, p.height);
+        p.cx = (box.left + box.right) * 0.5f;
+        p.cy = (box.bottom + box.top) * 0.5f;
+        p.hw = (box.right - box.left) * overlapH * 0.5f;
+        p.hh = (box.top - box.bottom) * overlapV * 0.5f;
         p.group = OrderGroup(guid);
         p.order = SlotOf(guid);
         p.stacks = (stackEnemy || stackFriendly) &&
@@ -221,7 +250,7 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
 float Centre(const Plate &p) { return p.cy + p.target; }
 
 bool Overlaps(const Plate &a, const Plate &b) {
-    return std::fabs(a.point[0] - b.point[0]) < a.hw + b.hw &&
+    return std::fabs(a.cx - b.cx) < a.hw + b.hw &&
            std::fabs(Centre(a) - Centre(b)) < a.hh + b.hh;
 }
 
@@ -405,6 +434,50 @@ int __fastcall OnChange(Handle, const char *, const char *, void *) {
     return 1;
 }
 
+#define BOUNDS_USAGE "Usage: self:SetStackingBoundsFrame(frame)"
+
+int __fastcall Script_SetStackingBoundsFrame(void *L) {
+    void *plate = Game::Lua::ResolveFrame(L);
+    if (plate == nullptr)
+        return 0;
+    void *frame = Game::Lua::ResolveFrame(L, 2, false);
+    if (!NamePlate::IsNamePlate(plate) || frame == nullptr) {
+        Game::Lua::Error(L, BOUNDS_USAGE);
+        return 0;
+    }
+    g_bounds[plate] = frame;
+    RequestLayout();
+    return 0;
+}
+
+const Game::Lua::FrameMethodEntry kMethods[] = {
+    {"SetStackingBoundsFrame", &Script_SetStackingBoundsFrame},
+};
+const Game::Doc::Field kBoundsArgs[] = {
+    Game::Doc::Req("frame", "SimpleFrame", "A child frame of the nameplate."),
+};
+const Game::Doc::Function kSetStackingBoundsFrame{
+    "Nameplates only. Sets the frame whose rect is the nameplate's box when nameplates stack. A frame that is not a "
+    "child of the nameplate has no effect: then the box is the nameplate itself.",
+    kBoundsArgs, {}};
+const Game::Doc::Method kDocs[] = {
+    {"SetStackingBoundsFrame", &kSetStackingBoundsFrame},
+};
+
+void OnFrameDestroyed(void *frame) {
+    if (g_bounds.empty())
+        return;
+    g_bounds.erase(frame);
+    for (auto it = g_bounds.begin(); it != g_bounds.end();) {
+        if (it->second == frame)
+            it = g_bounds.erase(it);
+        else
+            ++it;
+    }
+}
+
+const Frame::Destruction::AutoSubscribe _destroyed{&OnFrameDestroyed};
+
 const Game::Lua::EnumIntegerEntry kStackTypeEntries[] = {{"None", 0}, {"Enemy", 1}, {"Friendly", 2}};
 
 void Register() {
@@ -416,6 +489,8 @@ void Register() {
                                          Offsets::CVAR_CATEGORY_GAME, "0.8", &OnChange);
     g_overlapV = CVar::Factory::Register("nameplateOverlapV", "Percentage amount for vertical overlap of nameplates",
                                          Offsets::CVAR_CATEGORY_GAME, "1.1", &OnChange);
+    // A plate is a CSimpleButton and has no method table of its own.
+    Game::Lua::RegisterFrameMethods(reinterpret_cast<void *>(Offsets::VAR_BUTTON_METHOD_REGISTRY), kMethods, kDocs);
 }
 
 const Game::ModuleAutoRegister _autoreg{&Register};

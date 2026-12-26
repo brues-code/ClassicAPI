@@ -149,7 +149,8 @@ game saves the value with your settings.
 - Two nameplates overlap when their boxes touch. The box of a nameplate is
   its width times `nameplateOverlapH` (default `0.8`) and its height times
   `nameplateOverlapV` (default `1.1`). The box has the same center as the
-  nameplate.
+  nameplate. An addon can make the box from a different frame with
+  [`nameplate:SetStackingBoundsFrame`](#nameplatesetstackingboundsframeframe).
 - If `nameplateOverlapH` is smaller, nameplates that are side by side can
   come closer before one moves. If `nameplateOverlapV` is larger, stacked
   nameplates have more space between them.
@@ -173,6 +174,38 @@ game saves the value with your settings.
 ```lua
 /dump C_CVar.SetCVarBitfield("nameplateStackingTypes", Enum.NamePlateStackType.Enemy, true)
 /dump SetCVar("nameplateOverlapV", "0.8")  -- stacked nameplates sit closer together
+```
+
+## `nameplate:SetStackingBoundsFrame(frame)`
+
+Selects the frame that sets the size and the position of a nameplate's box
+when nameplates stack (see
+[`nameplateStackingTypes`](#nameplatestackingtypes)). Use it when the parts
+that you draw are not the same size as the nameplate, for example when a guild
+name is below it. The function has no effect on the nameplate itself or on the
+area that takes clicks.
+
+- `frame` must be a child of the nameplate: its parent is the nameplate. If the
+  parent is a different frame, or if `frame` has no size, the box is the
+  nameplate itself.
+- `frame` can be hidden, and it does not have to draw anything.
+- The box follows `frame`. If you move `frame` or change its size, the box
+  changes the next time that a nameplate moves. You do not have to call the
+  function again.
+- The nameplate keeps `frame` when it shows a different unit. Thus one call for
+  each nameplate is sufficient. A `/reload` clears it.
+- To use the nameplate itself again, call the function with the nameplate as
+  `frame`.
+- The function causes an error if you call it on a frame that is not a
+  nameplate, or without a frame.
+
+```lua
+-- The box is the health bar, plus 14 below it for the guild name.
+local plate = C_NamePlate.GetNamePlateForUnit("target")
+local bounds = CreateFrame("Frame", nil, plate)
+bounds:SetPoint("TOPLEFT", myHealthBar, "TOPLEFT", 0, 0)
+bounds:SetPoint("BOTTOMRIGHT", myHealthBar, "BOTTOMRIGHT", 0, -14)
+plate:SetStackingBoundsFrame(bounds)
 ```
 
 ## `C_NamePlate.GetNamePlates([includeForbidden [, buf]])`

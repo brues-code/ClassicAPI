@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "Game.h"
 #include "Offsets.h"
 #include "object/Resolve.h"
 #include "storm/List.h"
@@ -24,6 +25,16 @@
 //
 // Header-only template — used by both the Lua-facing accessors in
 // `nameplate/Info.cpp` and the per-tick differ in `nameplate/Events.cpp`.
+
+namespace NamePlate {
+
+// Whether `frame` is one of the engine's own nameplates, by its vtable
+// pointer. An addon's plates are ordinary frames.
+inline bool IsNamePlate(const void *frame) {
+    return Game::Read<uintptr_t>(frame, 0) == Offsets::VAR_NAMEPLATE_VTABLE;
+}
+
+} // namespace NamePlate
 
 namespace NamePlate::Info {
 

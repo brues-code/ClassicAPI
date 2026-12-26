@@ -1203,6 +1203,7 @@ build instructions.
   - [`nameplateUseClassColorForFriendlyPlayerUnitNames`](NamePlate.md#nameplateuseclasscolorforfriendlyplayerunitnames)
   - [`nameplateMaxDistance`](NamePlate.md#nameplatemaxdistance)
   - [`nameplateStackingTypes`](NamePlate.md#nameplatestackingtypes)
+  - [`nameplate:SetStackingBoundsFrame(frame)`](NamePlate.md#nameplatesetstackingboundsframeframe)
   - [`C_NamePlate.GetNamePlates([includeForbidden [, buf]])`](NamePlate.md#c_nameplategetnameplatesincludeforbidden--buf)
   - [Reading region content from a default nameplate](NamePlate.md#reading-region-content-from-a-default-nameplate)
   - [`C_NamePlate.GetNamePlateForUnit(unitToken)`](NamePlate.md#c_nameplategetnameplateforunitunittoken)

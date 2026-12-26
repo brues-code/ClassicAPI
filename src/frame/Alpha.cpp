@@ -69,6 +69,7 @@
 #include "cvar/Factory.h"
 #include "frame/Destruction.h"
 #include "frame/ParentChange.h"
+#include "nameplate/Walk.h"
 
 #include <cstdint>
 #include <unordered_map>
@@ -78,6 +79,7 @@ namespace Frame::Alpha {
 
 namespace {
 
+using NamePlate::IsNamePlate;
 using SetFrameAlpha_t = void(__thiscall *)(void *frame, uint32_t alpha);
 using Recolor_t = void(__thiscall *)(void *region, int arg);
 using ScriptFn_t = int(__fastcall *)(void *L);
@@ -137,13 +139,6 @@ uint8_t DrawnUnder(const void *frame, uint8_t own, uint8_t parentDrawn) {
 uint8_t DrawnFor(void *frame, uint8_t own) {
     void *parent = Game::Read<void *>(frame, Offsets::OFF_REGION_PARENT);
     return parent != nullptr ? DrawnUnder(frame, own, *DrawnByte(parent)) : own;
-}
-
-// A live default nameplate, by its vtable pointer
-// (VAR_NAMEPLATE_VTABLE).
-bool IsNamePlate(const void *frame) {
-    return *reinterpret_cast<void *const *>(frame) ==
-           reinterpret_cast<void *>(static_cast<uintptr_t>(Offsets::VAR_NAMEPLATE_VTABLE));
 }
 
 // Anything parented under a plate, at any depth. Nameplate addons layer
