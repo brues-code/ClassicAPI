@@ -10,12 +10,15 @@ The server accepts one item in each mail. When you attach more than one item,
 `SendMail` sends one mail for each item, in slot order. It sends the next mail
 only after the server accepts the last one and the item is gone from the bags.
 
-- Each mail has the subject and the body that you give to `SendMail`.
+- Each mail has the body that you give to `SendMail`.
+- Each mail has the subject that you give to `SendMail`, with one exception. If
+  the subject is the title of the first attached item, each mail gets the title
+  of its own item.
 - The last mail contains the money.
 - Each mail costs 30 copper to send.
-- `SendMail` refuses cash on delivery with more than one item. Each mail has
-  its own cash on delivery, and the recipient could take the items in the
-  other mails for free.
+- `SendMail` refuses cash on delivery with more than one item, unless you set a
+  price for each item. See
+  [`SetSendMailCOD`](#setsendmailcodamount-peritem).
 - `SendMail` also refuses when you cannot pay for all the mails and the money.
 - You cannot change the attachments until the last mail is sent.
 
@@ -27,6 +30,11 @@ not sent stay attached, and the money is not sent. Call `SendMail` again to
 send them.
 
 If you close the mailbox, the mails that are not sent yet are canceled.
+
+The title of an item is its name from `GetSendMailItem`. For a stack, the count
+comes after the name, as in `Linen Cloth (20)`. The mail window puts this title
+in an empty subject box. The server accepts a maximum of 64 bytes in a subject,
+so a mail gets a shorter name if its title is too long.
 
 ```lua
 -- Attach the first 3 items in the backpack and send them
@@ -81,6 +89,29 @@ end
 
 Returns the cost to send the mail: the postage for each attached item, plus
 the money in the mail.
+
+## `SetSendMailCOD(amount[, perItem])`
+
+Sets the cash on delivery to `amount`, in copper. If no item is attached, this
+function does nothing.
+
+If `perItem` is `true`, `SendMail` sends each attached item with a cash on
+delivery of `amount`. The recipient pays `amount` for each mail. Without
+`perItem`, `SendMail` refuses cash on delivery with more than one item.
+
+If a mail fails, the price stays set for the items that were not sent. A new
+mail starts without a price. `SendMail` sends nothing if you set both money and
+cash on delivery.
+
+```lua
+-- Sell the first 3 stacks in the backpack for 50 silver each
+for slot = 1, 3 do
+    PickupContainerItem(0, slot)
+    ClickSendMailItemButton(slot)
+end
+SetSendMailCOD(5000, true)
+SendMail("Bob", "Your order", "")
+```
 
 ## `SetSendMailShowing(showing)`
 

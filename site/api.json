@@ -29828,9 +29828,12 @@
             "Nilable": false
           },
           {
-            "Type": "string",
+            "Nilable": false,
             "Name": "subject",
-            "Nilable": false
+            "Documentation": [
+              "The title of the first item, as in \"Linen Cloth (20)\", gives each mail its own item's title."
+            ],
+            "Type": "string"
           },
           {
             "Nilable": false,
@@ -30085,6 +30088,15 @@
             "Type": "WOWMONEY",
             "Name": "amount",
             "Nilable": false
+          },
+          {
+            "Nilable": false,
+            "Name": "perItem",
+            "Documentation": [
+              "Each attached item has this price. Without it, SendMail refuses more than one item."
+            ],
+            "Default": false,
+            "Type": "bool"
           }
         ]
       },

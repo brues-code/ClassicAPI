@@ -36,6 +36,9 @@ uint64_t Guid(int slot);
 int Count();
 int First();
 
+// Whether the cash on delivery is for each item (SetSendMailCOD's perItem).
+bool CodPerItem();
+
 // Puts `slot` into the engine's cells.
 void Focus(int slot);
 

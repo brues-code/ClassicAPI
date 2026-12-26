@@ -961,6 +961,7 @@ build instructions.
   - [`GetSendMailItem([sendMailIndex])`](Mail.md#getsendmailitemsendmailindex)
   - [`GetSendMailItemLink([sendMailIndex])`](Mail.md#getsendmailitemlinksendmailindex)
   - [`GetSendMailPrice()`](Mail.md#getsendmailprice)
+  - [`SetSendMailCOD(amount[, perItem])`](Mail.md#setsendmailcodamount-peritem)
   - [`SetSendMailShowing(showing)`](Mail.md#setsendmailshowingshowing)
   - [`AutoLootMailItem(index)`](Mail.md#autolootmailitemindex)
   - [`HasInboxItem(messageIndex)`](Mail.md#hasinboxitemmessageindex)

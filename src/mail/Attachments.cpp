@@ -22,7 +22,11 @@
 //   GetSendMailItemLink([index])                3.3.5 0x0056E3A0
 //   GameTooltip:SetSendMailItem([index])
 //   GetSendMailPrice()                          3.3.5 0x00571B00
-//   SetSendMailCOD(amount)                      3.3.5 0x0056D610
+//   SetSendMailCOD(amount[, perItem])           3.3.5 0x0056D610
+//
+// perItem is ours: 3.3.5 sends all items in one mail with one price. Here each
+// item is a mail of its own, so a price for the whole mail cannot be sent, and
+// the caller must say that it means a price for each.
 //
 // WITHOUT an index they mean slot 1, 1.12's only one. 3.3.5's
 // ClickSendMailItemButton() takes the first free slot instead, but 1.12's
@@ -67,6 +71,7 @@ struct Slot {
 Slot g_slots[kSlots];
 int g_focus = 1;
 bool g_sendMailShowing = false;
+bool g_codPerItem = false;
 
 using FireEvent_t = void(__fastcall *)(int eventID);
 using ClearCursor_t = void(__fastcall *)(int returnItem, int fireMoneyEvent);
@@ -208,10 +213,13 @@ int __fastcall Script_GetSendMailPrice(void *L) {
     return 1;
 }
 
-// The engine stores the amount only while its cells hold an item.
+// The engine stores the amount only while its cells hold an item, and only a
+// number. perItem never outlives the amount it came with.
 int __fastcall Script_SetSendMailCOD(void *L) {
-    if (const int slot = First())
+    const int slot = First();
+    if (slot != 0)
         Focus(slot);
+    g_codPerItem = slot != 0 && Game::Lua::IsNumber(L, 1) && Game::Lua::ToBoolean(L, 2);
     return Game::Lua::CallScript(Offsets::FUN_SCRIPT_SET_SEND_MAIL_COD, L);
 }
 
@@ -288,6 +296,7 @@ void __fastcall ResetCompose_h(int signal) {
         guids[slot - 1] = Guid(slot);
         Forget(slot);
     }
+    g_codPerItem = false;
     Send::Cancel();
     for (const uint64_t guid : guids)
         if (guid != 0)
@@ -350,11 +359,13 @@ const Game::Doc::Field kPriceRets[] = {
 const Game::Doc::Function kGetSendMailPrice{"Returns what the mail that the player writes costs to send.", {},
                                             kPriceRets, "MailGlobals"};
 
-const Game::Doc::Field kAmountArg[] = {
+const Game::Doc::Field kCodArgs[] = {
     Game::Doc::Req("amount", "WOWMONEY"),
+    Game::Doc::Opt("perItem", "bool", "false",
+                   "Each attached item has this price. Without it, SendMail refuses more than one item."),
 };
 const Game::Doc::Function kSetSendMailCOD{
-    "Sets the cash on delivery of the mail that the player writes; does nothing with no item attached.", kAmountArg,
+    "Sets the cash on delivery of the mail that the player writes; does nothing with no item attached.", kCodArgs,
     {}, "MailGlobals"};
 
 const Game::Doc::Field kShowingArgs[] = {
@@ -416,6 +427,8 @@ int Count() {
         count += Guid(slot) != 0;
     return count;
 }
+
+bool CodPerItem() { return g_codPerItem; }
 
 int First() {
     for (int slot = 1; slot <= kSlots; ++slot)

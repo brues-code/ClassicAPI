@@ -34,12 +34,18 @@
 // flood check (more than two CMSG_SEND_MAIL in one session update are dropped
 // without a reply).
 //
-// Every mail has the subject and body the player wrote. The last has the
-// money, so a mail that fails before it leaves the money on the draft and
-// another SendMail cannot send it twice. Cash on delivery is refused: each mail would have its own, and with
-// it on one mail the items of the others would be free to take. The postage of
-// all mails and the money must be there before the first one goes, so the
-// server does not refuse one halfway.
+// Every mail has the subject and body the player wrote. A subject that is the
+// first item's title is not one the player wrote: the mail window puts it there
+// (stock SendMailFrame_Update, "Linen Cloth (20)"), so each mail then has the
+// title of its own item. The window needs no change for that, and an empty
+// subject stays refused, as in the engine.
+//
+// The last mail has the money, so a mail that fails before it leaves the money
+// on the draft and another SendMail cannot send it twice. Cash on delivery is
+// refused unless SetSendMailCOD asked for it on each mail: with it on one mail
+// the items of the others would be free to take. The postage of all mails and
+// the money must be there before the first one goes, so the server does not
+// refuse one halfway.
 //
 // A mail that fails ends the queue through the engine's handler (its error
 // text, MAIL_FAILED). The items that were not sent and the money stay on the
@@ -51,6 +57,7 @@
 #include "Offsets.h"
 #include "event/Custom.h"
 #include "item/CGItem.h"
+#include "item/Link.h"
 #include "item/Location.h"
 #include "mail/Attachments.h"
 #include "mail/Result.h"
@@ -72,6 +79,10 @@ using DisplayError_t = void(__cdecl *)(int id, ...);
 using ResetCompose_t = void(__fastcall *)(int signal);
 using InventoryResultToError_t = int(__fastcall *)(int result);
 
+// The server drops a mail with a longer subject and sends no result
+// (tortoise-wow HandleSendMail). Bytes, so about 32 Cyrillic letters.
+constexpr size_t kMaxSubjectBytes = 64;
+
 enum class Stage {
     Idle,
     Result, // a mail is out, its result is not here
@@ -83,10 +94,12 @@ struct Queue {
     Stage stage = Stage::Idle;
     std::string target;
     std::string subject;
+    bool titled = false; // each mail has its item's title for a subject
     std::string body;
     uint32_t stationery = 0;
     uint32_t package = 0;
     uint32_t money = 0; // for the last mail
+    uint32_t cod = 0;   // for each mail
     int slot = 0;       // of the mail that is out
     bool replied = false;
 };
@@ -116,21 +129,46 @@ bool OwnedByPlayer(uint64_t guid) {
            Game::Read<uint64_t>(fields, Offsets::OFF_DESCRIPTOR_OWNER) == Unit::Identity::PlayerGuid();
 }
 
+// The title the mail window gives a mail for its item: the name that
+// GetSendMailItem returns, with the count of a stack. A name too long for
+// `maxBytes` is cut at a whole character, the count is not. Empty when the
+// client does not know the item.
+std::string ItemTitle(uint64_t guid, size_t maxBytes = std::string::npos) {
+    const auto *item = static_cast<const uint8_t *>(Object::ByGuid(Offsets::TYPEMASK_ITEM, guid));
+    char name[256];
+    if (!Item::Link::NameFromCGItem(item, name, sizeof(name)))
+        return {};
+    std::string title = name;
+    const uint32_t stack = Item::StackCount(item);
+    const std::string count = stack > 1 ? " (" + std::to_string(stack) + ")" : std::string();
+    if (title.size() + count.size() > maxBytes) {
+        size_t end = maxBytes - count.size();
+        while (end > 0 && (title[end] & 0xC0) == 0x80)
+            --end;
+        title.resize(end);
+    }
+    return title + count;
+}
+
 // The mail for the first attached item, field for field as SendMail
 // (0x004AEA01..0x004AEA7B) writes it.
 void SendNext() {
     g_queue.slot = Attachments::First();
     g_queue.stage = Stage::Result;
+    const uint64_t guid = Attachments::Guid(g_queue.slot);
+    std::string subject = g_queue.titled ? ItemTitle(guid, kMaxSubjectBytes) : g_queue.subject;
+    if (subject.empty())
+        subject = g_queue.subject;
     Net::OutPacket packet(Offsets::CMSG_SEND_MAIL);
     packet.PutGuid(Game::Read<uint64_t>(Offsets::VAR_MAILBOX_GUID));
     packet.PutString(g_queue.target.c_str());
-    packet.PutString(g_queue.subject.c_str());
+    packet.PutString(subject.c_str());
     packet.PutString(g_queue.body.c_str());
     packet.PutU32(g_queue.stationery);
     packet.PutU32(g_queue.package);
-    packet.PutGuid(Attachments::Guid(g_queue.slot));
+    packet.PutGuid(guid);
     packet.PutU32(Attachments::Count() == 1 ? g_queue.money : 0);
-    packet.PutU32(0); // cash on delivery
+    packet.PutU32(g_queue.cod);
     packet.PutGuid(0);
     packet.PutU8(0);
     packet.Send();
@@ -234,13 +272,17 @@ int __fastcall Script_SendMail(void *L) {
         return 0;
     }
 
-    if (Game::Read<uint32_t>(Offsets::VAR_SEND_MAIL_COD) != 0) {
+    const uint32_t money = Game::Read<uint32_t>(Offsets::VAR_SEND_MAIL_MONEY);
+    const uint32_t cod = Game::Read<uint32_t>(Offsets::VAR_SEND_MAIL_COD);
+    if (cod != 0 && !Attachments::CodPerItem()) {
         Event::Custom::Fire(Offsets::EVENT_UI_ERROR_MESSAGE, "%s",
                             Game::Lua::GlobalTextOr("ERR_MAIL_TOO_MANY_ATTACHMENTS",
                                                     "A mail included too many attachments."));
         return Refuse();
     }
-    const uint32_t money = Game::Read<uint32_t>(Offsets::VAR_SEND_MAIL_MONEY);
+    // The engine's too (0x004AE99E): a mail asks for money or brings it.
+    if (cod != 0 && money != 0)
+        return 0;
     const uint64_t cost = static_cast<uint64_t>(money) + static_cast<uint64_t>(Offsets::MAIL_POSTAGE) * count;
     if (cost > Coinage()) {
         ShowError(Offsets::GAME_ERROR_NOT_ENOUGH_MONEY);
@@ -249,17 +291,20 @@ int __fastcall Script_SendMail(void *L) {
 
     g_queue.target = target;
     g_queue.subject = subject;
+    g_queue.titled = g_queue.subject == ItemTitle(Attachments::Guid(Attachments::First()));
     g_queue.body = body;
     g_queue.stationery = stationery;
     g_queue.package = Game::Read<uint32_t>(Offsets::VAR_SEND_MAIL_PACKAGE);
     g_queue.money = money;
+    g_queue.cod = cod;
     SendNext();
     return 0;
 }
 
 const Game::Doc::Field kArgs[] = {
     Game::Doc::Req("target", "string"),
-    Game::Doc::Req("subject", "string"),
+    Game::Doc::Req("subject", "string",
+                   "The title of the first item, as in \"Linen Cloth (20)\", gives each mail its own item's title."),
     Game::Doc::Opt("body", "string", "\"\""),
 };
 const Game::Doc::Function kSendMail{
