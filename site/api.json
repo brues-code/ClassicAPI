@@ -37711,6 +37711,23 @@
     "Functions": [
       {
         "Type": "Function",
+        "Name": "SetStackingBoundsFrame",
+        "Documentation": [
+          "Nameplates only. Sets the frame whose text and textures make the nameplate's box when nameplates stack. A frame that is not a child of the nameplate has no effect: then the box is all that the nameplate draws."
+        ],
+        "Arguments": [
+          {
+            "Nilable": false,
+            "Name": "frame",
+            "Documentation": [
+              "A child frame of the nameplate."
+            ],
+            "Type": "SimpleFrame"
+          }
+        ]
+      },
+      {
+        "Type": "Function",
         "Name": "SetNormalTexture",
         "Documentation": [
           "Sets the texture the button shows in its normal state."
