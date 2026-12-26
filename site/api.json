@@ -730,14 +730,14 @@
         "Type": "Function",
         "Name": "GetActionUseCount",
         "Documentation": [
-          "Returns how many of an action's item you carry."
+          "Returns how many times you can use an action with the items or reagents you carry."
         ],
         "Returns": [
           {
             "Nilable": true,
             "Name": "count",
             "Documentation": [
-              "How many of the action's item you carry; 0 for an action with no item."
+              "How many of the action's item you carry, or how many casts of its spell your reagents allow; 0 for a spell that needs no reagents. Nothing for a slot outside 1 to 360."
             ],
             "Type": "number"
           }
@@ -764,7 +764,7 @@
             "Nilable": true,
             "Name": "displayCount",
             "Documentation": [
-              "The count of a consumable or stacking item; an empty string otherwise."
+              "The count of a consumable or stacking item, or of a spell that needs reagents; an empty string otherwise."
             ],
             "Type": "string"
           }
@@ -898,7 +898,7 @@
         "Type": "Function",
         "Name": "IsConsumableAction",
         "Documentation": [
-          "Returns whether an action uses up its item: ammunition, thrown weapons, or an item whose charges run out."
+          "Returns whether an action uses something up: ammunition, thrown weapons, an item whose charges run out, or a spell that needs reagents."
         ],
         "Returns": [
           {

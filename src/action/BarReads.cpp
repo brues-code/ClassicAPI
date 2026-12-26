@@ -51,9 +51,13 @@
 //   GetActionText           1..120 Script_GetActionText (EquipmentSet's co-hook
 //                           adds the set name); ours the same two branches.
 //                           Nothing when there is no text.
-//   GetActionUseCount       the cached count: VAR_ACTION_ITEM_COUNTS for an item
-//                           word (GetActionCount's 0x004E6C70), ours
-//                           ExtendedState::CachedCount.
+//   GetActionUseCount       an item's cached count: VAR_ACTION_ITEM_COUNTS for an
+//                           item word (GetActionCount's 0x004E6C70), ours
+//                           ExtendedState::CachedCount. With no item, the casts
+//                           the reagents of the slot's spell allow, as 3.80.2
+//                           fills its count array (FUN_14175fbc0 →
+//                           FUN_1413cafa0); 0 for a pet spell. 1.12's array is
+//                           item-only, so this one is counted on the read.
 //   GetActionDisplayCount(actionID [, maxDisplayCount, replacementString])
 //                           3.80.2's rule: a consumable or stackable action,
 //                           or one with no item and a count, shows its count,
@@ -62,7 +66,9 @@
 //                           its charges when it has 2 or more, else "".
 //   IsCurrentAction / IsAutoRepeatAction / IsAttackAction / IsEquippedAction
 //                           FUN_ACTION_SLOT_IS_* / the ExtendedState mirrors.
-//   IsConsumableAction      FUN_ACTION_SLOT_IS_CONSUMABLE / its item rule.
+//   IsConsumableAction      FUN_ACTION_SLOT_IS_CONSUMABLE / its item rule; with
+//                           no item, whether the slot's spell uses reagents
+//                           (3.80.2's FUN_14175d290).
 //   IsItemAction            the 0x80000000 tag.
 //   IsHelpfulAction / IsHarmfulAction(actionID, useNeutral)
 //                           3.80.2: a spell or item action (harmful also takes
@@ -83,6 +89,7 @@
 #include "equipmentset/Action.h"
 #include "item/Cooldown.h"
 #include "macro/ShowTooltip.h"
+#include "spell/CastCount.h"
 #include "spell/Cooldown.h"
 #include "spell/DisplayCount.h"
 #include "spell/Info.h"
@@ -330,24 +337,35 @@ int __fastcall Script_GetActionText(void *L) {
     return 1;
 }
 
+// The player spell of a slot with no item, its own or its macro's; 0 for a pet
+// spell, whose reagents 3.80.2 does not count.
+int ReagentSpell(int slot0) {
+    if (Action::SlotItem::ItemForSlot(slot0) != 0)
+        return 0;
+    uint32_t book = 0;
+    const uint32_t spell = Action::Slot::SpellFor(slot0, &book);
+    return book == 0 ? static_cast<int>(spell) : 0;
+}
+
 uint32_t UseCount(int slot0) {
     if (const uint32_t item = MacroItem(slot0))
         return reinterpret_cast<uint32_t(__fastcall *)(uint32_t)>(Offsets::FUN_ACTION_ITEM_COUNT)(item);
+    if (ItemOf(Action::Slot::Word(slot0)) == 0)
+        return static_cast<uint32_t>(::Spell::CastCount::ForSpell(ReagentSpell(slot0)));
     if (EngineSlot(slot0))
-        return ItemOf(Action::Slot::Word(slot0)) != 0
-                   ? reinterpret_cast<const uint32_t *>(
-                         static_cast<uintptr_t>(Offsets::VAR_ACTION_ITEM_COUNTS))[slot0]
-                   : 0;
+        return reinterpret_cast<const uint32_t *>(
+            static_cast<uintptr_t>(Offsets::VAR_ACTION_ITEM_COUNTS))[slot0];
     return ExtendedState::CachedCount(slot0);
 }
 
 bool IsConsumable(int slot0) {
     if (const uint32_t item = MacroItem(slot0))
         return ExtendedState::IsConsumableItem(item);
-    if (EngineSlot(slot0))
-        return SlotTest(Offsets::FUN_ACTION_SLOT_IS_CONSUMABLE, slot0);
-    const uint32_t item = ItemOf(Extended::Get(slot0));
-    return item != 0 && ExtendedState::IsConsumableItem(item);
+    const uint32_t item = ItemOf(Action::Slot::Word(slot0));
+    if (item == 0)
+        return ::Spell::CastCount::NeedsReagents(ReagentSpell(slot0));
+    return EngineSlot(slot0) ? SlotTest(Offsets::FUN_ACTION_SLOT_IS_CONSUMABLE, slot0)
+                             : ExtendedState::IsConsumableItem(item);
 }
 
 int __fastcall Script_GetActionUseCount(void *L) {
@@ -556,10 +574,13 @@ const Game::Doc::Function kGetActionText{"Returns the text an action button show
 
 const Game::Doc::Field kUseCountRets[] = {
     Game::Doc::Opt("count", "number", nullptr,
-                   "How many of the action's item you carry; 0 for an action with no item."),
+                   "How many of the action's item you carry, or how many casts of its spell "
+                   "your reagents allow; 0 for a spell that needs no reagents. Nothing for a "
+                   "slot outside 1 to 360."),
 };
-const Game::Doc::Function kGetActionUseCount{"Returns how many of an action's item you carry.",
-                                             kActionArgs, kUseCountRets};
+const Game::Doc::Function kGetActionUseCount{
+    "Returns how many times you can use an action with the items or reagents you carry.",
+    kActionArgs, kUseCountRets};
 
 const Game::Doc::Field kDisplayCountArgs[] = {
     Game::Doc::Req("actionID", "luaIndex", "The action slot, 1 to 360."),
@@ -569,7 +590,8 @@ const Game::Doc::Field kDisplayCountArgs[] = {
 };
 const Game::Doc::Field kDisplayCountRets[] = {
     Game::Doc::Opt("displayCount", "string", nullptr,
-                   "The count of a consumable or stacking item; an empty string otherwise."),
+                   "The count of a consumable or stacking item, or of a spell that needs "
+                   "reagents; an empty string otherwise."),
 };
 const Game::Doc::Function kGetActionDisplayCount{"Returns the count text an action button shows.",
                                                  kDisplayCountArgs, kDisplayCountRets};
@@ -605,8 +627,8 @@ const Game::Doc::Field kConsumableRets[] = {
     Game::Doc::Req("isConsumableAction", "bool"),
 };
 const Game::Doc::Function kIsConsumableAction{
-    "Returns whether an action uses up its item: ammunition, thrown weapons, or an item whose "
-    "charges run out.",
+    "Returns whether an action uses something up: ammunition, thrown weapons, an item whose "
+    "charges run out, or a spell that needs reagents.",
     kActionArgs, kConsumableRets};
 
 const Game::Doc::Field kItemRets[] = {
