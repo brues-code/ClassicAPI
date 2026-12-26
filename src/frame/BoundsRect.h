@@ -21,4 +21,10 @@ namespace Frame::BoundsRect {
 // its shown child frames, in layout units. False when it is empty.
 bool Of(void *frame, Frame::Layout::Rect &rect);
 
+// The smallest rect that holds what the frame draws: its shown font strings
+// with text and textures with an image, and those of its shown child frames,
+// in layout units. The frames' own rects do not count. False when it draws
+// nothing.
+bool OfContent(void *frame, Frame::Layout::Rect &rect);
+
 } // namespace Frame::BoundsRect

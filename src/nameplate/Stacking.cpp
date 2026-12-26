@@ -26,12 +26,15 @@
 //     its own spot unless it overlaps one placed before it;
 //   - each stacking plate moves up onto every placed stacking plate whose box
 //     its box overlaps: its centre goes to that plate's centre plus both box
-//     half heights plus 0.001. A box is the plate's size times
-//     nameplateOverlapH (0.8) across and nameplateOverlapV (1.1) up;
-//   - plate:SetStackingBoundsFrame(frame) (0x140C606E0) makes the box that
-//     frame's rect instead of the plate's. The plate keeps the frame until it
-//     is given another, also when it goes on to show another unit. As in
-//     Forever (142407750), only a frame whose parent is the plate counts;
+//     half heights plus 0.001. A box is the rect of what the plate draws
+//     (FUN_140588A20: shown font strings with text and textures with an image,
+//     at any depth), times nameplateOverlapH (0.8) across and
+//     nameplateOverlapV (1.1) up. A plate that draws nothing has no box and
+//     keeps its own spot;
+//   - plate:SetStackingBoundsFrame(frame) (0x140C606E0) makes the box from
+//     what that frame draws instead. The plate keeps the frame until it is
+//     given another, also when it goes on to show another unit. As in Forever
+//     (142407750), only a frame whose parent is the plate counts;
 //   - in a stack 6 or more plates tall each plate sits 0.7 of that height
 //     above the one below it (0.35 for 0.5), and a plate on one that moved
 //     follows it;
@@ -42,6 +45,8 @@
 //     stays at or below 92% of the screen height less half its box height;
 //     the target's or a soft target's also at or above 10% plus half its box.
 // Where this differs from 3.80.2:
+//   - 3.80.2 puts the plates' points that far apart, and not their boxes'
+//     centres. Plates that draw different things then overlap or leave a gap;
 //   - 3.80.2 scales the boxes about the screen's corner, which leaves
 //     nameplateOverlapH without effect and applies nameplateOverlapV twice to
 //     the gap. Here they scale the box about its centre, as their help texts
@@ -64,13 +69,15 @@
 //   - every other plate is seated by the engine after them, so 1.12's own
 //     search moves it off the stacked plates as off any seated plate.
 // The layout only runs in a frame where a plate was created or moved (the
-// world frame's reposition bit). While a plate glides, the world tick sets
-// the bit so the next frame lays out again.
+// world frame's reposition bit). 3.80.2 lays out every frame, so a cast bar
+// that appears on a still plate counts at once: while plates stack or glide,
+// the world tick sets the bit for the next frame.
 
 #include "Game.h"
 #include "Offsets.h"
 #include "cvar/Bitfield.h"
 #include "cvar/Factory.h"
+#include "frame/BoundsRect.h"
 #include "frame/Destruction.h"
 #include "frame/Layout.h"
 #include "nameplate/Focus.h"
@@ -87,6 +94,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <unordered_map>
 #include <vector>
 
@@ -114,11 +122,14 @@ Handle g_types = nullptr;
 Handle g_overlapH = nullptr;
 Handle g_overlapV = nullptr;
 
-// A plate frame this pass places: the unit it shows and its offset up.
+// A plate frame this pass places: the unit it shows, its offset up and where
+// its TOP is anchored (nowhere yet: NaN, equal to no place).
 struct Glide {
     uint64_t guid;
-    float offset;
-    bool seen;
+    float offset = 0.0f;
+    float x = std::numeric_limits<float>::quiet_NaN();
+    float top = std::numeric_limits<float>::quiet_NaN();
+    bool seen = false;
 };
 
 std::unordered_map<const uint8_t *, Glide> g_glides;
@@ -136,6 +147,7 @@ struct Plate {
     int group;    // OrderGroup: lower is placed first
     int order;    // the nameplateN number, within a group
     bool stacks;
+    bool boxed; // draws something
     bool focus; // the target or a soft target
     Glide *glide;
     float target = 0.0f;
@@ -181,21 +193,21 @@ int OrderGroup(uint64_t guid) {
 }
 
 // The rect that the plate's box is made from, with the plate hung from `point`:
-// its stacking bounds frame's where that counts, else its own.
-Frame::Layout::Rect BoxRect(void *plate, const float point[2], float width, float height) {
+// what the plate draws, or what its stacking bounds frame draws where that
+// frame counts. False when that is nothing.
+bool BoxRect(void *plate, const float point[2], Frame::Layout::Rect &box) {
     const auto it = g_bounds.find(plate);
     void *bounds = it != g_bounds.end() ? it->second : nullptr;
-    Frame::Layout::Rect whole, part;
-    if (bounds != nullptr && Game::Read<void *>(bounds, Offsets::OFF_REGION_PARENT) == plate &&
-        Frame::Layout::GetResolvedRect(plate, whole) && Frame::Layout::GetResolvedRect(bounds, part) &&
-        part.right > part.left && part.top > part.bottom) {
-        // From where the plate stands now to where the point puts it.
-        const float dx = point[0] - (whole.left + whole.right) * 0.5f;
-        const float dy = point[1] - whole.top;
-        return {part.bottom + dy, part.left + dx, part.top + dy, part.right + dx};
-    }
-    const float left = point[0] - width * 0.5f;
-    return {point[1] - height, left, point[1], left + width};
+    const bool counts = bounds != nullptr && Game::Read<void *>(bounds, Offsets::OFF_REGION_PARENT) == plate;
+    Frame::Layout::Rect whole;
+    if (!Frame::Layout::GetResolvedRect(plate, whole) ||
+        !Frame::BoundsRect::OfContent(counts ? bounds : plate, box))
+        return false;
+    // From where the plate stands now to where the point puts it.
+    const float dx = point[0] - (whole.left + whole.right) * 0.5f;
+    const float dy = point[1] - whole.top;
+    box = {box.bottom + dy, box.left + dx, box.top + dy, box.right + dx};
+    return true;
 }
 
 // The shown plates, in the engine's list order, as LayoutNamePlates walks it.
@@ -217,15 +229,20 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
         void *layout = LayoutOf(frame);
         p.width = Extent(layout, Offsets::VTBL_LAYOUT_GET_WIDTH);
         p.height = Extent(layout, Offsets::VTBL_LAYOUT_GET_HEIGHT);
-        const Frame::Layout::Rect box = BoxRect(frame, p.point, p.width, p.height);
-        p.cx = (box.left + box.right) * 0.5f;
-        p.cy = (box.bottom + box.top) * 0.5f;
-        p.hw = (box.right - box.left) * overlapH * 0.5f;
-        p.hh = (box.top - box.bottom) * overlapV * 0.5f;
         p.group = OrderGroup(guid);
         p.order = SlotOf(guid);
         p.stacks = (stackEnemy || stackFriendly) &&
                    (NamePlate::Side::IsEnemyPlate(frame) ? stackEnemy : stackFriendly);
+        Frame::Layout::Rect box;
+        p.boxed = p.stacks && BoxRect(frame, p.point, box);
+        if (p.boxed) {
+            p.cx = (box.left + box.right) * 0.5f;
+            p.cy = (box.bottom + box.top) * 0.5f;
+            p.hw = (box.right - box.left) * overlapH * 0.5f;
+            p.hh = (box.top - box.bottom) * overlapV * 0.5f;
+        } else {
+            p.hh = p.height * overlapV * 0.5f; // for the screen edges
+        }
         p.focus = NamePlate::Focus::Rank(guid) != 0;
 
         // A plate placed here keeps its glide while it stacks or is still
@@ -238,7 +255,7 @@ void Collect(bool stackEnemy, bool stackFriendly, float overlapH, float overlapV
             it = g_glides.end();
         }
         if (it == g_glides.end() && p.stacks)
-            it = g_glides.emplace(frame, Glide{guid, 0.0f, false}).first;
+            it = g_glides.emplace(frame, Glide{guid}).first;
         if (it != g_glides.end()) {
             it->second.seen = true;
             p.glide = &it->second;
@@ -259,7 +276,7 @@ bool Overlaps(const Plate &a, const Plate &b) {
 void Stack() {
     g_order.clear();
     for (int i = 0; i < static_cast<int>(g_plates.size()); ++i)
-        if (g_plates[i].stacks)
+        if (g_plates[i].boxed)
             g_order.push_back(i);
     std::stable_sort(g_order.begin(), g_order.end(), [](int a, int b) {
         const Plate &p = g_plates[a], &q = g_plates[b];
@@ -359,6 +376,11 @@ void Place(const Plate &p, Glide &glide, void *rootLayout, float step, float scr
     reinterpret_cast<void(__fastcall *)(int, const float *)>(Offsets::FUN_SCREEN_RECT_CLAIM)(
         Offsets::SCREEN_RECTS_NAMEPLATES, rect);
 
+    // Anchoring lays out every frame and region on the plate again.
+    if (x == glide.x && top == glide.top)
+        return;
+    glide.x = x;
+    glide.top = top;
     void *layout = LayoutOf(p.frame);
     reinterpret_cast<void(__fastcall *)(void *)>(Offsets::FUN_LAYOUT_CLEAR_ALL_POINTS)(layout);
     using SetPoint_t = void(__thiscall *)(void *layout, int point, void *relative, int relativePoint, float x,
@@ -423,7 +445,7 @@ void RequestLayout() {
 }
 
 void OnWorldTick() {
-    if (g_gliding)
+    if (g_gliding || IsOn())
         RequestLayout();
 }
 
@@ -457,14 +479,15 @@ const Game::Doc::Field kBoundsArgs[] = {
     Game::Doc::Req("frame", "SimpleFrame", "A child frame of the nameplate."),
 };
 const Game::Doc::Function kSetStackingBoundsFrame{
-    "Nameplates only. Sets the frame whose rect is the nameplate's box when nameplates stack. A frame that is not a "
-    "child of the nameplate has no effect: then the box is the nameplate itself.",
+    "Nameplates only. Sets the frame whose text and textures make the nameplate's box when nameplates stack. A frame "
+    "that is not a child of the nameplate has no effect: then the box is all that the nameplate draws.",
     kBoundsArgs, {}};
 const Game::Doc::Method kDocs[] = {
     {"SetStackingBoundsFrame", &kSetStackingBoundsFrame},
 };
 
 void OnFrameDestroyed(void *frame) {
+    g_glides.erase(static_cast<const uint8_t *>(frame));
     if (g_bounds.empty())
         return;
     g_bounds.erase(frame);

@@ -146,10 +146,13 @@ game saves the value with your settings.
 - A nameplate moves up onto each nameplate that came before it and that it
   overlaps. As a result, the nameplate of a boss does not move up because of
   the nameplates of its adds.
-- Two nameplates overlap when their boxes touch. The box of a nameplate is
-  its width times `nameplateOverlapH` (default `0.8`) and its height times
-  `nameplateOverlapV` (default `1.1`). The box has the same center as the
-  nameplate. An addon can make the box from a different frame with
+- Two nameplates overlap when their boxes touch. The box of a nameplate holds
+  all that the nameplate draws: its shown text and textures, and those of its
+  child frames. Empty space on the nameplate does not count.
+- The width of the box is multiplied by `nameplateOverlapH` (default `0.8`),
+  and its height by `nameplateOverlapV` (default `1.1`). The center of the box
+  stays in the same place.
+- An addon can make the box from only some parts of the nameplate with
   [`nameplate:SetStackingBoundsFrame`](#nameplatesetstackingboundsframeframe).
 - If `nameplateOverlapH` is smaller, nameplates that are side by side can
   come closer before one moves. If `nameplateOverlapV` is larger, stacked
@@ -178,33 +181,37 @@ game saves the value with your settings.
 
 ## `nameplate:SetStackingBoundsFrame(frame)`
 
-Selects the frame that sets the size and the position of a nameplate's box
-when nameplates stack (see
-[`nameplateStackingTypes`](#nameplatestackingtypes)). Use it when the parts
-that you draw are not the same size as the nameplate, for example when a guild
-name is below it. The function has no effect on the nameplate itself or on the
-area that takes clicks.
+Selects the frame that makes a nameplate's box when nameplates stack (see
+[`nameplateStackingTypes`](#nameplatestackingtypes)). Usually, the box holds
+all that the nameplate draws. Use this function to ignore some parts, for
+example a glow around the nameplate of your target. The function does not
+change the nameplate itself or the area that takes clicks.
 
+- The box holds the text and the textures of `frame` and of its child frames.
+  The size of `frame` itself does not count. A frame without text or textures
+  gives no box, and then the nameplate does not stack.
 - `frame` must be a child of the nameplate: its parent is the nameplate. If the
-  parent is a different frame, or if `frame` has no size, the box is the
-  nameplate itself.
-- `frame` can be hidden, and it does not have to draw anything.
-- The box follows `frame`. If you move `frame` or change its size, the box
-  changes the next time that a nameplate moves. You do not have to call the
-  function again.
+  parent is a different frame, the box holds all that the nameplate draws.
+- `frame` can be hidden, and its textures can be fully transparent. But a hidden
+  texture does not count.
+- The box follows the contents of `frame`. You do not have to call the function
+  again when they change.
 - The nameplate keeps `frame` when it shows a different unit. Thus one call for
   each nameplate is sufficient. A `/reload` clears it.
-- To use the nameplate itself again, call the function with the nameplate as
-  `frame`.
+- To use all that the nameplate draws again, call the function with the
+  nameplate as `frame`.
 - The function causes an error if you call it on a frame that is not a
   nameplate, or without a frame.
 
 ```lua
--- The box is the health bar, plus 14 below it for the guild name.
+-- Only the health bar and the 14 units below it count.
 local plate = C_NamePlate.GetNamePlateForUnit("target")
 local bounds = CreateFrame("Frame", nil, plate)
 bounds:SetPoint("TOPLEFT", myHealthBar, "TOPLEFT", 0, 0)
 bounds:SetPoint("BOTTOMRIGHT", myHealthBar, "BOTTOMRIGHT", 0, -14)
+local texture = bounds:CreateTexture()
+texture:SetAllPoints(bounds)
+texture:SetTexture(0, 0, 0, 0)  -- you cannot see it, but it counts
 plate:SetStackingBoundsFrame(bounds)
 ```
 

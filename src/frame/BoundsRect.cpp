@@ -27,6 +27,10 @@
 // this. The walk below is 4.3.4's, on the engine's own pieces: the rect
 // reader, the pending-layout test and resolve GetLeft uses, and the region
 // and child lists with their shown flags.
+//
+// The 3.80.2 client's walk (0x140588BA0) also takes a filter. The one it
+// measures nameplates with (0x1405911E0) lets through font strings with text
+// and textures with an image, and no frame: OfContent.
 
 #include "frame/BoundsRect.h"
 
@@ -54,20 +58,38 @@ void AddRegionRect(void *region, Rect &rect) {
     rect.top = own.top > rect.top ? own.top : rect.top;
 }
 
-void AddBounds(void *frame, Rect &rect) {
-    AddRegionRect(frame, rect);
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [&rect](void *region) {
-        if (Game::Read<int>(region, Offsets::OFF_REGION_DESIRED_SHOWN) != 0)
+// Whether a region draws: a font string with text or a texture with an image.
+bool HasContent(void *region) {
+    if (Game::Lua::IsA(region, Offsets::VAR_FONTSTRING_LUA_TYPE_ID)) {
+        const char *text = Game::Read<const char *>(region, Offsets::OFF_FONTSTRING_TEXT);
+        return text != nullptr && *text != '\0';
+    }
+    return Game::Lua::IsA(region, Offsets::VAR_TEXTURE_LUA_TYPE_ID) &&
+           Game::Read<void *>(region, Offsets::OFF_SIMPLETEXTURE_HTEXTURE) != nullptr;
+}
+
+void AddBounds(void *frame, Rect &rect, bool contentOnly) {
+    if (!contentOnly)
+        AddRegionRect(frame, rect);
+    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [&rect, contentOnly](void *region) {
+        if (Game::Read<int>(region, Offsets::OFF_REGION_DESIRED_SHOWN) != 0 && (!contentOnly || HasContent(region)))
             AddRegionRect(region, rect);
     });
     // CSimpleScrollFrame's override: everything but the scroll child.
     void *scrollChild = Game::Lua::IsA(frame, Offsets::VAR_SCROLLFRAME_LUA_TYPE_ID)
                             ? Game::Read<void *>(frame, Offsets::OFF_SCROLLFRAME_SCROLL_CHILD)
                             : nullptr;
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST, [&rect, scrollChild](void *child) {
-        if (child != scrollChild && Game::Read<int>(child, Offsets::OFF_FRAME_SHOWN) != 0)
-            AddBounds(child, rect);
-    });
+    Game::ForEachFrameListObject(
+        frame, Offsets::OFF_FRAME_CHILD_LIST, [&rect, scrollChild, contentOnly](void *child) {
+            if (child != scrollChild && Game::Read<int>(child, Offsets::OFF_FRAME_SHOWN) != 0)
+                AddBounds(child, rect, contentOnly);
+        });
+}
+
+bool Measure(void *frame, Rect &rect, bool contentOnly) {
+    rect = {FLT_MAX, FLT_MAX, 0.0f, 0.0f};
+    AddBounds(frame, rect, contentOnly);
+    return rect.top > rect.bottom && rect.right > rect.left;
 }
 
 int __fastcall Script_GetBoundsRect(void *L) {
@@ -113,10 +135,8 @@ const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
 
-bool Of(void *frame, Rect &rect) {
-    rect = {FLT_MAX, FLT_MAX, 0.0f, 0.0f};
-    AddBounds(frame, rect);
-    return rect.top > rect.bottom && rect.right > rect.left;
-}
+bool Of(void *frame, Rect &rect) { return Measure(frame, rect, false); }
+
+bool OfContent(void *frame, Rect &rect) { return Measure(frame, rect, true); }
 
 } // namespace Frame::BoundsRect
