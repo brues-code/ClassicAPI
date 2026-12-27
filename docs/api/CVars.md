@@ -136,7 +136,8 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `maxFPSBk` | `30` |  | Set background FPS limit. Min 8 | [System](System.md#frame-rate-limits-usemaxfps-maxfps-usemaxfpsbk-maxfpsbk-maxfpsloading) |
 | `maxFPSLoading` | `10` |  | Set loading screen max FPS | [System](System.md#frame-rate-limits-usemaxfps-maxfps-usemaxfpsbk-maxfpsbk-maxfpsloading) |
 | `nameplateMaxDistance` | `41` |  | The max distance to show nameplates. | [NamePlate](NamePlate.md#nameplatemaxdistance) |
-| `nameplateNotSelectedAlpha` | `0.5` |  | The alpha of a nameplate whose unit is not the target, from 0 to 1 | [NamePlate](NamePlate.md#nameplatenotselectedalpha) |
+| `nameplateNotSelectedAlpha` | `0.5` |  | When you have a target, the alpha of other nameplates (not used if value is negative). | [NamePlate](NamePlate.md#nameplatenotselectedalpha) |
+| `nameplateOccludedAlphaMult` | `1` |  | Alpha multiplier of nameplates for occluded targets. | [NamePlate](NamePlate.md#nameplateoccludedalphamult) |
 | `nameplateOverlapH` | `0.8` |  | Percentage amount for horizontal overlap of nameplates | [NamePlate](NamePlate.md#nameplatestackingtypes) |
 | `nameplateOverlapV` | `1.1` |  | Percentage amount for vertical overlap of nameplates | [NamePlate](NamePlate.md#nameplatestackingtypes) |
 | `nameplateSelectedAlpha` | `1` | Yes | The alpha of a nameplate whose unit is the target, from 0 to 1 | [NamePlate](NamePlate.md#nameplateselectedalpha) |

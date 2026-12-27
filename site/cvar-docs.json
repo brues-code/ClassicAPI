@@ -117,6 +117,7 @@
   "maxFPSLoading": ["System", "System.md#frame-rate-limits-usemaxfps-maxfps-usemaxfpsbk-maxfpsbk-maxfpsloading"],
   "nameplateMaxDistance": ["NamePlate", "NamePlate.md#nameplatemaxdistance"],
   "nameplateNotSelectedAlpha": ["NamePlate", "NamePlate.md#nameplatenotselectedalpha"],
+  "nameplateOccludedAlphaMult": ["NamePlate", "NamePlate.md#nameplateoccludedalphamult"],
   "nameplateOverlapH": ["NamePlate", "NamePlate.md#nameplatestackingtypes"],
   "nameplateOverlapV": ["NamePlate", "NamePlate.md#nameplatestackingtypes"],
   "nameplateSelectedAlpha": ["NamePlate", "NamePlate.md#nameplateselectedalpha"],

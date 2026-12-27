@@ -690,8 +690,14 @@
   {
     "Character": false,
     "Name": "nameplateNotSelectedAlpha",
-    "Help": "The alpha of a nameplate whose unit is not the target, from 0 to 1",
+    "Help": "When you have a target, the alpha of other nameplates (not used if value is negative).",
     "Default": "0.5"
+  },
+  {
+    "Character": false,
+    "Name": "nameplateOccludedAlphaMult",
+    "Help": "Alpha multiplier of nameplates for occluded targets.",
+    "Default": "1"
   },
   {
     "Character": false,
