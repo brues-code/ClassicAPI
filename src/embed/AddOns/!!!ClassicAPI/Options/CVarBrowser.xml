@@ -1,0 +1,188 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<!--
+	The Settings window's Console Variables page; see CVarBrowser.lua. The
+	title, the divider and the list's edges sit where SettingsListTemplate
+	has them, so the page lines up with the others.
+	-->
+
+	<Button name="ClassicAPICVarRowTemplate" mixin="ClassicAPICVarRowMixin" virtual="true">
+		<Size y="20"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="SelectedHighlight" setAllPoints="true" hidden="true">
+					<Color r="1" g="0.82" b="0" a="0.2"/>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Name" inherits="GameFontHighlightSmall" justifyH="LEFT">
+					<Size x="312" y="12"/>
+					<Anchors>
+						<Anchor point="LEFT" x="8" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Value" inherits="GameFontHighlightSmall" justifyH="LEFT">
+					<Size x="120" y="12"/>
+					<Anchors>
+						<Anchor point="LEFT" x="326" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Default" inherits="GameFontHighlightSmall" justifyH="LEFT">
+					<Size x="106" y="12"/>
+					<Anchors>
+						<Anchor point="LEFT" x="452" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Character" inherits="GameFontHighlightSmall" justifyH="LEFT">
+					<Size x="80" y="12"/>
+					<Anchors>
+						<Anchor point="LEFT" x="564" y="0"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<HighlightTexture file="Interface\QuestFrame\UI-QuestTitleHighlight" alphaMode="ADD"/>
+		<Scripts>
+			<OnClick method="OnClick"/>
+		</Scripts>
+	</Button>
+
+	<Frame name="ClassicAPICVarBrowser" mixin="ClassicAPICVarBrowserMixin" hidden="true">
+		<Size x="665" y="601"/>
+		<Layers>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Title" inherits="GameFontHighlightHuge" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="7" y="-22"/>
+					</Anchors>
+				</FontString>
+				<Texture atlas="Options_HorizontalDivider" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="TOP" y="-50"/>
+					</Anchors>
+				</Texture>
+				<FontString parentKey="NameHeader" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="8" y="-96"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="ValueHeader" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="326" y="-96"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="DefaultHeader" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="452" y="-96"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="CharacterHeader" inherits="GameFontNormalSmall" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="564" y="-96"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="EmptyText" inherits="GameFontDisable" hidden="true">
+					<Anchors>
+						<Anchor point="TOP" x="0" y="-150"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="ResetAllButton" inherits="UIPanelButtonTemplate">
+				<Size x="110" y="22"/>
+				<Anchors>
+					<Anchor point="TOPRIGHT" x="-20" y="-16"/>
+				</Anchors>
+			</Button>
+			<Button parentKey="CopyChangedButton" inherits="UIPanelButtonTemplate">
+				<Size x="150" y="22"/>
+				<Anchors>
+					<Anchor point="RIGHT" relativeKey="$parent.ResetAllButton" relativePoint="LEFT" x="-4" y="0"/>
+				</Anchors>
+			</Button>
+			<EditBox parentKey="SearchBox" inherits="ClassicAPISearchBoxTemplate" autoFocus="false" historyLines="1" bytes="64">
+				<Size x="300" y="22"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" x="14" y="-62"/>
+				</Anchors>
+			</EditBox>
+			<CheckButton parentKey="OnlyChanged" inherits="MinimalCheckboxTemplate">
+				<Anchors>
+					<Anchor point="LEFT" relativeKey="$parent.SearchBox" relativePoint="RIGHT" x="12" y="0"/>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<FontString parentKey="Label" inherits="GameFontHighlightSmall" justifyH="LEFT">
+							<Anchors>
+								<Anchor point="LEFT" relativePoint="RIGHT" x="4" y="0"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+			</CheckButton>
+			<Frame parentKey="ScrollBox" inherits="WowScrollBoxList">
+				<Anchors>
+					<Anchor point="TOPLEFT" x="0" y="-112"/>
+					<Anchor point="BOTTOMRIGHT" x="-20" y="136"/>
+				</Anchors>
+			</Frame>
+			<EventFrame parentKey="ScrollBar" inherits="MinimalScrollBar">
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeKey="$parent.ScrollBox" relativePoint="TOPRIGHT" x="4" y="-4"/>
+					<Anchor point="BOTTOMLEFT" relativeKey="$parent.ScrollBox" relativePoint="BOTTOMRIGHT" x="4" y="7"/>
+				</Anchors>
+			</EventFrame>
+			<Frame parentKey="Details">
+				<Size y="128"/>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT"/>
+					<Anchor point="BOTTOMRIGHT" x="-20" y="0"/>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<Texture atlas="Options_HorizontalDivider" useAtlasSize="true">
+							<Anchors>
+								<Anchor point="TOP"/>
+							</Anchors>
+						</Texture>
+						<FontString parentKey="Name" inherits="GameFontNormal" justifyH="LEFT">
+							<Anchors>
+								<Anchor point="TOPLEFT" x="8" y="-8"/>
+							</Anchors>
+						</FontString>
+						<FontString parentKey="Values" inherits="GameFontHighlightSmall" justifyH="LEFT">
+							<Anchors>
+								<Anchor point="TOPLEFT" relativeKey="$parent.Name" relativePoint="BOTTOMLEFT" x="0" y="-4"/>
+							</Anchors>
+						</FontString>
+						<FontString parentKey="Help" inherits="GameFontHighlightSmall" justifyH="LEFT" justifyV="TOP">
+							<Size x="629" y="0"/>
+							<Anchors>
+								<Anchor point="TOPLEFT" relativeKey="$parent.Values" relativePoint="BOTTOMLEFT" x="0" y="-6"/>
+							</Anchors>
+						</FontString>
+					</Layer>
+				</Layers>
+				<Frames>
+					<Button parentKey="ResetButton" inherits="UIPanelButtonTemplate">
+						<Size x="110" y="22"/>
+						<Anchors>
+							<Anchor point="BOTTOMLEFT" x="8" y="0"/>
+						</Anchors>
+					</Button>
+					<Button parentKey="CopyLinkButton" inherits="UIPanelButtonTemplate">
+						<Size x="190" y="22"/>
+						<Anchors>
+							<Anchor point="LEFT" relativeKey="$parent.ResetButton" relativePoint="RIGHT" x="4" y="0"/>
+						</Anchors>
+					</Button>
+				</Frames>
+			</Frame>
+		</Frames>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnShow method="OnShow"/>
+			<OnHide method="OnHide"/>
+		</Scripts>
+	</Frame>
+</Ui>

@@ -4,6 +4,10 @@ This page lists each console variable (cvar) that ClassicAPI adds to the
 game. Each row gives the default value of the cvar and its help text in the
 console. The last column links to the section that explains the cvar.
 
+In the game, the Console Variables page of the Settings window shows the
+same list with your values. To open it, click AddOn Options in the game menu.
+On that page you can reset one cvar or all of them to the default.
+
 To change a cvar from Lua, use
 [`C_CVar.SetCVar`](CVar.md#c_cvarsetcvarname--value) or `SetCVar`. To change
 a cvar from the chat box, type `/console <name> <value>`.

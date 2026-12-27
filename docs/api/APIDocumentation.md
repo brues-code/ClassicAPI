@@ -80,6 +80,26 @@ name of a table shape in some system's `Tables`.
 The layout matches the one Blizzard's own documentation uses, so a tool
 written against that data reads this without change.
 
+## `C_APIDocumentation.GetCVars()`
+
+Returns an array of every console variable (cvar) that ClassicAPI adds,
+sorted by name. Each call builds a new table.
+
+```lua
+for _, cvar in ipairs(C_APIDocumentation.GetCVars()) do
+    if GetCVar(cvar.Name) ~= cvar.Default then
+        print(cvar.Name, GetCVar(cvar.Name), cvar.Default)
+    end
+end
+```
+
+| Field | Meaning |
+|-------|---------|
+| `Name` | The name of the cvar. |
+| `Default` | Its default value, a string. |
+| `Character` | `true` if the game saves the cvar for each character. |
+| `Help` | What the cvar does. Absent for a cvar without help text. |
+
 ## `_classicapi_UndocumentedAPI()`
 
 Returns an array of the registered names that carry no description yet,

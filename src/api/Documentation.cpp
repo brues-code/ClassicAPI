@@ -16,6 +16,9 @@
 //
 //   C_APIDocumentation.GetSystems()      -> sorted array of system Names
 //   C_APIDocumentation.GetSystem(name)   -> one System table (Blizzard shape), or nil
+//   C_APIDocumentation.GetCVars()        -> array of every cvar ClassicAPI
+//                                           registers, which the Settings
+//                                           window's cvar list shows
 //   _classicapi_UndocumentedAPI()        -> array of registrations lacking a
 //                                           descriptor, and its count
 //   ExportAPIDocumentation [path]        -> console command: every system as
@@ -671,7 +674,8 @@ bool WriteJsonFile(void *L, int idx, const std::string &path) {
 // Pushes every cvar ClassicAPI registers (CVar::Factory::Registrations),
 // sorted by name without regard to case, as an array of
 // {Name, Default, Help, Character}; Help is absent for a cvar registered
-// without one. tools/Update-CVarList.ps1 builds docs/api/CVars.md from it.
+// without one. C_APIDocumentation.GetCVars returns it, and cvars.json is made
+// from it, which tools/Update-CVarList.ps1 builds docs/api/CVars.md from.
 // Returns how many.
 size_t PushCVars(void *L) {
     std::vector<const CVar::Factory::Registration *> cvars;
@@ -701,6 +705,11 @@ size_t PushCVars(void *L) {
         Lua::SetTable(L, -3);
     }
     return cvars.size();
+}
+
+int __fastcall Script_GetCVars(void *L) {
+    PushCVars(L);
+    return 1;
 }
 
 // `ExportAPIDocumentation [path]`: writes every system, sorted by name, as a
@@ -788,11 +797,20 @@ const Function kGetSystem{
     "Returns one system's documentation table.",
     kGetSystemArgs, kGetSystemRets, nullptr, true};
 
+const Field kGetCVarsRets[] = {
+    Game::Doc::Req("cvars", "table",
+                   "An array of tables, sorted by name: Name, Default, Character (true for a cvar "
+                   "saved per character), and Help where the cvar has help text."),
+};
+const Function kGetCVars{"Returns every console variable that ClassicAPI adds.", {}, kGetCVarsRets};
+
 void RegisterLuaFunctions() {
     Game::Lua::RegisterTableFunction("C_APIDocumentation", "GetSystems", &Script_GetSystems,
                                      &kGetSystems);
     Game::Lua::RegisterTableFunction("C_APIDocumentation", "GetSystem", &Script_GetSystem,
                                      &kGetSystem);
+    Game::Lua::RegisterTableFunction("C_APIDocumentation", "GetCVars", &Script_GetCVars,
+                                     &kGetCVars);
     Game::Lua::RegisterGlobalFunction("_classicapi_UndocumentedAPI", &Script_UndocumentedAPI,
                                       nullptr);
 }

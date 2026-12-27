@@ -58,7 +58,7 @@ In the Frame rows, a name that starts with `:` is a method of the widget that th
 |-----------|-------|
 | [Action](docs/api/Action.md) | `GetActionInfo`, `IsItemAction`, `IsStackableAction`, `HasBonusActionBar`, `C_ActionBar.EnableActionRangeCheck`, `C_ActionBar.GetSpell`, `C_ActionBar.GetActionLossOfControlCooldownDuration`, `C_ActionBar.GetActionLossOfControlCooldownInfo`, `C_ActionBar.GetItemActionOnEquipSpellID`, `C_ActionBar.IsStackableAction`, `C_ActionBar.IsMacroActionWithShowTooltip`, `C_ActionBar.FindSpellActionButtons`, `C_ActionBar.HasSpellActionButtons`, `C_ActionBar.IsOnBarOrSpecialBar` |
 | [AddOns](docs/api/AddOns.md) | `C_AddOns.DisableAddOn`, `C_AddOns.DisableAllAddOns`, `C_AddOns.DoesAddOnExist`, `C_AddOns.DoesAddOnHaveLoadError`, `C_AddOns.EnableAddOn`, `C_AddOns.EnableAllAddOns`, `C_AddOns.GetAddOnDependencies`, `C_AddOns.GetAddOnEnableState`, `C_AddOns.GetAddOnInfo`, `C_AddOns.GetAddOnInterfaceVersion`, `C_AddOns.GetAddOnLocalTable`, `C_AddOns.GetAddOnMetadata`, `C_AddOns.GetAddOnName`, `C_AddOns.GetAddOnNotes`, `C_AddOns.GetAddOnOptionalDependencies`, `C_AddOns.GetAddOnSecurity`, `C_AddOns.GetAddOnTitle`, `C_AddOns.GetNumAddOns`, `C_AddOns.GetScriptsDisallowedForBeta`, `C_AddOns.IsAddOnDefaultEnabled`, `C_AddOns.IsAddOnLoadable`, `C_AddOns.IsAddOnLoaded`, `C_AddOns.IsAddOnLoadOnDemand`, `C_AddOns.IsAddonVersionCheckEnabled`, `C_AddOns.LoadAddOn`, `C_AddOns.ResetAddOns`, `C_AddOns.ResetDisabledAddOns`, `C_AddOns.SaveAddOns`, `C_AddOns.SetAddonVersionCheck` |
-| [APIDocumentation](docs/api/APIDocumentation.md) | `/classicapi` in-game browser, `C_APIDocumentation.GetSystem`, `C_APIDocumentation.GetSystems` |
+| [APIDocumentation](docs/api/APIDocumentation.md) | `/classicapi` in-game browser, `C_APIDocumentation.GetSystem`, `C_APIDocumentation.GetSystems`, `C_APIDocumentation.GetCVars` |
 | [Animation](docs/api/Animation.md) | `region:CreateAnimationGroup`, `region:GetAnimationGroups`, `region:StopAnimating`, `SetMaxAnimFramerate`, `GetMaxAnimFramerate`, `AnimationGroup` and `Animation` / `Alpha` / `Translation` / `Scale` / `Rotation` / `Path` / `ControlPoint` methods |
 | [AuctionHouse](docs/api/AuctionHouse.md) | `C_AuctionHouse.PostItem`, `CanCancelAuction` |
 | [AutoComplete](docs/api/AutoComplete.md) | `C_AutoComplete.GetAutoCompleteResults`, `C_AutoComplete.IsRecognizedName`, `C_AutoComplete.GetAutoCompletePresenceID`, `C_AutoComplete.GetAutoCompleteRealms` |
@@ -232,6 +232,11 @@ its own `config-cache.wtf`. Read and write them with `GetCVar`
 these settings, the player cache and the ClassicAPI key bindings in the game,
 open the game menu and click AddOn Options. The Settings window opens on
 its ClassicAPI tab.
+
+The Console Variables page of that tab lists all of these settings, with the
+value, the default and a description of each. It can reset one setting or all
+of them, and copy a list of the ones you changed, for example for a bug
+report.
 
 | Group | CVar | Default | What it does |
 |-------|------|---------|--------------|

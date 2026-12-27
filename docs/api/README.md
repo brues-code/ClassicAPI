@@ -75,6 +75,7 @@ build instructions.
   - [`/classicapi`](APIDocumentation.md#classicapi)
   - [`C_APIDocumentation.GetSystems()`](APIDocumentation.md#c_apidocumentationgetsystems)
   - [`C_APIDocumentation.GetSystem(system)`](APIDocumentation.md#c_apidocumentationgetsystemsystem)
+  - [`C_APIDocumentation.GetCVars()`](APIDocumentation.md#c_apidocumentationgetcvars)
   - [`_classicapi_UndocumentedAPI()`](APIDocumentation.md#_classicapi_undocumentedapi)
 
 - [AuctionHouse](AuctionHouse.md)
