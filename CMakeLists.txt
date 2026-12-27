@@ -188,6 +188,10 @@ set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "ClassicAPI")
 # SDL has the same repeated names (one SDL_sysjoystick.c per driver, ...).
 set_target_properties(${PROJECT_NAME} SDL3-static PROPERTIES VS_GLOBAL_UseMultiToolTask true)
 
+# C4414 is an inline-asm short jump that leaves its function: a label with the name
+# of a function some header declares. MSVC then jumps to that function, not to the
+# label. `jz abort` closed the client this way in 1.27.0 to 1.27.4.
+target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/we4414>)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MT")
 # /O1 optimizes for size: the code is mostly short glue around engine calls,
 # and /O1 made the DLL 280 KB smaller than /O2 /Ob2 (link-time code generation,
