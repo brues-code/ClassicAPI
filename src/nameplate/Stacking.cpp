@@ -45,6 +45,11 @@
 //     stays at or below 92% of the screen height less half its box height;
 //     the target's or a soft target's also at or above 10% plus half its box.
 // Where this differs from 3.80.2:
+//   - a 3.80.2 glide has no end, as every plate is placed again each frame.
+//     Here a plate that did not move is not anchored again, so a glide ends
+//     half a pixel from its target and the plate stays there. It does not jump
+//     onto the target: it would then follow a target that moves slowly at
+//     once, without the glide. Only a glide back to 0 ends on its target;
 //   - 3.80.2 puts the plates' points that far apart, and not their boxes'
 //     centres. Plates that draw different things then overlap or leave a gap;
 //   - 3.80.2 scales the boxes about the screen's corner, which leaves
@@ -114,6 +119,7 @@ constexpr float kGap = 0.5f;
 constexpr float kLongStackGap = 0.35f;
 constexpr float kOverlapSlack = 0.001f;
 constexpr float kGlideRate = 0.025f; // FUN_1419B5B60's 0x3CCCCCCD, times 60 by the lerp
+constexpr float kGlideEnd = 0.5f; // pixels
 constexpr float kNonZero = 2.3841858e-07f;
 constexpr float kTopInset = 0.08f;
 constexpr float kFocusBottomInset = 0.1f;
@@ -340,14 +346,17 @@ float ClampSeat(float value, float lo, float hi) {
     return raised >= hi ? hi : raised;
 }
 
-// Moves the plate a step along its glide, anchors it there and claims its
-// rect, as SeatNamePlate does past its search.
-void Place(const Plate &p, Glide &glide, void *rootLayout, float step, float screenW, float screenH) {
-    glide.offset = (1.0f - step) * glide.offset + step * p.target;
-    if (std::fabs(p.target - glide.offset) < kNonZero)
-        glide.offset = p.target;
-    else
+// Moves the plate a step along its glide, unless it is within `glideEnd` of its
+// target, anchors it there and claims its rect, as SeatNamePlate does past its
+// search.
+void Place(const Plate &p, Glide &glide, void *rootLayout, float step, float glideEnd, float screenW,
+           float screenH) {
+    if (std::fabs(p.target - glide.offset) >= glideEnd) {
+        glide.offset = (1.0f - step) * glide.offset + step * p.target;
         g_gliding = true;
+    } else if (p.target == 0.0f) {
+        glide.offset = 0.0f; // Collect gives it back to the engine
+    }
 
     const float halfW = p.width * 0.5f;
     const float halfH = p.height * 0.5f;
@@ -410,10 +419,12 @@ void __fastcall Layout_h(void *worldFrame) {
     const float step = std::clamp(Tick::FrameTick::Elapsed() * kGlideRate * 60.0f, 0.0f, 1.0f);
     const float screenW = Game::Read<float>(Offsets::VAR_COORD_DDC_WIDTH_SCALE);
     const float screenH = Game::Read<float>(Offsets::VAR_COORD_DDC_HEIGHT_SCALE);
+    // The screen is screenH layout units and VAR_TEXT_RASTER_Y pixels high.
+    const float glideEnd = kGlideEnd * screenH / static_cast<float>(Game::Read<int>(Offsets::VAR_TEXT_RASTER_Y));
     g_gliding = false;
     for (const Plate &p : g_plates)
         if (p.glide != nullptr)
-            Place(p, *p.glide, rootLayout, step, screenW, screenH);
+            Place(p, *p.glide, rootLayout, step, glideEnd, screenW, screenH);
 
     using Seat_t = void(__fastcall *)(int id, void *layout, void *root, const float *point, int flag);
     for (const Plate &p : g_plates) {
