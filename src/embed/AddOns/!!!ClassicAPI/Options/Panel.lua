@@ -666,6 +666,7 @@ local function RegisterInterface()
 	end
 	AddSlider(category, "nameplateSelectedAlpha", CLASSICAPI_TARGET_NAMEPLATE_ALPHA, CLASSICAPI_TARGET_NAMEPLATE_ALPHA_TOOLTIP, 0, 1, 0.05, FormatHundredths);
 	AddSlider(category, "nameplateNotSelectedAlpha", CLASSICAPI_OTHER_NAMEPLATE_ALPHA, CLASSICAPI_OTHER_NAMEPLATE_ALPHA_TOOLTIP, 0, 1, 0.05, FormatHundredths);
+	AddSlider(category, "nameplateOccludedAlphaMult", CLASSICAPI_OCCLUDED_NAMEPLATE_ALPHA, CLASSICAPI_OCCLUDED_NAMEPLATE_ALPHA_TOOLTIP, 0, 1, 0.05, FormatHundredths);
 	-- Classic's distance slider (Classic\NameplatesOverrides.lua), in steps of
 	-- 1 yard. Classic stops at 41, its built-in range. Here it goes to 250, the
 	-- continent and instance visibility of tortoise-wow's sample server config;

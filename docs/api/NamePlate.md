@@ -10,13 +10,17 @@ visible plates changes (see [the events section](Events.md#name_plate_created--n
 
 ## `nameplateNotSelectedAlpha`
 
-The alpha of a default nameplate whose unit is not the current target.
-At the default `0.5`, a non-target plate draws half-faded. At `1`,
-every plate draws at full alpha. The target plate always draws at full
-alpha. Addons that draw their own plates keep their own settings.
+When you have a target, the alpha of the default nameplates of all other
+units. At the default `0.5`, a non-target plate draws half-faded. At `1`,
+every plate draws at full alpha. Addons that draw their own plates keep
+their own settings.
+
+If the value is negative, a target does not change the other nameplates.
+They look the same as with no target, and
+[`nameplateOccludedAlphaMult`](#nameplateoccludedalphamult) applies to them.
 
 ```lua
-/console nameplateNotSelectedAlpha 1
+/dump SetCVar("nameplateNotSelectedAlpha", "-1")
 ```
 
 ## `nameplateSelectedAlpha`
@@ -28,6 +32,39 @@ their own settings. Each character has its own value.
 
 ```lua
 /console nameplateSelectedAlpha 0.5
+```
+
+## `nameplateOccludedAlphaMult`
+
+This cvar makes the nameplates of units that are not in your line of sight
+more transparent. The alpha of such a nameplate is multiplied by the value.
+The default is `1`, which changes nothing. At `0.4`, these nameplates are
+faint. At `0`, they are not visible. The game uses values from `0` to `1`,
+and saves the value with your settings.
+
+By default, the cvar has an effect only while you have no target. When you
+select a target, the other nameplates use
+[`nameplateNotSelectedAlpha`](#nameplatenotselectedalpha), in line of sight
+or not. To use this cvar with a target too, set `nameplateNotSelectedAlpha`
+to `-1`. A target that
+[soft targeting](Targeting.md#soft-enemy-and-soft-friend-softenemy--softfriend--anyenemy--anyfriend)
+set, and that you did not select, counts as no target here.
+
+- A unit is not in line of sight when terrain, a building or another object
+  is between your character and the unit. The position of the camera has no
+  effect.
+- A unit in melee range is always in line of sight.
+- The nameplates of your target and of the soft targets do not change.
+- The change to the new alpha and back is smooth. It takes approximately
+  0.3 seconds.
+
+Addons that draw their own plates keep their own settings. UnitXP_SP3's
+`UXP_ModernNameplateDistance` removes the nameplates of units that the
+camera cannot see. Set it to `0` to see these nameplates faint instead.
+
+```lua
+/dump SetCVar("nameplateOccludedAlphaMult", "0.4")
+/dump SetCVar("nameplateNotSelectedAlpha", "-1")  -- also with a target
 ```
 
 ## Nameplates by kind of unit
