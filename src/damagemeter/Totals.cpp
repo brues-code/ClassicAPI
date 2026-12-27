@@ -14,21 +14,25 @@
 // The damage meter's totals. The data model and the readback follow the 3.80.2
 // client (DamageMeter.cpp, around 0x142989000), whose collector is not in its
 // binary. The collector's rules follow the 1.60.1.70938 client (_forever_),
-// which has it (docs/notes/damage-meter-3802.md); its storage writers are not
-// in our dumps, so where a rule here is neither client's code nor retail's
-// documented contract, its comment says "our choice".
+// which has it (docs/notes/damage-meter-3802.md); where a rule here is not
+// that client's, its comment says "our choice".
 //
 // Which storage an event fills:
 //   - Damage: damage an ally did to a unit that is not an ally (friendly fire
-//     is left out); Damage taken: damage an ally took, from anyone; Enemy
+//     is left out); Damage taken: damage a member took, from anyone; Enemy
 //     damage taken: damage an enemy took from an ally. Absorbed damage counts
 //     in all three, overkill in a dungeon or a raid in none (Dealt).
 //   - Healing: effective healing (amount - overhealing) an ally did.
 //   - Interrupts / Dispels: one per interrupt or dispel an ally made.
-//   - Deaths: one source per ally death, with the hits the ally took before
-//     it (3.80.2 keeps one SourceCombatData per death, its hits in a vector).
+//   - Deaths: one source per member's death, with the hits the member took
+//     before it (3.80.2 keeps one SourceCombatData per death, its hits in a
+//     vector).
 //   - Absorbs and Avoidable damage taken stay empty: 1.12 reports no absorb
 //     by a shield's caster and has no list of avoidable spells.
+//
+// Damage and healing need a running session. An interrupt, a dispel or a death
+// after a session ended goes to that session, until the next one starts
+// (1.60.1's 0x141e68160, 68370 and 68580 only look the current session up).
 
 #include "damagemeter/Totals.h"
 
@@ -55,7 +59,20 @@ void AddSpell(Source &source, uint32_t spellID, const std::string &creatureName,
     target.amount += amount;
 }
 
-bool Fights(const MeterUnit &a, const MeterUnit &b) { return a.key != 0 && b.key != 0 && a.ally && b.enemy; }
+// The player or a member of its group, as 1.60.1's 0x141e67090 finds one by its
+// GUID. A unit that one of them controls is an ally and not a member: what it
+// does counts for its owner, and a hit it takes or its death does not count.
+bool IsMember(const MeterUnit &u) { return u.key != 0 && u.ally && !u.isPet; }
+
+// The two hits that make a fight (1.60.1's 0x141e67690): one an ally does to an
+// enemy, and one a member takes from an enemy.
+bool HitsEnemy(const MeterEvent &e) {
+    return e.source.unit.key != 0 && e.source.unit.ally && e.dest.unit.key != 0 && e.dest.unit.enemy;
+}
+
+bool HitByEnemy(const MeterEvent &e) {
+    return IsMember(e.dest.unit) && e.source.unit.key != 0 && e.source.unit.enemy;
+}
 
 // What a hit counts for (1.60.1's 0x141f8c660, and 0x141f8bfd0 for one that
 // was absorbed whole): its damage and what was absorbed, less the overkill in
@@ -67,8 +84,7 @@ double Dealt(const MeterEvent &e) {
 } // namespace
 
 bool StartsSession(const MeterEvent &e) {
-    return e.kind == EventKind::Damage && !e.periodic &&
-           (Fights(e.source.unit, e.dest.unit) || Fights(e.dest.unit, e.source.unit));
+    return e.kind == EventKind::Damage && !e.periodic && (HitsEnemy(e) || HitByEnemy(e));
 }
 
 int StorageOf(int type) {
@@ -232,28 +248,29 @@ void Meter::Add(int storage, const Actor &subject, const Actor &other, uint32_t 
     }
 }
 
-// A session is named after the first enemy an ally fights in it. 1.60.1
-// (0x141e67690) takes the first opponent that is not a player.
+// A session is named after the first enemy an ally fights in it, a player too
+// (our choice: 1.60.1's 0x141e67690 leaves a fight with players unnamed).
 void Meter::Name(const MeterEvent &e) {
     Session &s = sessions_.back();
     if (!s.name.empty() || e.kind != EventKind::Damage)
         return;
-    if (Fights(e.source.unit, e.dest.unit))
+    if (HitsEnemy(e))
         s.name = e.dest.unit.name;
-    else if (Fights(e.dest.unit, e.source.unit))
+    else if (HitByEnemy(e))
         s.name = e.source.unit.name;
 }
 
 uint32_t Meter::Feed(const MeterEvent &e) {
     const MeterUnit &src = e.source.unit;
     const MeterUnit &dst = e.dest.unit;
-    if (e.kind == EventKind::Damage && dst.key != 0 && dst.ally && e.amount > 0) {
+    if (e.kind == EventKind::Damage && IsMember(dst) && e.amount > 0) {
         std::deque<DeathHit> &hits = lastHits_[dst.key];
         hits.push_back(DeathHit{e.timeMs, e.source, e.spellID, e.amount + e.absorbed, e.overkill, false});
         if (hits.size() > kDeathHits)
             hits.pop_front();
     }
-    if (!IsOpen())
+    const bool needsRunning = e.kind == EventKind::Damage || e.kind == EventKind::Heal;
+    if (sessions_.empty() || (needsRunning && !IsOpen()))
         return 0;
     Name(e);
 
@@ -271,10 +288,16 @@ uint32_t Meter::Feed(const MeterEvent &e) {
             break;
         if (src.key != 0 && src.ally && !dst.ally)
             add(STORAGE_DAMAGE, e.source, e.dest, e.spellID, minion, dealt);
-        if (dst.key != 0 && dst.ally)
+        if (IsMember(dst))
             add(STORAGE_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, dealt);
         if (dst.key != 0 && dst.enemy && src.key != 0 && src.ally)
             add(STORAGE_ENEMY_DAMAGE_TAKEN, e.dest, e.source, e.spellID, minion, dealt);
+        // Only a hit that is not periodic is activity, and it puts off the end
+        // of a closing session (1.60.1's 0x141e65160 and 0x141e65b10).
+        if (changed != 0 && !e.periodic) {
+            Session &s = sessions_.back();
+            s.lastActivityMs = std::max(s.lastActivityMs, e.timeMs);
+        }
         break;
     }
     case EventKind::Heal: {
@@ -292,7 +315,7 @@ uint32_t Meter::Feed(const MeterEvent &e) {
             add(STORAGE_DISPELS, e.source, e.dest, e.spellID, minion, 1);
         break;
     case EventKind::Death: {
-        if (dst.key == 0 || !dst.ally)
+        if (!IsMember(dst))
             break;
         Source death;
         death.unit = dst;
@@ -317,12 +340,6 @@ uint32_t Meter::Feed(const MeterEvent &e) {
         break;
     }
     }
-    // What lands while the session is closing (a killing blow after the death,
-    // a last tick) counts, but does not put its end off: only the code that
-    // ends combat and starts it again is seen to set the last activity then.
-    Session &s = sessions_.back();
-    if (changed != 0 && s.state == SessionState::Active)
-        s.lastActivityMs = std::max(s.lastActivityMs, e.timeMs);
     return changed;
 }
 

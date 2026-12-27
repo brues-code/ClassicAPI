@@ -109,7 +109,7 @@ struct MeterUnit {
     std::string factionGroup;    // a player's "Alliance" / "Horde", else ""
     uint32_t creatureID = 0;     // 0 pushes nil
     bool isPlayer = false;
-    bool isPet = false;
+    bool isPet = false; // a pet, a guardian or a totem: controlled by another unit
     bool isLocalPlayer = false;
     bool ally = false;    // the player, its group, or a unit one of them controls
     bool enemy = false; // hostile or neutral to the player
@@ -177,7 +177,7 @@ struct Spell {
     std::unordered_map<uint64_t, Target> targets; // by Unit::key
 };
 
-// One hit an ally took, kept for the ally's next death (a death's lines).
+// One hit a member of the group took, kept for its next death (a death's lines).
 struct DeathHit {
     int64_t timeMs = 0;
     Actor attacker;
@@ -213,9 +213,9 @@ enum class SessionState { Active, Closing, Ended };
 
 constexpr int64_t kClosingMs = 3000;
 
-// A session runs from its start to its last activity (+0x00): its last event
-// while it is active, and the end of combat once it is closing. While it is
-// active or closing it counts up to now (1.60.1's 0x141e66f10).
+// A session runs from its start to its last activity (+0x00): the last hit that
+// was not periodic, or the end of combat when that is later. While it is active
+// or closing it counts up to now (1.60.1's 0x141e66f10).
 struct Session {
     uint32_t id = 0;
     std::string name; // "" until an ally fights an enemy
@@ -246,7 +246,7 @@ public:
     // 30 sessions are kept, oldest first; the 31st drops the oldest
     // (1.60.1's 0x141e67190). Overall keeps what the dropped ones held.
     static constexpr size_t kMaxSessions = 30;
-    // A death lists the last 10 hits its ally took in the 5 seconds before it
+    // A death lists the last 10 hits its unit took in the 5 seconds before it
     // (1.60.1's 0x141f92720).
     static constexpr size_t kDeathHits = 10;
     static constexpr int64_t kDeathHitsMs = 5000;
@@ -263,8 +263,8 @@ public:
     void BeginClosing(int64_t nowMs);
     // Combat started again: a closing session is active again.
     void Resume(int64_t nowMs);
-    // Ends a session that closed for longer than kClosingMs, at the time its
-    // combat ended. Returns the storages it holds data in, as bits (1 <<
+    // Ends a session that closed for longer than kClosingMs, at its last
+    // activity. Returns the storages it holds data in, as bits (1 <<
     // STORAGE_*), 0 when no session ended.
     uint32_t Expire(int64_t nowMs);
     // An encounter started: a session that has run for kEncounterJoinMs or
@@ -272,10 +272,10 @@ public:
     // starts. Returns true for a new one.
     bool StartEncounter(int64_t nowMs, const std::string &name);
 
-    // Adds the event to the running session and to Overall. Returns the
-    // storages it changed as bits (1 << Storage); 0 while no session is
-    // running, or when the event fills none. Deaths need the hits before them:
-    // the meter keeps each ally's last kDeathHits hits taken, also between
+    // Adds the event to the latest session and to Overall; damage and healing
+    // only while that session runs. Returns the storages it changed as bits
+    // (1 << Storage), 0 when it fills none. Deaths need the hits before them:
+    // the meter keeps each member's last kDeathHits hits taken, also between
     // sessions.
     uint32_t Feed(const MeterEvent &event);
 

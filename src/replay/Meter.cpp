@@ -152,8 +152,7 @@ bool EventOf(const Recording &r, const CombatEvent &e, MeterEvent &out) {
     if (out.kind == EventKind::Death ? e.dest < 0 : e.source < 0)
         return false;
     out.timeMs = e.t;
-    // Only the source is credited to its owner: a pet that takes a hit or
-    // dies is its own unit, as live.
+    // Only the source is credited to its owner, as live.
     out.source = ActorOf(r, e.source, e.sourceFlags, e.t);
     out.dest.unit = UnitOf(r, e.dest, e.destFlags, e.t);
     return true;

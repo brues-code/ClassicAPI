@@ -21,10 +21,11 @@
 //   - one starts when the player or a group member goes into combat, or at a
 //     hit between an ally and an enemy (StartsSession), which can come before
 //     the server's combat flag. Periodic damage starts none;
-//   - when combat ends it closes for 3 seconds: hits still count, and combat
-//     that starts in that time goes on with it. Then it ends, at the time the
-//     combat ended. A session a hit started waits for the combat flag first,
-//     as Encounter's wipe test does;
+//   - when combat ends it closes for 3 seconds: hits still count, one that is
+//     not periodic starts the 3 seconds over, and combat that starts in that
+//     time goes on with it. Then it ends, at the last such hit or the end of
+//     combat. A session a hit started waits for the combat flag first, as
+//     Encounter's wipe test does;
 //   - an encounter (CombatLog::Encounter: a hostile boss fights the group)
 //     takes over a session that has run for 3 seconds or less, else it starts
 //     its own (Meter::StartEncounter). Its end does nothing to the session
@@ -39,7 +40,7 @@
 // Units. The meter credits what a pet or a guardian does to its owner, the
 // combat log's own controller (CombatLog::Controller, the GUID its flags take
 // their affiliation from), and names the minion in the spell's creatureName.
-// A minion that is hit, or dies, stays its own unit.
+// A minion that is hit, or dies, does not count.
 // Players and pets are keyed by GUID and pushed with it; creatures are keyed
 // by creature ID and pushed with sourceCreatureID only (our choice: the
 // API's own lookup takes a creature ID, so one creature ID is one source).
@@ -408,8 +409,7 @@ bool EventOf(const CombatLog::Entry &e, DamageMeter::MeterEvent &out) {
     if (out.kind != EventKind::Death && e.source == 0)
         return false;
     out.timeMs = Clock();
-    // Only the source is credited to its owner (RedirectSourceToOwner): a
-    // pet that takes a hit or dies is its own unit.
+    // Only the source is credited to its owner (RedirectSourceToOwner).
     out.source = ActorOf(e.source, e.sourceName, e.sourceFlags);
     out.dest.unit = UnitOf(e.dest, e.destName, e.destFlags);
     return true;

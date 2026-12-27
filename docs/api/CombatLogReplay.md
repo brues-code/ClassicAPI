@@ -93,7 +93,8 @@ first hit, the session is empty.
 The meter counts as [`C_DamageMeter`](DamageMeter.md#damage-meter-types) does. The group
 and the enemies are as the recorder's client saw them. `isLocalPlayer`
 is `true` for the recorder. Without a movement file, the class of a player
-is empty, and a pet is a source of its own.
+is empty, and the damage and the healing of a pet have the pet as their
+source.
 
 ## `C_CombatLogReplay.GetEvents(startTime, endTime)`
 

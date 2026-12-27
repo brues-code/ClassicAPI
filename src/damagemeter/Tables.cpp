@@ -29,8 +29,8 @@
 //   - SpellCasted: one line a spell; a minion's spells are lines of their own
 //     with its name as creatureName; the details are empty.
 //   - UnitSpecificSpellCasted: one line a spell and attacking unit, the
-//     attacker in the details; isPet tells the source is a pet, isMob the
-//     attacker is a creature.
+//     attacker in the details; isMob tells the attacker is a creature. isPet
+//     tells the source is a pet, which none of these are.
 //   - SpellAffected: one line a spell stopped or removed, its count.
 //   - Deaths: one line a hit of the death, with its overkill and isDeadly and
 //     the attacker's name.
@@ -155,7 +155,6 @@ struct Details {
     std::string unitName;
     std::string unitClassFilename;
     std::string classification;
-    bool isPet = false;
     bool isMob = false;
     double amount = 0;
 };
@@ -170,12 +169,11 @@ struct Line {
     Details details;
 };
 
-Details AttackerDetails(const MeterUnit &attacker, bool sourceIsPet, double amount) {
+Details AttackerDetails(const MeterUnit &attacker, double amount) {
     Details d;
     d.unitName = attacker.name;
     d.unitClassFilename = attacker.classFilename;
     d.classification = ClassificationOf(attacker);
-    d.isPet = sourceIsPet;
     d.isMob = !PlayerLike(attacker);
     d.amount = amount;
     return d;
@@ -204,7 +202,7 @@ std::vector<Line> Lines(const Source &source, const View &view, int type, bool b
                 line.spellID = key.spellID;
                 line.amount = target.amount;
                 line.perSecond = LinePerSecond(target.amount, view, type);
-                line.details = AttackerDetails(target.unit, source.unit.isPet, target.amount);
+                line.details = AttackerDetails(target.unit, target.amount);
                 out.push_back(std::move(line));
             }
         }
@@ -303,7 +301,7 @@ void FillDetails(void *L, const Details &d) {
     Lua::SetFieldString(L, "unitName", d.unitName.c_str());
     Lua::SetFieldString(L, "unitClassFilename", d.unitClassFilename.c_str());
     Lua::SetFieldString(L, "classification", d.classification.c_str());
-    Lua::SetFieldBool(L, "isPet", d.isPet);
+    Lua::SetFieldBool(L, "isPet", false);
     Lua::SetFieldBool(L, "isMob", d.isMob);
     Lua::SetFieldNumber(L, "amount", d.amount);
     Lua::SetFieldNumber(L, "specIconID", 0);

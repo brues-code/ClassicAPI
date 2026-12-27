@@ -21,10 +21,13 @@ a 31st session starts, the oldest session goes out of the list.
   damage does not start a session. The session has the name of the first enemy
   that your group fights.
 - **End.** When nobody in your group in view is in combat, the session stays
-  open for 3 seconds. If combat starts again in that time, the same session
-  continues. If not, the session ends. Its duration stops at the time when the
-  combat ended. Your own death does not end the session while your group
-  fights.
+  open for 3 seconds. A hit in that time starts the 3 seconds again. If combat
+  starts again in that time, the same session continues. If not, the session
+  ends. Its duration stops at the time when the combat ended, or at the last
+  hit if that was later. Periodic damage does not change these times. Your own
+  death does not end the session while your group fights.
+- **After the end.** An interrupt, a dispel or a death that comes after the end
+  of a session is part of that session, until the next session starts.
 - **Boss encounter.** When an encounter starts, a session that is 3 seconds old
   or less becomes the session of the encounter. An older session ends, and a
   new session starts. The name of the session is `(!) ` and the name of the
@@ -108,15 +111,15 @@ end
 | `Absorbs` | Always empty. |
 | `Interrupts` | One for each interrupt. The spells are the spells that were interrupted. |
 | `Dispels` | One for each dispel. The spells are the auras that were removed. |
-| `DamageTaken` | The damage that each member of your group took. |
+| `DamageTaken` | The damage that you and each member of your party or raid took. |
 | `AvoidableDamageTaken` | Always empty. |
-| `Deaths` | The deaths of your group. The spell of a death is the last hit that the unit took before it died. |
+| `Deaths` | The deaths of you and the members of your party or raid. The spell of a death is the last hit that the unit took before it died. |
 | `EnemyDamageTaken` | The damage that each enemy took from your group. |
 
 Your group is you, your party or raid, and the units that one of you
 controls. The damage or the healing of a pet, a guardian or a totem counts
-for its owner. Its spells show the name of the pet in `creatureName`. A pet
-that takes damage or dies is a source of its own.
+for its owner. Its spells show the name of the pet in `creatureName`. The
+damage that a pet, a guardian or a totem takes, and its death, do not count.
 
 An enemy is a hostile or a neutral unit. A neutral creature that your group
 fights is an enemy.
@@ -151,7 +154,7 @@ A `DamageMeterCombatSource` has these fields:
 | `deathTimeSeconds` | For `Deaths`: the seconds from the start of the session to the last death of the source. `-1` for `Overall` and `Expired`. `0` for the other types. |
 | `sourceDisplayType` | `Enum.DamageMeterSourceDisplayType`: `Ally` for your group, `Enemy` for an enemy, and `None` for other units. |
 | `factionGroup` | `Alliance` or `Horde` for a player. Nil for other units. |
-| `deathRecapID` | For `Deaths`: the [death recap](DeathRecap.md) of the death, for you and the members of your party or raid. `0` for a pet, and when the death has no recap. |
+| `deathRecapID` | For `Deaths`: the [death recap](DeathRecap.md) of the death, for you and the members of your party or raid. `0` when the death has no recap. |
 | `specIconID` | Always `0`. |
 
 A `DamageMeterCombatSessionSource` has `combatSpells`, an array of
@@ -166,7 +169,7 @@ and `combatSpellDetails`. For `DamageTaken`, `EnemyDamageTaken` and
 `combatSpellDetails` names that unit. For the other types, there is one
 entry for each spell, and `combatSpellDetails.unitName` is empty.
 `combatSpellDetails` has `unitName`, `unitClassFilename`, `classification`,
-`isPet`, `isMob`, `amount` and `specIconID` (always `0`).
+`isPet` (always `false`), `isMob`, `amount` and `specIconID` (always `0`).
 
 The meter's events are under [Events](Events.md#damage_meter_combat_session_updated--damage_meter_current_session_updated--damage_meter_reset-events).
 
