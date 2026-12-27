@@ -34,9 +34,17 @@
 //     and back once the pass is over, before any event or timer. 1.12's
 //     SetFrameLevel leaves a frame's children where they are, so an addon that
 //     sets the level of a raised plate would tear it from its children a
-//     little more each time. Only the handlers the engine runs inside the pass
-//     (OnEnter, OnShow, ...) see a raised level; a level one of them gives a
-//     plate is kept.
+//     little more each time;
+//   - handlers run inside the pass too (OnEnter, a plate's OnShow and OnHide),
+//     and may set the level of any frame on a plate. So each raised frame goes
+//     back to its own old level, and one that a handler gave another level
+//     keeps that. Moving the children back with their parent instead, as they
+//     went up, left those of a frame a handler had put back too high for good.
+//     The next raise then started from there, and the levels doubled until the
+//     client had no memory for their nodes;
+//   - a plate that the engine lets go of inside the pass goes back at once
+//     (OnRelease). It can show another unit before the pass is over, and its
+//     OnShow would work levels out from the raised ones.
 //
 // The mouse list keeps frames of one level in the order they joined it
 // (RegisterForEvent, 0x00764AA0), and a level change makes a frame join again.
@@ -44,9 +52,12 @@
 // to take the mouse between two draws. For that, the bottom plate of a pile is
 // raised as well, by one level.
 
+#include "nameplate/DrawOrder.h"
+
 #include "Game.h"
 #include "Offsets.h"
 #include "frame/BoundsRect.h"
+#include "frame/Destruction.h"
 #include "frame/Layout.h"
 #include "nameplate/Focus.h"
 #include "nameplate/Stacking.h"
@@ -77,13 +88,15 @@ struct Plate {
 };
 
 struct Raised {
+    void *root; // the plate or the bubble it is on, or is
     void *frame;
-    int by;
+    int before;
     int level; // the level it was raised to
 };
 
 std::vector<Plate> g_plates;
-std::vector<Raised> g_raised; // back to front
+// The roots back to front, each with the frames on it, parents first.
+std::vector<Raised> g_raised;
 
 int LevelOf(const void *frame) { return Game::Read<int>(frame, Offsets::OFF_FRAME_LEVEL); }
 
@@ -93,23 +106,45 @@ void SetLevel(void *frame, int level, bool children) {
     reinterpret_cast<SetFrameLevel_t>(Offsets::FUN_FRAME_SET_FRAME_LEVEL)(frame, level, children ? 1 : 0);
 }
 
-void Raise(void *frame, int by) {
-    const int level = LevelOf(frame) + by;
-    SetLevel(frame, level, true);
-    g_raised.push_back({frame, by, level});
+// The frames the level setter moves with `frame`: the children of its stratum,
+// and theirs.
+void Record(void *root, void *frame) {
+    g_raised.push_back({root, frame, LevelOf(frame), 0});
+    const int strata = Game::Read<int>(frame, Offsets::OFF_FRAME_STRATA);
+    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST, [root, strata](void *child) {
+        if (Game::Read<int>(child, Offsets::OFF_FRAME_STRATA) == strata)
+            Record(root, child);
+    });
+}
+
+void Raise(void *root, int by) {
+    const size_t first = g_raised.size();
+    Record(root, root);
+    SetLevel(root, LevelOf(root) + by, true);
+    for (size_t i = first; i < g_raised.size(); ++i)
+        g_raised[i].level = LevelOf(g_raised[i].frame);
+}
+
+// Puts back the frames of one root, g_raised[first] up to `end`. A frame that a
+// handler gave another level keeps it, but joins the mouse list again in its
+// turn like the others.
+void PutBack(size_t first, size_t end) {
+    for (size_t i = first; i < end; ++i) {
+        const Raised &r = g_raised[i];
+        const int now = LevelOf(r.frame);
+        if (now != r.level)
+            SetLevel(r.frame, r.level, false);
+        SetLevel(r.frame, now != r.level ? now : r.before, false);
+    }
 }
 
 void Lower() {
-    for (size_t i = g_raised.size(); i-- > 0;) {
-        const Raised &r = g_raised[i];
-        const int now = LevelOf(r.frame);
-        // A handler gave the frame alone another level: its children still
-        // stand on the raised one.
-        if (now != r.level)
-            SetLevel(r.frame, r.level, false);
-        SetLevel(r.frame, r.level - r.by, true);
-        if (now != r.level)
-            SetLevel(r.frame, now, false);
+    for (size_t end = g_raised.size(); end > 0;) {
+        size_t first = end - 1;
+        while (first > 0 && g_raised[first - 1].root == g_raised[first].root)
+            --first;
+        PutBack(first, end);
+        end = first;
     }
     g_raised.clear();
 }
@@ -201,11 +236,27 @@ void BeforeDraw() {
 const Tick::FrameTick::AutoSubscribeAfterUpdate _before{&BeforeDraw};
 const Tick::FrameTick::AutoSubscribeAfterDraw _after{&Lower};
 
+void OnFrameDestroyed(void *frame) {
+    g_raised.erase(std::remove_if(g_raised.begin(), g_raised.end(),
+                                  [frame](const Raised &r) { return r.frame == frame; }),
+                   g_raised.end());
+}
+
+const Frame::Destruction::AutoSubscribe _destroyed{&OnFrameDestroyed};
+
 // The frames are gone with the UI.
 void ForgetFrames() { g_raised.clear(); }
 
 const Game::ReloadAutoRegister _reload{&ForgetFrames};
 
 } // namespace
+
+void OnRelease(const void *plate) {
+    const auto isOn = [plate](const Raised &r) { return r.root == plate; };
+    const auto first = std::find_if(g_raised.begin(), g_raised.end(), isOn);
+    const auto end = std::find_if_not(first, g_raised.end(), isOn);
+    PutBack(first - g_raised.begin(), end - g_raised.begin());
+    g_raised.erase(first, end);
+}
 
 } // namespace NamePlate::DrawOrder

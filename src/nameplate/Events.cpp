@@ -59,6 +59,7 @@
 #include "Game.h"
 #include "Offsets.h"
 #include "event/Custom.h"
+#include "nameplate/DrawOrder.h"
 #include "nameplate/Walk.h"
 #include "tick/WorldTick.h"
 #include "unit/TokenEvents.h"
@@ -146,8 +147,10 @@ ReleaseNamePlate_t g_releaseOriginal = nullptr;
 // The plate still holds its GUID here; the original zeroes unit+0xE60.
 void __fastcall ReleaseNamePlate_h(void *unit, void *edx) {
     const auto *plate = Game::Read<const uint8_t *>(unit, Offsets::OFF_UNIT_NAMEPLATE);
-    if (plate != nullptr)
+    if (plate != nullptr) {
         g_released.push_back({Game::Read<uint64_t>(plate, Offsets::OFF_NAMEPLATE_GUID), plate});
+        NamePlate::DrawOrder::OnRelease(plate);
+    }
     g_releaseOriginal(unit, edx);
 }
 
