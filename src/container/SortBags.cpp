@@ -46,9 +46,10 @@
 // have its own values on the stack. Hence the `*From` senders and the
 // direct invMgr walk rather than `ResolveBag`.
 //
-// THE ORDERING IS OURS. Retail computes it in code we cannot read, and
-// its categories (per-bag assignment flags, expansion filters) have no
-// counterpart here, so this is a defensible order rather than a
+// THE ORDERING IS OURS. The modern client has none to copy: it locks the
+// player's items and sends one empty message, and the server arranges the
+// bags. Its categories (per-bag assignment flags, expansion filters) have
+// no counterpart here, so this is a defensible order rather than a
 // reproduction of Blizzard's: hearthstone, gear, consumables, reagents,
 // trade goods, quest items, everything else by quality, junk last. Within
 // a category, by item class, subclass, name, then fuller stacks first,
