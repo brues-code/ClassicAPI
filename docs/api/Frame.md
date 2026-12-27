@@ -2985,6 +2985,18 @@ A child that is under a transparent parent stays hidden, even if you set
 the alpha of the child to 1. To show the child, set the alpha of the
 parent.
 
+Alpha does not multiply in the frames under a default nameplate:
+
+- A frame that has no alpha of its own is drawn at the alpha of its parent.
+  This includes a frame that you create or move there later.
+- After you call `SetAlpha` on a frame, the frame is drawn at that alpha.
+  The nameplate does not change it.
+- When `SetAlpha` changes the alpha of a frame, all the frames under it get
+  the same alpha. They lose the alpha that they had, and follow their parent.
+- `GetAlpha()` returns the drawn alpha.
+
+If your frame must fade with the nameplate, do not call `SetAlpha` on it.
+
 ## `frame:SetAttribute(name, value)` / `frame:SetAttributeNoHandler(name, value)` / `frame:ClearAttribute(name)` / `frame:GetAttribute(...)`
 
 Adds the frame **attribute** system — a per-frame, case-insensitive

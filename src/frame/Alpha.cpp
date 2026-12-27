@@ -54,10 +54,16 @@
 // and anything parented under one (UnderNamePlate). The engine fades plates
 // itself, and nameplate addons layer their own frames over the plate and
 // manage alpha the 1.12.1 way — a child's own SetAlpha is absolute there.
-// The plate runs an emulated setter (DrawPlate): byte, recolor, copy-down,
-// except children with an explicitly-set alpha keep it, so an overlay the
-// addon set is never stomped by a later engine fade the addon's write-once
-// cache won't repair. Which alpha a plate has is NamePlate::Alpha's.
+// Under a plate, at any depth, a frame draws at its own alpha if it set one,
+// else at its parent's (ApplyUnderPlate):
+//   - a plate's fade goes down to the frames that set none. An overlay the
+//     addon set, and all under it, is never stomped by a later engine fade
+//     the addon's write-once cache won't repair;
+//   - a frame built or parented under a faded plate takes that at once.
+//     Vanilla leaves it at its old alpha until the plate's next changes;
+//   - an addon's SetAlpha still copies down to every frame under it, as in
+//     vanilla, and replaces the alphas those had set.
+// Which alpha a plate has is NamePlate::Alpha's.
 
 #include "frame/Alpha.h"
 
@@ -82,12 +88,10 @@ using ScriptFn_t = int(__fastcall *)(void *L);
 
 SetFrameAlpha_t g_origSetAlpha = nullptr;
 ScriptFn_t g_origGetAlpha = nullptr;
-// Set while running the original setter body directly: its internal
-// recursion reaches these hooks through the vtable, and those propagated
+// Set while the original setter body copies an addon's alpha down under a
+// plate: its recursion reaches these hooks through the vtable, and those
 // writes must not record an "explicit" alpha.
 bool g_inOriginal = false;
-
-void __fastcall SetFrameAlpha_h(void *frame, void *edx, uint32_t alpha);
 
 // Own alpha of every live frame that set one, including 255: presence (not
 // the value) marks "explicitly managed", which is what a plate fade consults
@@ -166,75 +170,73 @@ void ApplyDrawn(void *frame, uint8_t drawn) {
     g_propagating = saved;
 }
 
+// The engine setter's work on the frame itself: the byte, then its regions
+// recolor from it.
+void SetDrawnByte(void *frame, uint8_t drawn) {
+    *DrawnByte(frame) = drawn;
+    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [](void *region) {
+        void **vtable = *static_cast<void ***>(region);
+        reinterpret_cast<Recolor_t>(
+            vtable[Offsets::VTBL_REGION_RECOLOR / sizeof(void *)])(region, 0);
+    });
+}
+
+// Gives a frame under a plate its alpha there: its own, else its parent's.
+void ApplyUnderPlate(void *frame) {
+    const auto own = g_own.find(frame);
+    ApplyDrawn(frame, own != g_own.end()
+                          ? own->second
+                          : *DrawnByte(Game::Read<void *>(frame, Offsets::OFF_REGION_PARENT)));
+}
+
+// The engine setter's body for a plate, and for a frame under one that takes
+// its alpha from above: an unchanged byte returns early, and the children that
+// set their own alpha keep it. The engine's own plate parts never set one, so
+// they follow the fade exactly as vanilla.
+void DrawInPlate(void *frame, uint8_t drawn) {
+    if (*DrawnByte(frame) == drawn)
+        return;
+    SetDrawnByte(frame, drawn);
+    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST, &ApplyUnderPlate);
+}
+
 // The engine setter's body with `drawn` in place of the copied value: an
 // unchanged byte returns early, otherwise the regions recolor and each child
 // is redrawn from its own alpha. SetFrameAlpha_h runs it in place of the
 // original, which would copy the value down.
 void Draw(void *frame, uint8_t drawn) {
-    uint8_t *byte = DrawnByte(frame);
-    if (*byte == drawn)
+    if (*DrawnByte(frame) == drawn)
         return;
-    *byte = drawn;
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [](void *region) {
-        void **vtable = *static_cast<void ***>(region);
-        reinterpret_cast<Recolor_t>(
-            vtable[Offsets::VTBL_REGION_RECOLOR / sizeof(void *)])(region, 0);
+    SetDrawnByte(frame, drawn);
+    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST, [drawn](void *child) {
+        if (IsNamePlate(child))
+            DrawInPlate(child, drawn);
+        else
+            ApplyDrawn(child, DrawnUnder(child, Own(child), drawn));
     });
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST,
-                [drawn](void *child) {
-                    if (IsNamePlate(child) || UnderNamePlate(child)) {
-                        // Into the plate subtree: run the hook body so plates
-                        // draw their way and overlays stay verbatim. Flagged:
-                        // this copy-down must not record.
-                        const bool saved = g_inOriginal;
-                        g_inOriginal = true;
-                        SetFrameAlpha_h(child, nullptr, drawn);
-                        g_inOriginal = saved;
-                        return;
-                    }
-                    ApplyDrawn(child, DrawnUnder(child, Own(child), drawn));
-                });
-}
-
-// The original setter's body for a plate: byte, recolor, then copy-down —
-// except children with an explicitly-set alpha keep it. Vanilla would
-// overwrite them, which stomps addon overlays every engine fade while the
-// addon's write-once cache never repairs them. The engine's own plate parts
-// never set one, so they still follow the fade exactly as vanilla.
-void DrawPlate(void *frame, uint8_t drawn) {
-    uint8_t *byte = DrawnByte(frame);
-    if (*byte == drawn)
-        return;
-    *byte = drawn;
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_REGION_LIST, [](void *region) {
-        void **vtable = *static_cast<void ***>(region);
-        reinterpret_cast<Recolor_t>(
-            vtable[Offsets::VTBL_REGION_RECOLOR / sizeof(void *)])(region, 0);
-    });
-    Game::ForEachFrameListObject(frame, Offsets::OFF_FRAME_CHILD_LIST,
-                [drawn](void *child) {
-                    if (g_own.find(child) != g_own.end())
-                        return; // explicitly managed: never inherits the fade
-                    const bool saved = g_inOriginal;
-                    g_inOriginal = true;
-                    g_origSetAlpha(child, drawn);
-                    g_inOriginal = saved;
-                });
 }
 
 void __fastcall SetFrameAlpha_h(void *frame, void * /*edx*/, uint32_t alpha) {
     const uint8_t value = static_cast<uint8_t>(alpha);
     if (IsNamePlate(frame)) {
         // Nothing is recorded for the plate itself and nothing multiplies.
-        DrawPlate(frame, value);
+        DrawInPlate(frame, value);
         return;
     }
     if (UnderNamePlate(frame)) {
+        if (g_propagating) {
+            // Reached from ApplyUnderPlate: `value` is already the frame's
+            // alpha there.
+            DrawInPlate(frame, value);
+            return;
+        }
         // Pure vanilla, plus a record: the overlay's own SetAlpha is
-        // absolute, and the record is what later plate fades consult.
-        // Propagated copy-down writes arrive with g_inOriginal set and must
-        // not record.
-        if (!g_inOriginal)
+        // absolute, and the record is what later plate fades consult. The
+        // copy-down arrives with g_inOriginal set: the frame's own alpha is
+        // lost to it, so its record goes too.
+        if (g_inOriginal)
+            g_own.erase(frame);
+        else
             SetOwn(frame, value);
         const bool saved = g_inOriginal;
         g_inOriginal = true;
@@ -252,9 +254,12 @@ void __fastcall SetFrameAlpha_h(void *frame, void * /*edx*/, uint32_t alpha) {
 }
 
 void OnParentChanged(void *frame) {
-    if (IsNamePlate(frame) || UnderNamePlate(frame))
-        return; // vanilla: a new parent contributes no alpha
-    ApplyDrawn(frame, DrawnFor(frame, Own(frame)));
+    if (IsNamePlate(frame))
+        return; // its alpha is the engine's
+    if (UnderNamePlate(frame))
+        ApplyUnderPlate(frame);
+    else
+        ApplyDrawn(frame, DrawnFor(frame, Own(frame)));
 }
 
 const Frame::ParentChange::AutoSubscribe _parentSub{&OnParentChanged};
