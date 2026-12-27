@@ -16918,6 +16918,14 @@ enum Offsets {
     // removed with the quad render mode; VAs are preserved in
     // docs/InlineTextureEscapes.md and git history if ever needed again.)
     FUN_TEXT_PAINT = 0x005C8FE0,
+    // GxuFontDestroyFont: `void __fastcall(void **font)`, plain RET. Destroys
+    // *font with its eight glyph pages, frees it and zeroes *font; nothing for a
+    // null one (disassembled). Two callers: the unit names' shutdown
+    // (0x006C763E) and the destructor of the text font object that font strings
+    // share (0x0044DD60, run when its last handle closes), by the `E8 rel32` at
+    // CALL_TEXT_FONT_DESTROY_FONT with ECX = object + 0x20.
+    FUN_GXU_FONT_DESTROY = 0x005C1C00,
+    CALL_TEXT_FONT_DESTROY_FONT = 0x0044DD76,
 
     // Default texture-load blend arg (DAT_00878cf0) — passed to the engine's
     // SetTexture-by-path (FUN_SIMPLETEXTURE_SET_TEXTURE) exactly as
