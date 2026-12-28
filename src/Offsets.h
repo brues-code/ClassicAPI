@@ -9191,9 +9191,9 @@ enum Offsets {
     // WHO_LIST_UPDATE; flag == 0 → results go to chat as
     // `"Found N players matching..."`).
     //
-    // Server-side cooldown for CMSG_WHO is ~5 seconds — a faster
-    // client gets silent-dropped, so any client-side gating just
-    // matches that.
+    // The client has no /who throttle: neither function checks a timer or a
+    // pending query, and `Script_SendWho` (call at 0x005AD3EF) is the sender's
+    // only caller. The cooldown is the server's (see friendlist/Who.cpp).
     VAR_SOCIAL_SYSTEM = 0x00C28168,
     // The client's friend list. The friend entries live inline
     // in the social singleton (`VAR_SOCIAL_SYSTEM`, shared with the ignore list

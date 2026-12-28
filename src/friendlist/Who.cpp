@@ -28,9 +28,13 @@
 // other /who response that lands afterward — a user typing `/who Bob`
 // would inherit our flag and lose both the chat-count printer and
 // the FriendsFrame popup. To keep our override local to OUR
-// responses, we hook the SMSG_WHO handler at `FUN_005ADF60`,
-// post-original, and restore the prior flag value once all in-flight
-// queries we initiated have been answered.
+// response, we hook the SMSG_WHO handler at `FUN_005ADF60`,
+// post-original, and restore the prior flag value once our query has
+// been answered.
+//
+// Cooldown: the client has no /who throttle. The server has one, and it
+// drops early queries without a reply. The engine's query sender is
+// hooked so the cooldown counts every query, not only ours.
 //
 // The friends-panel suppression itself still needs an addon-side
 // `FriendsFrame_OnEvent` wrap — gated on `IsWhoQueryPending()` —
@@ -48,67 +52,52 @@ namespace FriendList::Who {
 
 namespace {
 
-// Server-enforced /who cooldown is ~5 seconds — a faster client gets
-// silent-dropped. We mirror that on the client to avoid wasting
-// queries that won't get a response, and to give addons a clean
-// "did my query get sent?" signal via the bool return.
-constexpr uint32_t kCooldownMs = 5000;
+// The server's /who cooldown, from tortoise-wow
+// `WorldSession::HandleWhoOpcode`: a query less than 30 seconds after the
+// last ACCEPTED one is dropped with no reply, and a dropped query does not
+// restart the timer.
+constexpr uint32_t kCooldownMs = 30000;
 
-// Lost-response safety net. If a query's SMSG_WHO somehow never
-// arrives (network blip, server drop), `g_inFlight` would otherwise
-// stay positive forever and we'd never restore the routing flag.
-// On every new send we check this window first and force-reset if
-// the last send is older than this and the counter's still up.
+// Lost-response safety net: a query with no SMSG_WHO after this long is
+// given up on at the next send, whoever makes it.
 constexpr uint32_t kPendingWindowMs = 10000;
 
-uint32_t g_lastSendTick = 0;
-bool g_haveSent = false;
+// When the server last accepted a /who, as far as the client can tell.
+uint32_t g_acceptedTick = 0;
+bool g_haveAccepted = false;
 
-// Count of /who queries we've initiated whose SMSG_WHO response we
-// haven't seen yet. Drives `IsWhoQueryPending` directly — addons
-// gating on this get an exact answer rather than the old 5s-timer
-// heuristic. Also gates the flag-restore in the response hook.
-int g_inFlight = 0;
-
-// Snapshot of `VAR_WHO_TO_UI_FLAG` taken on the first send while
-// `g_inFlight == 0`. Restored once `g_inFlight` returns to zero so
-// our override doesn't leak into unrelated /who queries.
+// True from our send until its SMSG_WHO. The cooldown is longer than
+// `kPendingWindowMs`, so two of our queries never overlap. While it is set,
+// `VAR_WHO_TO_UI_FLAG` is forced to 1 and `g_savedFlag` holds the value to
+// put back.
+bool g_pending = false;
 int g_savedFlag = 0;
-bool g_flagOverridden = false;
 
 bool OnCooldown() {
-    if (!g_haveSent)
-        return false;
-    return Time::Clock::Elapsed(g_lastSendTick) < kCooldownMs;
+    return g_haveAccepted && Time::Clock::Elapsed(g_acceptedTick) < kCooldownMs;
 }
 
-void RestoreFlagIfOwned() {
-    if (!g_flagOverridden)
-        return;
-    *reinterpret_cast<int *>(
-        static_cast<uintptr_t>(Offsets::VAR_WHO_TO_UI_FLAG)) = g_savedFlag;
-    g_flagOverridden = false;
+void StartCooldown() {
+    g_acceptedTick = Time::Clock::NowMs();
+    g_haveAccepted = true;
 }
 
-// Force-reset if our in-flight counter has been stuck for longer
-// than the response should ever take. Covers the (rare) lost-packet
-// case where SMSG_WHO never arrives for a query we sent — without
-// this, `IsWhoQueryPending` would stay true and the flag would never
-// restore. Runs at the START of every new send so the safety check
-// always precedes a fresh override.
-void ResetIfStuck() {
-    if (g_inFlight <= 0)
-        return;
-    if (!g_haveSent)
-        return;
-    if (Time::Clock::Elapsed(g_lastSendTick) < kPendingWindowMs)
-        return;
-    g_inFlight = 0;
-    RestoreFlagIfOwned();
+int *FlagPtr() {
+    return reinterpret_cast<int *>(
+        static_cast<uintptr_t>(Offsets::VAR_WHO_TO_UI_FLAG));
 }
 
-bool IsPending() {
-    return g_inFlight > 0;
+void BeginPending() {
+    g_savedFlag = *FlagPtr();
+    *FlagPtr() = 1;
+    g_pending = true;
+}
+
+void EndPending() {
+    if (!g_pending)
+        return;
+    *FlagPtr() = g_savedFlag;
+    g_pending = false;
 }
 
 // `__thiscall(this = WhoSystem*, queryStr)` — the inner sender that
@@ -127,23 +116,27 @@ bool SendQueryInternal(const char *fullQuery) {
     return true;
 }
 
-int *FlagPtr() {
-    return reinterpret_cast<int *>(
-        static_cast<uintptr_t>(Offsets::VAR_WHO_TO_UI_FLAG));
+// Hook on that same sender. Its only caller is `Script_SendWho` (call at
+// 0x005AD3EF), so with our own call above this sees every CMSG_WHO the
+// client sends.
+//
+// A send during the cooldown is one the server drops, so it does not
+// restart the cooldown.
+using SendQueryHook_t = void(__fastcall *)(void *self, void *edx, const char *queryStr);
+SendQueryHook_t SendQuery_o = nullptr;
+
+void __fastcall SendQuery_h(void *self, void *edx, const char *queryStr) {
+    if (g_pending && Time::Clock::Elapsed(g_acceptedTick) >= kPendingWindowMs)
+        EndPending();
+    SendQuery_o(self, edx, queryStr);
+    if (!OnCooldown())
+        StartCooldown();
 }
 
-// Sets the routing flag to 1 (WhoList path) and remembers the prior
-// value once per "in-flight burst". Only the FIRST send in a burst
-// snapshots; subsequent overlapping sends ride on the same snapshot.
-// `RestoreFlagIfOwned` puts it back once the matching responses have
-// all been processed by `WhoResponse_h`.
-void OverrideFlagForWhoList() {
-    if (!g_flagOverridden) {
-        g_savedFlag = *FlagPtr();
-        g_flagOverridden = true;
-    }
-    *FlagPtr() = 1;
-}
+static const Game::HookAutoRegister _sendHookreg{
+    Offsets::FUN_WHO_SYSTEM_SEND_QUERY,
+    reinterpret_cast<void *>(&SendQuery_h),
+    reinterpret_cast<void **>(&SendQuery_o)};
 
 // Hook on the SMSG_WHO response handler (`FUN_005ADF60`, opcode 0x63).
 // All SMSG opcode handlers in 1.12 are `__stdcall(uint32 opcode,
@@ -155,21 +148,21 @@ void OverrideFlagForWhoList() {
 // 8 bytes the caller had already cleaned, ESP slid down, and
 // execution eventually landed in unmapped memory.)
 //
-// We invoke the trampoline first so the engine's response handling
+// A reply is the server's proof that it accepted a query, so the cooldown
+// restarts here: the server's timer started no later than this, whatever
+// the latency was.
+//
+// The trampoline runs before `EndPending` so the engine's response handling
 // (including its `FrameScript_SignalEvent(WHO_LIST_UPDATE)` call
 // into Lua) sees `IsWhoQueryPending() == true` and the flag still
-// set to 1. After the original returns, we decrement and — when
-// in-flight hits 0 — restore the pre-override flag value.
+// set to 1.
 using WhoResponse_t = int(__stdcall *)(uint32_t opcode, void *packet);
 WhoResponse_t WhoResponse_o = nullptr;
 
 int __stdcall WhoResponse_h(uint32_t opcode, void *packet) {
+    StartCooldown();
     const int result = WhoResponse_o(opcode, packet);
-    if (g_inFlight > 0) {
-        g_inFlight--;
-        if (g_inFlight == 0)
-            RestoreFlagIfOwned();
-    }
+    EndPending();
     return result;
 }
 
@@ -184,8 +177,8 @@ static const Game::HookAutoRegister _hookreg{
 //
 // Returns:
 //   `true`  — query was sent (sets pending state; cooldown begins).
-//   `false` — on cooldown, name was empty, or the WhoSystem isn't
-//             yet initialized (pre-login).
+//   `false` — on cooldown (from any /who, not only ours), name was
+//             empty, or the WhoSystem isn't yet initialized (pre-login).
 //
 // Does NOT suppress the friends-panel popup on response. Addons that
 // don't want the popup wrap `FriendsFrame_OnEvent` themselves and
@@ -208,8 +201,8 @@ const Game::Doc::Field kSendWhoQueryByNameArgs[] = {
 };
 const Game::Doc::Field kSendWhoQueryByNameRets[] = {
     Game::Doc::Req("sent", "bool",
-                   "False when the name is empty, within 5 seconds of the last query, or "
-                   "before login."),
+                   "False when the name is empty, within 30 seconds of the last /who query from "
+                   "any source, or before login."),
 };
 const Game::Doc::Function kSendWhoQueryByName{
     "Sends a /who query for one player name without a chat message.", kSendWhoQueryByNameArgs,
@@ -245,41 +238,22 @@ int __fastcall Script_C_FriendList_SendWhoQueryByName(void *L) {
     std::memcpy(query + prefixLen, name, nameLen);
     query[prefixLen + nameLen] = '\0';
 
-    // Reap stalled state from a prior send whose response never
-    // arrived before overriding the flag for this one — otherwise
-    // `g_savedFlag` would shift from the engine's real default
-    // (typically 0) to whatever we last forced.
-    ResetIfStuck();
-
-    // Snapshot the pre-override flag (so we can restore in the
-    // response hook) then force route-to-WhoList for our query.
-    OverrideFlagForWhoList();
+    // Fails before login, when the WhoSystem singleton is null.
     if (!SendQueryInternal(query)) {
-        // Send failed — usually pre-login (WhoSystem singleton
-        // null). Nothing in flight, so we can immediately undo the
-        // override and report failure.
-        if (g_inFlight == 0)
-            RestoreFlagIfOwned();
         Game::Lua::PushBoolean(L, 0);
         return 1;
     }
-    g_lastSendTick = Time::Clock::NowMs();
-    g_haveSent = true;
-    g_inFlight++;
+    // The engine reads the routing flag when the reply arrives, not when
+    // the query is sent.
+    BeginPending();
     Game::Lua::PushBoolean(L, 1);
     return 1;
 }
 
-// `C_FriendList.IsWhoQueryPending()` — true while at least one of
-// our `SendWhoQueryByName` calls is still awaiting its SMSG_WHO
-// response. Backed by an exact in-flight counter that the
-// `WhoResponse_h` hook decrements when the engine processes a
-// response — addons gating their `FriendsFrame_OnEvent` wraps on
-// this get a precise yes/no rather than a 5s-window heuristic.
-//
-// Counter has a 10-second safety net (`ResetIfStuck` at next send)
-// for the rare case where a response packet is lost; in normal play
-// the engine responds within hundreds of milliseconds.
+// `C_FriendList.IsWhoQueryPending()` — true while our
+// `SendWhoQueryByName` query still waits for its SMSG_WHO response.
+// `WhoResponse_h` clears it; `SendQuery_h` clears it at the next /who of
+// any kind when the response is lost.
 const Game::Doc::Field kIsWhoQueryPendingRets[] = {
     Game::Doc::Req("isPending", "bool"),
 };
@@ -288,7 +262,7 @@ const Game::Doc::Function kIsWhoQueryPending{
     kIsWhoQueryPendingRets, nullptr, true};
 
 int __fastcall Script_C_FriendList_IsWhoQueryPending(void *L) {
-    Game::Lua::PushBoolean(L, IsPending());
+    Game::Lua::PushBoolean(L, g_pending);
     return 1;
 }
 
@@ -301,21 +275,18 @@ void RegisterLuaFunctions() {
                                      &kIsWhoQueryPending);
 }
 
-// Clear transient /who state on every in-game Lua (re)build — login OR
+// Clear the pending query on every in-game Lua (re)build — login OR
 // /reload. The DLL survives a logout→character-select→login, so a query
 // whose SMSG_WHO response never crossed that boundary would otherwise leave
-// g_inFlight stuck (IsWhoQueryPending() wrongly true for the next character)
-// and our VAR_WHO_TO_UI_FLAG override forced on (routing the next
-// character's unrelated /who to the WhoList). ResetIfStuck only heals this
-// lazily on a *subsequent* send; a fresh-init reset makes every character
-// start clean. RestoreFlagIfOwned puts the engine flag back to the value we
-// snapshotted before overriding. ModuleAutoRegister fires per login and per
-// /reload, before any addon runs, so this always precedes a new burst.
+// IsWhoQueryPending() true for the next character and our
+// VAR_WHO_TO_UI_FLAG override forced on. ModuleAutoRegister fires per login
+// and per /reload, before any addon runs, so this always precedes a new
+// query.
+//
+// The cooldown stays: the server keeps its timer on the session, which
+// survives both /reload and character select.
 void ResetState() {
-    g_inFlight = 0;
-    RestoreFlagIfOwned();
-    g_haveSent = false;
-    g_lastSendTick = 0;
+    EndPending();
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};

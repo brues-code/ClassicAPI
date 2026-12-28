@@ -18908,7 +18908,7 @@
             "Nilable": false,
             "Name": "sent",
             "Documentation": [
-              "False when the name is empty, within 5 seconds of the last query, or before login."
+              "False when the name is empty, within 30 seconds of the last /who query from any source, or before login."
             ],
             "Type": "bool"
           }

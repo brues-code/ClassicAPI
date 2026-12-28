@@ -17,17 +17,22 @@ dance to one call with a clean true/false return.
 Returns `true` if the query was sent, `false` if any of:
 
 - the name was empty
-- the call is within the 5-second cooldown of a previous send
+- the 30-second cooldown is active
 - the who system is not ready yet (before login)
 
-A name that is nil or not a string raises a usage error. A `false` return is a no-op — no state changes, no
-pending flag is set, and the cooldown isn't extended. Safe to call
-on every chat line that mentions an unknown player; the call will
-naturally rate-limit.
+A name that is nil or not a string raises a usage error. A `false`
+return changes nothing: the call sends no query, sets no pending flag,
+and does not extend the cooldown. You can call this function on every
+chat line that names an unknown player.
 
-The cooldown matches the server's. The server silently drops who
-queries that come faster than about one per 5 seconds, so a faster
-client just wastes queries that won't get a response.
+The server controls how often you can send a /who query. On Turtle WoW
+(tortoise-wow), it accepts one query every 30 seconds. It drops an
+earlier query and sends no answer or error.
+
+The cooldown counts every /who query that the client sends. This
+includes a `/who` that the player types and a `SendWho` call from
+another addon. A query that the server drops does not start the cooldown
+again. The cooldown continues through a `/reload`.
 
 ```lua
 if C_FriendList.SendWhoQueryByName("Bob") then
@@ -54,20 +59,18 @@ end
 Returns `true` while a query from
 [`SendWhoQueryByName`](#c_friendlistsendwhoquerybynamename) waits for
 its answer; otherwise `false`. The flag clears when the answer arrives,
-usually after a few hundred ms. If an answer is lost, the next
-`SendWhoQueryByName` call clears the flag after 10 seconds.
+usually after a few hundred ms. If no answer arrives in 10 seconds, the
+next /who query of any type clears the flag.
 
 The intended use is gating an addon-side `FriendsFrame_OnEvent`
 wrap so the user-issued `/who` window still works while addon-
 issued silent queries don't pop the panel — see the example under
 `SendWhoQueryByName`.
 
-Concurrent callers see a shared pending flag — if pfUI and another
-addon both call `SendWhoQueryByName` close in time, both queries
-keep the flag set until both answers arrive. This is acceptable for the
-"suppress popup for any in-flight `SendWhoQueryByName` query" use case;
-addons that need per-call tracking should manage their own ticket
-state on top.
+All addons share one pending flag and one cooldown. If two addons call
+`SendWhoQueryByName` close in time, only the first call sends a query.
+The second call returns `false`, but the flag is `true` for both addons.
+To know if a pending query is yours, keep the return value of your call.
 
 ## `C_FriendList.GetNumWhoResults()`
 
