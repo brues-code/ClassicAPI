@@ -169,6 +169,10 @@ the name.
 | `/targetraid` | Steps through your raid. |
 | `/assist` | Targets what another unit has targeted. |
 | `/follow` | Follows a unit. |
+| `/focus` | Sets your focus to a unit token or to the name of a group member. With no value, it uses your target. |
+| `/clearfocus` | Clears your focus. |
+| `/startattack` | Starts auto-attack on your target, or on the unit that you give. |
+| `/stopattack` | Stops auto-attack. |
 
 The stepping commands treat their value as a reverse flag, so
 `/targetenemy [mod:shift] 1` steps backwards while shift is held.
@@ -214,12 +218,22 @@ inventory slot number from 1 to 19 followed by an item name.
 /equipslot 16 Thunderfury
 ```
 
+`/equipset` takes the name of an equipment set.
+
 **Action bars.** `/changeactionbar` takes a page from 1 to 6.
 `/swapactionbar` takes two pages and moves to whichever one you are not on.
 
 ```
 /changeactionbar 2
 /swapactionbar 1 2
+```
+
+**Buttons.** `/click` takes the frame name of a button and clicks it. A second
+word gives the mouse button.
+
+```
+/click MyAddonButton
+/click [mod:shift] MyAddonButton RightButton
 ```
 
 **Pet.** `/petattack`, `/petfollow`, `/petstay`, `/petpassive`,

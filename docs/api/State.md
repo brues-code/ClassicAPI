@@ -355,6 +355,20 @@ end
 `GetSheathState` is the query that matches the built-in
 `ToggleSheath()`. To change the state, use `ToggleSheath()`.
 
+## `IsLoggedIn()`
+
+Returns `true` after `PLAYER_LOGIN` fires, also in the handlers of that event.
+Returns `false` while the addons load, at login and after `/reload`, and on
+the login screens.
+
+```lua
+if IsLoggedIn() then
+    Initialize()
+else
+    frame:RegisterEvent("PLAYER_LOGIN")
+end
+```
+
 ## `IsLoggingOut()`
 
 Returns `true` while a logout or quit countdown runs, `false` otherwise.

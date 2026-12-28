@@ -38,3 +38,18 @@ if C_Glue.IsOnGlueScreen() then
     -- at login / character select
 end
 ```
+
+## Other functions on the login screens
+
+GlueXML code can also use these functions. The
+[API site](https://brues-code.github.io/ClassicAPI/) shows for each system if
+it works on the login screens.
+
+| Group | Functions |
+|---|---|
+| [Character order](CharacterList.md) | `SaveCharacterOrder` |
+| [Cvars](CVar.md) | `GetCVar`, `SetCVar`, `RegisterCVar`, `GetCVarDefault`, `C_CVar.GetCVarBool`, `C_CVar.SetTempCVar`, `C_CVar.RemoveTempCVar`. The game and the login screens use the same cvars. |
+| [Input](Input.md#getcursordelta) | `GetCursorDelta` |
+| [Login](Login.md) | The `C_Login` functions. |
+| [State](State.md#isloggedin) | `IsLoggedIn`. It returns `false` on the login screens. |
+| Script | `RunScript(text)` runs a string of Lua code. |

@@ -186,6 +186,15 @@ for i = 1, GetNumFactions() do
 end
 ```
 
+## `C_Reputation.SetSelectedFaction(factionSortIndex)`
+
+Selects the faction at a 1-based position in the reputation list.
+
+```lua
+C_Reputation.SetSelectedFaction(3)
+print(GetFactionInfo(GetSelectedFaction()))
+```
+
 ## `C_Reputation.SetSelectedFactionByID(factionID)`
 
 ClassicAPI extension. Selects a faction in the reputation pane by ID —
@@ -231,6 +240,17 @@ C_Reputation.SetWatchedFactionByID(0)   -- clear
 print(GetWatchedFactionInfo())          -- (empty)
 ```
 
+## `C_Reputation.ToggleFactionAtWar(factionSortIndex)`
+
+Changes the at-war state of the faction at a 1-based position in the
+reputation list. The game refuses the change for some factions. See
+[`C_Reputation.ToggleFactionAtWarByID`](#c_reputationtogglefactionatwarbyidfactionid)
+for the rules.
+
+```lua
+C_Reputation.ToggleFactionAtWar(5)
+```
+
 ## `C_Reputation.ToggleFactionAtWarByID(factionID)`
 
 ClassicAPI extension. Flips a faction's at-war state by ID rather than by
@@ -271,6 +291,17 @@ C_Reputation.SetFactionInactiveByID(87)
 C_Reputation.IsFactionActiveByID(87)        -- now false
 ```
 
+## `C_Reputation.IsFactionInactive(factionSortIndex)`
+
+Returns `1` if the faction at a 1-based position in the reputation list is in
+the "Inactive" category, else `nil`.
+
+```lua
+if C_Reputation.IsFactionInactive(5) then
+    -- the player put this faction in the Inactive category
+end
+```
+
 ## `C_Reputation.SetFactionActive(factionSortIndex, setActive)`
 
 Moves the faction at a position in the reputation list out of the "Inactive"
@@ -283,6 +314,9 @@ C_Reputation.SetFactionActive(5, false)   -- file faction 5 under "Inactive"
 
 The displayed list changes, so the positions of the other factions can change.
 Read them again after the call. A position with no faction does nothing.
+
+`C_Reputation.SetFactionInactive(factionSortIndex)` does the same as
+`SetFactionActive(factionSortIndex, false)`.
 
 ## `C_Reputation.SetFactionInactiveByID(factionID)` / `C_Reputation.SetFactionActiveByID(factionID)`
 
