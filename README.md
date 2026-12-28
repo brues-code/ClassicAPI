@@ -35,8 +35,8 @@ The headline features. The complete per-function reference is in
 | [Focus target](docs/api/Focus.md) | `FocusUnit` sets a focus unit, `ClearFocus` clears it, and `PLAYER_FOCUS_CHANGED` fires on each change. The `focus` and `focustarget` tokens work with every `UnitX` function and unit event. |
 | [Combat log events](docs/api/Events.md#combat_log_event_unfiltered--combat_log_event-events) | `COMBAT_LOG_EVENT_UNFILTERED` and `CombatLogGetCurrentEventInfo` give each combat event with GUIDs and flags. Damage meters do not need to parse chat text. |
 | [Advanced combat log](docs/api/CombatLog.md#combat-log-file-advancedcombatlogging) | `/combatlog` also writes a log in the layout of the Classic Era combat log, with encounters, the health and position of each unit with `advancedCombatLogging`, and an optional [movement file](docs/api/CombatLog.md#movement-file-advancedcombatloggingmovement). |
-| [Encounter replay](#encounter-replay) | `/replay` plays a recorded log back in 3D: the map, each player in its own gear, each creature, doors and other objects, spell areas on the ground, their moves, casts, auras, health and deaths. [`C_CombatLogReplay`](docs/api/CombatLogReplay.md) gives the same data to addons. |
-| [Damage meter](#damage-meter) | The retail damage meter. It shows the damage, healing, interrupts, dispels, damage taken and deaths of your group for each fight, and keeps the last 30 fights. [`C_DamageMeter`](docs/api/DamageMeter.md) gives the same totals to addons. |
+| [Encounter replay](docs/EncounterReplay.md) | `/replay` plays a recorded log back in 3D: the map, each player in its own gear, each creature, doors and other objects, spell areas on the ground, their moves, casts, auras, health and deaths. [`C_CombatLogReplay`](docs/api/CombatLogReplay.md) gives the same data to addons. |
+| [Damage meter](docs/DamageMeter.md) | The retail damage meter. It shows the damage, healing, interrupts, dispels, damage taken and deaths of your group for each fight, and keeps the last 30 fights. [`C_DamageMeter`](docs/api/DamageMeter.md) gives the same totals to addons. |
 | [Modern script handlers](docs/api/Frame.md#setmodernscriptargsenable--getmodernscriptargs) | Frame scripts get their values as arguments, for example `OnClick(self, button, down)`. [XML script bodies](docs/api/Frame.md#xml-script-bodies-see-self-and-their-arguments) see `self` and their arguments by name. The `this` / `arg1` globals stay set. |
 | [Multi-flavor & conditional TOC](docs/api/AddOns.md#conditional-and-multi-flavor-toc-loading) | Loads addons that ship one folder for many game versions. This includes `<Name>_ClassicAPI.toc` and `<Name>_Turtle.toc`, version lists in `## Interface:`, and conditions on TOC lines and XML file paths. |
 | [XML attributes](docs/api/XMLUtil.md#parentkey-in-xml) | Modern XML works. This includes `parentKey`, `parentArray`, `mixin`, `<KeyValues>`, `inherits` with more than one template, `method` and `function` script handlers, and `intrinsic` frame types. Frames, textures, font strings and other widgets also take many new attributes. |
@@ -614,52 +614,6 @@ that you use one of its commands:
 | `/framestack [showHidden [showRegions]]` (or `/fstack`) | Shows a tooltip with a list of the frames under the cursor. A `-->` mark shows one frame, with its anchors and the file and line that made it. Left Alt and Right Alt move the mark. Ctrl opens the marked frame in the table inspector. Shift shows its texture files. The tooltip also shows the addon that made the marked frame. When `scriptProfile` is `1`, it shows the CPU time of the frame scripts. |
 | `/tinspect [expr]` (or `/tins`) | Opens a table inspector on the result of `expr`. With no table, it opens on the frame under the cursor. The window shows the anchors and the fields of the table, grouped by type. You can edit numbers, strings and booleans, filter the lines, and open a child table or frame. |
 | `/profiler` (or `/prof`) | Opens the profiler. The profiler shows the Lua memory, the allocations and the CPU time of each addon, frame, event and global function. `/profiler widget` shows a small window with the Lua memory, the frame rate and the addons that use the most. `/profiler reset` sets the counters to zero. CPU times need `scriptProfile` `1`. `/profiler profile on` sets it and reloads the UI. |
-
-## Encounter replay
-
-`/replay` opens a window that plays back a combat log in 3D. To record a
-log for it, turn on advanced combat logging and its movement file (game
-menu, AddOn Options, Network category), then use `/combatlog`. The
-[CombatLogReplay](docs/api/CombatLogReplay.md) section of the reference
-describes the files and the functions behind the window.
-
-The replay window also shows a damage meter. It counts the fight up to the
-time of the replay, so it changes as the replay plays.
-
-## Damage meter
-
-ClassicAPI contains a backport of the retail damage meter
-(`Blizzard_DamageMeter`), with the name `ClassicAPI_DamageMeter`. The DLL
-contains the addon, so you do not install it.
-
-To turn the meter on:
-
-1. Open the game menu and click **AddOn Options**.
-2. Select the **Advanced** category.
-3. Select **Enable Damage Meter**.
-4. To clear the meter each time you enter a different instance, also select
-   **Auto Reset Damage Meter**.
-
-The meter starts a session for each fight. A fight against a world boss is
-one session from the pull to the kill or the wipe, also when you die before
-the end. Other fights last while you or a member of your group near you is
-in combat. The meter keeps the last 30 sessions. It counts only what your
-client sees, so a member of your group that is far away can show less than
-the real amount.
-
-In the window:
-
-- The menu at the top changes what the window shows, for example damage
-  done, healing done, interrupts or deaths.
-- The session menu shows the current session, all sessions together
-  (**Overall**), or one earlier session.
-- Click a row to see the spells of that unit.
-- The gear button opens the settings menu. Click **Unlock Window**, then
-  drag the window or its corner to move or resize it. The menu also has
-  **Create New Window**, the style, the number format and when the window
-  shows.
-
-Absorbs and avoidable damage taken are always empty on this client.
 
 ## Building
 
