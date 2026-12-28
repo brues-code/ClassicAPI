@@ -80,8 +80,9 @@ Download the prebuilt `ClassicAPI.dll` from the
 3. Add `ClassicAPI.dll` to `dlls.txt`.
 4. Launch the game with `VanillaFixes.exe`.
 
-The `!!!ClassicAPI`, `ClassicAPI_DebugTools`, `ClassicAPI_EventTrace` and
-`ClassicAPI_Replay` addons are *inside* the DLL. You do not download or install them. The
+The [`!!!ClassicAPI`](docs/BundledAddon.md), `ClassicAPI_DebugTools`,
+`ClassicAPI_EventTrace`, `ClassicAPI_Replay` and `ClassicAPI_DamageMeter`
+addons are *inside* the DLL. You do not download or install them. The
 `src/embed/AddOns/` folder in this repository is source code for the DLL.
 Do not copy it into your game.
 
@@ -103,53 +104,6 @@ gh attestation verify ClassicAPI.dll --repo brues-code/ClassicAPI
 If the copy is official, the command shows `Verification succeeded!`. If the
 command shows `no attestations found`, do not use the copy. Download the DLL
 from the [latest release](https://github.com/brues-code/ClassicAPI/releases/latest).
-
-## Bundled addon: !!!ClassicAPI
-
-The Lua-side companion library lives in
-[`src/embed/AddOns/!!!ClassicAPI/`](src/embed/AddOns/!!!ClassicAPI/). It's a 1.12.1 /
-Lua 5.0 backport of the modern Blizzard helpers that aren't engine
-functions but that consumer code still expects to find as globals —
-`CallbackRegistryMixin`, `EventRegistry`, `ColorMixin` + `CreateColor`,
-`Item` / `ItemLocation`, `MathUtil`(`Lerp` / `Clamp` / `CreateCounter`),
-`TableUtil` (`tCompare`, `MergeTable`, `SafePack`, etc.), `EventUtil`
-(`ContinueOnAddOnLoaded` and more), `Event` (`Event.RegisterCallback`,
-`Event.RegisterUnitCallback`), `FormattingUtil` (`GetMoneyString`,
-`FormatLargeNumber` and more), `FrameUtil`, `DataProvider`, `CircularBuffer`,
-`EasingUtil`, `ScriptAnimationUtil`, `Interpolator`, `EnumUtil`, `StringUtil`, `AnchorUtil`,
-`GridLayoutUtil`, the layout frame templates (`VerticalLayoutFrame`,
-`HorizontalLayoutFrame`, `ResizeLayoutFrame`, `GridLayoutFrame`,
-`StaticGridLayoutFrame`), and the retail Settings window (`Settings`,
-`SettingsPanel`) with the `InterfaceOptions_AddCategory` functions on
-top, and the retail addon list (`AddonList`), which `/addons` and the
-AddOn List button of the Settings window open. It also holds the conditional slash commands and
-`SecureCmdOptionParse`, the parser that reads `[conditions]` and `@unit`
-for them.
-
-**You don't have to install the addon manually** — the DLL embeds
-the contents of [`src/embed/AddOns/!!!ClassicAPI/`](src/embed/AddOns/!!!ClassicAPI/) and
-registers them with the engine as a synthetic addon on startup, so
-the library is always available when the DLL is loaded. It fires
-`ADDON_LOADED`, supports `SavedVariables`, and is resolvable by name —
-`IsAddOnLoaded("!!!ClassicAPI")`, `GetAddOnInfo("!!!ClassicAPI")`, and
-`## Dependencies: !!!ClassicAPI` all work as usual.
-
-**It is intentionally always-on and cannot be disabled.** The library
-provides FrameXML-compat fixes that other addons and the DLL's own
-features rely on, so leaving it toggleable would let a user (or a
-one-off character-select uncheck) silently break them. The DLL
-therefore hides it from the character-select AddOns list and
-force-enables it every login — so it never appears as a checkbox and
-can't be switched off. Being hidden means it's omitted from the
-index-based `GetNumAddOns()` / `GetAddOnInfo(i)` enumeration, but every
-by-name lookup and dependency reference still resolves normally.
-
-For development, you can put a copy of the addon folder in
-`Interface/AddOns/` and add an empty `.classicapi-dev` file to it. The
-game then reads the Lua files from that copy, so you can edit them
-without a DLL rebuild. Without this file, the game uses the copy with the
-newer `## Version:`. The copy is hidden and always enabled, the same as
-the embedded addon.
 
 ## Lua errors
 
