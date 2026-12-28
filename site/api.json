@@ -2450,6 +2450,23 @@
             "Type": "string"
           }
         ]
+      },
+      {
+        "Type": "Function",
+        "Name": "GetCVars",
+        "Documentation": [
+          "Returns every console variable that ClassicAPI adds."
+        ],
+        "Returns": [
+          {
+            "Nilable": false,
+            "Name": "cvars",
+            "Documentation": [
+              "An array of tables, sorted by name: Name, Default, Character (true for a cvar saved per character), and Help where the cvar has help text."
+            ],
+            "Type": "table"
+          }
+        ]
       }
     ]
   },
