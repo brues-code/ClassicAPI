@@ -644,7 +644,7 @@ and mpq, or between spell and item (a file that exists both as a loose
 drop-in and inside an MPQ will appear in both the loose and mpq lists).
 
 The legacy globals `GetNumMacroIcons` / `GetMacroIconInfo`
-remain available unchanged.
+remain available.
 
 ## `C_Macro.CreateMacro` / `C_Macro.EditMacro`
 

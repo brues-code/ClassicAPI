@@ -41,9 +41,10 @@
 // `VAR_MACRO_ICON_COUNT` in Offsets.h for the full trail):
 //
 // - `FUN_MACRO_ICON_CB_MPQ` (`0x004F0220`) — pass 1, handed to
-//   `FUN_MPQ_ENUM_FILES`, so it walks every mounted ARCHIVE's
-//   `(listfile)`. Arg is the full `"Interface\Icons\<name>.blp"`
-//   archive path. Tagged `mpq`.
+//   `FUN_MPQ_ENUM_FILES`, so it gets the ARCHIVES' `(listfile)` names.
+//   Arg is the full `"Interface\Icons\<name>.blp"` archive path. Tagged
+//   `mpq`. That walk skips archives, so we redirect the loader's call to
+//   `Storm::Archives::EnumNames` (see `EnumArchives`).
 // - `FUN_MACRO_ICON_CB_DISK_PREFIXED` (`0x004F0350`) — pass 2, handed
 //   to the DISK walker on `<basePath>Interface\Icons\`. Record arg.
 //   Tagged `loose`.
@@ -78,9 +79,11 @@
 // e.g. `"INV_SWORD_25"`, `"ABILITY_KICK"`. Callers concat the
 // prefix themselves before `texture:SetTexture(...)`.
 
+#include "Common.h"
 #include "Game.h"
 #include "Offsets.h"
 #include "baselib/Ascii.h"
+#include "storm/Archives.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -226,6 +229,15 @@ int __fastcall IconCbDiskAny_h(uint8_t *record) {
     if (record != nullptr && (record[4] & 0x10) == 0)
         Capture(reinterpret_cast<const char *>(record + 8), SRC_LOOSE);
     return IconCbDiskAny_o(record);
+}
+
+// The loader's pass-1 walk, over every archive. The client's own walk
+// skips each archive that has no `(attributes)` file, and with it the icons
+// only that archive has. Same ABI as FUN_MPQ_ENUM_FILES; the selector picks
+// one base archive there and has no use here.
+void __fastcall EnumArchives(int /*archiveSelector*/, const char *prefix,
+                             Storm::Archives::NameFn callback, void *userParam) {
+    Storm::Archives::EnumNames(prefix, callback, userParam);
 }
 
 // =============================================================
@@ -381,6 +393,8 @@ const Game::Doc::Function kGetLooseMacroItemIcons{
     kIconListArgs, {}, "MacroGlobals"};
 
 void RegisterLuaFunctions() {
+    Common::RedirectCall(Offsets::CALL_MACRO_ICONS_ENUM_ARCHIVES, Offsets::FUN_MPQ_ENUM_FILES,
+                         reinterpret_cast<const void *>(&EnumArchives));
     Game::Lua::RegisterGlobalFunction("GetMacroIcons", &Script_GetMacroIcons, &kGetMacroIcons);
     Game::Lua::RegisterGlobalFunction("GetMacroItemIcons",
                                        &Script_GetMacroItemIcons, &kGetMacroItemIcons);

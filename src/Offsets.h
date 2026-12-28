@@ -10168,7 +10168,9 @@ enum Offsets {
     //   pass 1  FUN_MPQ_ENUM_FILES(6, "Interface\Icons\", cb, 0)
     //           -> FUN_MACRO_ICON_CB_MPQ: skips the prefix, keeps only
     //              `Ability_*` / `Spell_*` (SStrCmpI, length-bounded) with a
-    //              `.blp` / `.tga` extension.
+    //              `.blp` / `.tga` extension. That walk skips archives, so
+    //              Macro::Icons redirects the call at
+    //              CALL_MACRO_ICONS_ENUM_ARCHIVES to one that does not.
     //   pass 2  FUN_ADDON_SCAN_DISK_DIRS(<basePath>+"Interface\Icons\", "*", cb)
     //           -> FUN_MACRO_ICON_CB_DISK_PREFIXED: same prefix + extension
     //              test (plus a `.bz` sub-extension strip).
@@ -10196,6 +10198,7 @@ enum Offsets {
     VAR_MACRO_ICON_COUNT = 0x00BDCC1C,             // uint32 count of loaded icons
     VAR_MACRO_ICON_ARRAY = 0x00BDCC20,             // char ** — flat array of icon-name C strings (4-byte stride)
     FUN_LOAD_MACRO_ICONS = 0x004F0090,             // `__cdecl()` lazy populate; no-op once count != 0
+    CALL_MACRO_ICONS_ENUM_ARCHIVES = 0x004F00B8,   // the loader's one call to FUN_MPQ_ENUM_FILES (E8 rel32)
     FUN_MACRO_ICON_CB_MPQ = 0x004F0220,            // pass 1, ARCHIVE walk — `__fastcall(const char *archivePath)`, prefix + extension filtered; returns 1 to continue
     FUN_MACRO_ICON_CB_DISK_PREFIXED = 0x004F0350,  // pass 2, DISK walk — `__fastcall(FindRecord *r)` (dir bit `r[4] & 0x10`, inline name at `r+8`), prefix + extension filtered
     FUN_MACRO_ICON_CB_DISK_ANY = 0x004F04F0,       // pass 3, DISK walk — same record shape, EXTENSION ONLY (the sole route for a non-`Ability_`/`Spell_` icon)
@@ -12540,8 +12543,7 @@ enum Offsets {
     // (`DAT_008826BC`, count `DAT_00882740`) calling the per-archive
     // listfile walker `FUN_00648FB0`, which reads each archive's
     // `(listfile)` via `FUN_FILE_READ`, splits on CR/LF, prefix-filters
-    // via a trampoline, and dispatches the callback. Used by
-    // `Interface::Export` (`ExportInterfaceFiles`).
+    // via a trampoline, and dispatches the callback.
     //
     // NB: the sibling `FUN_0042AD10` is a DISK-only walker (it resolves
     // to kernel32 `FindFirstFileW` and never sees MPQ contents) — don't
@@ -12549,43 +12551,49 @@ enum Offsets {
     // disk/MPQ roles swapped; this entry is the authoritative note.
     FUN_MPQ_ENUM_FILES = 0x00401470,
 
-    // ...and the `archiveSelector` is NOT "an archive set" — it is an INDEX
-    // into a fixed 10-entry table of secondary archives. `FUN_00401470`
-    // walks the primary archives (`[0, DAT_00882740)`: the Data\patch-*.MPQ
-    // set plus speech2 sub-archives) and then exactly ONE more, at
-    // `archives[DAT_00882744 + selector]`. The mount function
-    // `FUN_00403740` builds that group from the name table at
-    // `0x0082E12C`, looping `uVar9 < 0x28` over 4-byte entries — so ten,
-    // in this order:
+    // It does NOT see every archive, for two reasons, so walk the archives
+    // with `Storm::Archives::EnumNames` (storm/Archives.h) instead:
     //
-    //   0 model    1 texture   2 terrain   3 wmo    4 sound
-    //   5 misc     6 interface 7 fonts     8 speech 9 dbc
-    //
-    // `DAT_00882740 == DAT_00882744` (both assigned the primary count), so
-    // the selector indexes that table directly and 0..9 are all in range;
-    // a failed open leaves a null the enumerator already skips.
-    //
-    // This bit us: passing 6 (copied from the macro-icon loader, which
-    // wants interface.MPQ) made `ExportInterfaceFiles` complete by
-    // coincidence while `ExportSoundFiles` saw neither sound.MPQ nor
-    // speech.MPQ — 6,561 of 9,535 listed sound files, silently. Anything
-    // enumerating content must sweep all ten selectors rather than guess
-    // which archive holds what; `Interface::Export::EnumAllArchives` does.
-    MPQ_SECONDARY_ARCHIVE_COUNT = 10,
+    //   - `archiveSelector` is an INDEX into the ten base archives (name
+    //     table `0x0082E12C`: model, texture, terrain, wmo, sound, misc,
+    //     interface, fonts, speech, dbc). One call walks the patches plus
+    //     exactly one of those.
+    //   - The array lacks every archive that has no `(attributes)` file.
+    //     `ArchiveLoadTables` (`0x00655BF0`) links the archive into Storm's
+    //     list first and loads `(attributes)` last (`0x006561C0`); without
+    //     that file the open returns 0, so the mount (`0x00403740`) stores
+    //     no handle. The files still resolve by name, because lookups
+    //     search Storm's list. On Octo that is patch-1, -2, -4 and -5: 113
+    //     UI code files and 2,304 textures were missing from the exports
+    //     (checked 2026-12-28 by running the client's mount in an emulator
+    //     over the real archives; its counts equal the real exports).
+
+    // Storm's archive list: every open archive, highest priority first. It
+    // is what `ArchiveLookup` (`0x006549A0`) searches for each file read.
+    // VAR_STORM_ARCHIVE_FIRST holds the first record; the next record is at
+    // `record + OFF_STORM_ARCHIVE_NEXT`. A link with bit 0 set ends the
+    // list. The mount fills it once at startup.
+    VAR_STORM_ARCHIVE_FIRST = 0x00C53FE0,
+    OFF_STORM_ARCHIVE_NEXT = 0x04,
+
+    // The per-archive half of the walk above:
+    //   int __stdcall(const Handle *archive, Cb callback, void *userParam)
+    // RET 0xC. `Handle` is `{int kind; void *record}` with kind 0 for an
+    // MPQ and 1 for a zip. The callback is `int __fastcall(const char
+    // *fullPath, void *userParam)`, once per `(listfile)` line (`.md5`
+    // names skipped), and returning 0 stops. Returns 0 when the archive has
+    // no `(listfile)`.
+    FUN_ARCHIVE_ENUM_LISTFILE = 0x00648FB0,
 
     // SoundEntries.dbc — the client's sound-file table, and the second
     // source `ExportSoundFiles` enumerates from.
     //
-    // The reason it needs one: an MPQ resolves a read by HASHING the
-    // path, so `(listfile)` is only an optional index, and this client's
-    // sound archives index a small fraction of what they hold. Measured
-    // on the 1.18.1 build: the listfile walk yields 3,184 files under
-    // `Sound\` while SoundEntries alone names 13,696 — including core
-    // entries like `Sound\Spells\DivineShield.wav` that demonstrably
-    // play. The two sets each carry files the other lacks (162 listfile
-    // files are in no SoundEntries row: doodad/model-referenced audio),
-    // so the export unions them, exactly as `ExportDBCFiles` unions the
-    // listfile with its `.text` path-getter scan.
+    // An MPQ resolves a read by HASHING the path, so `(listfile)` is only
+    // an optional index and may omit files the client plays. The export
+    // unions the two sets because each can carry files the other lacks:
+    // listfile files in no SoundEntries row are doodad and model audio. On
+    // Octo no shipped SoundEntries file is missing from the listfiles
+    // (13,696 names checked 2026-12-28).
     //
     // Standard 5-DWORD class instance at `0x00C0D8D4`; records-array
     // pointer at `+0x08`, count at `+0x0C` (docs/DBCs.md). 29 fields,

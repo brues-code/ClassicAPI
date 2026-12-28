@@ -241,10 +241,9 @@ Notes:
 - Every file under `Sound\` is exported, whatever its extension. The
   tree is entirely audio (`.wav`, `.mp3`, `.ogg`), and a few files are
   named inconsistently, so filtering by extension would only hide them.
-- The export covers every sound the client can play, not only the ones
-  its archives index: several hundred files it ships are named by no
-  index at all, and the client's own sound table supplies them instead.
-  That table also names files this build does not ship (sounds
+- The export covers every sound the client can play, also a sound that
+  the archives hold but do not list. The client's own sound table names
+  those. That table also names files this build does not ship (sounds
   belonging to later content); those are skipped, so the written count
   lands under the number of names.
 - A narrowed export writes into the same layout a full one would, so

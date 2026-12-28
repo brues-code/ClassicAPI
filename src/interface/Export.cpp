@@ -35,10 +35,9 @@
 // Three deliberate differences from the other two commands:
 //
 //   * It UNIONS the listfile walk with SoundEntries.dbc. An MPQ resolves
-//     a read by hashing the path, so `(listfile)` is only an index, and
-//     299 files this client ships under `Sound\` appear in no archive's
-//     index at all — they exist and play, but nothing enumerates them.
-//     SoundEntries names those (it is the authoritative "what can this
+//     a read by hashing the path, so `(listfile)` is only an index and an
+//     archive can hold files it does not name. SoundEntries names those
+//     that the client plays (it is the authoritative "what can this
 //     client play" list, the same role the `.text` path-getter scan
 //     plays for `ExportDBCFiles`). The listfile half is still needed the
 //     other way round: ~300 shipped files sit in no SoundEntries row
@@ -69,17 +68,14 @@
 // **How it works (vanilla 1.12 / Octo):**
 //
 // Like 4.3.4, we enumerate the mounted archives' `(listfile)` — the
-// flat, full-path file index — rather than walking directories. The
-// vanilla primitive is `FUN_MPQ_ENUM_FILES` (`0x00401470`, the same
-// MPQ walk the macro-icon loader uses): it loops the archive handles
-// and dispatches a callback per listfile entry under a path prefix
-// (here `"Interface\"`). We collect every matching full path (deduped
-// across archives), then read each via `FUN_FILE_READ` and write it to
-// disk with Win32.
+// flat, full-path file index — rather than walking directories
+// (`Storm::Archives::EnumNames`, which also says why not the client's own
+// walk). We collect every path under a prefix (here `"Interface\"`),
+// deduped across archives, then read each via `FUN_FILE_READ` and write it
+// to disk with Win32.
 //
 // Don't confuse this with `FUN_0042AD10`, the disk-only
-// `FindFirstFileW` walker — pointing the export at that yields zero
-// MPQ files. See the `FUN_MPQ_ENUM_FILES` note in Offsets.h.
+// `FindFirstFileW` walker: that one never sees MPQ contents.
 //
 // We export the full `Interface\` tree, matching 4.3.4 (extension
 // filter only, no path exclusion). That INCLUDES `Interface\AddOns\` —
@@ -94,6 +90,7 @@
 #include "Offsets.h"
 #include "baselib/Ascii.h"
 #include "debug/Log.h"
+#include "storm/Archives.h"
 #include "storm/File.h"
 #include "storm/Memory.h"
 
@@ -109,17 +106,6 @@
 namespace Interface::Export {
 
 namespace {
-
-// MPQ enumerator (see Offsets::FUN_MPQ_ENUM_FILES). The callback
-// receives each listfile entry's full path in ecx; returning 0 STOPS
-// enumeration, so we return 1 to keep going.
-using MpqEnumCb_t = int(__fastcall *)(const char *fullPath);
-using MpqEnumFiles_t = void(__fastcall *)(int archiveSelector, const char *pathPrefix,
-                                          MpqEnumCb_t callback, void *userParam);
-
-// `EnumAllArchives` (defined below, once the collector callback exists)
-// is the only enumeration entry point — see its note for why a single
-// FUN_00401470 call can never see more than one secondary archive.
 
 bool HasExtension(const char *name, const char *const *exts, int count) {
     const char *dot = nullptr;
@@ -167,10 +153,9 @@ std::string LowerCopy(const char *s) {
     return out;
 }
 
-// Collector for the MPQ enumeration callback (and the path-getter scan).
-// File-static because FUN_00401470 hands the callback only the path
-// string; enumeration is synchronous and single-threaded, so a
-// file-static sink is safe.
+// Collector for the listfile callback (and the path-getter scan).
+// `extCount == 0` means "no extension filter" (the sound export — see the
+// header note).
 struct Collector {
     const char *const *exts = nullptr;
     int extCount = 0;
@@ -184,36 +169,13 @@ struct Collector {
             files.emplace_back(path);
     }
 };
-Collector *g_collector = nullptr;
 
-// MPQ enumeration callback — one call per listfile entry under the
-// active prefix. Keep going (return 1) regardless. `extCount == 0` means
-// "no extension filter" (the sound export — see the header note).
-int __fastcall CollectCb(const char *fullPath) {
-    Collector *c = g_collector;
-    if (c != nullptr && fullPath != nullptr &&
-        (c->extCount == 0 || HasExtension(fullPath, c->exts, c->extCount)))
-        c->Add(fullPath);
+// One call per listfile entry. Keep going (return 1) regardless.
+int __fastcall CollectCb(const char *fullPath, void *userParam) {
+    Collector &c = *static_cast<Collector *>(userParam);
+    if (c.extCount == 0 || HasExtension(fullPath, c.exts, c.extCount))
+        c.Add(fullPath);
     return 1; // 0 would stop enumeration
-}
-
-// One enumeration pass per secondary archive, into the active collector.
-//
-// FUN_00401470's selector is an INDEX into a fixed 10-entry table
-// (model/texture/terrain/wmo/sound/misc/interface/fonts/speech/dbc), not
-// a set: each call walks the primary archives plus exactly ONE of those
-// ten, so a single call can never see more than one of them. See
-// Offsets.h `MPQ_SECONDARY_ARCHIVE_COUNT` for the derivation and for the
-// bug this caused.
-//
-// Sweeping all ten re-walks the primary listfiles ten times; `Collector`
-// dedups case-insensitively, so the cost is a few extra listfile parses
-// on a one-shot command, and the benefit is not having to know which
-// archive happens to hold the content being exported.
-void EnumAllArchives(const char *pathPrefix) {
-    auto MpqEnumFiles = reinterpret_cast<MpqEnumFiles_t>(Offsets::FUN_MPQ_ENUM_FILES);
-    for (int sel = 0; sel < Offsets::MPQ_SECONDARY_ARCHIVE_COUNT; ++sel)
-        MpqEnumFiles(sel, pathPrefix, &CollectCb, nullptr);
 }
 
 // --- DBC path-getter scan ---------------------------------------------
@@ -324,10 +286,7 @@ int ExportTree(const char *pathPrefix, size_t stripLen, const char *const *exts,
     Collector collector;
     collector.exts = exts;
     collector.extCount = extCount;
-
-    g_collector = &collector;
-    EnumAllArchives(pathPrefix);
-    g_collector = nullptr;
+    Storm::Archives::EnumNames(pathPrefix, &CollectCb, &collector);
 
     return WriteFiles(collector.files, stripLen, dstRoot, skipped);
 }
@@ -335,10 +294,9 @@ int ExportTree(const char *pathPrefix, size_t stripLen, const char *const *exts,
 // --- SoundEntries scan ------------------------------------------------
 //
 // Walk the loaded SoundEntries.dbc and add every `DirectoryBase\File`
-// the table names, filtered to `prefix` ourselves (the engine's
-// enumerator applies the prefix for the listfile half; this half is
-// ours). See Offsets.h `VAR_SOUND_ENTRIES_RECORDS` for why this source
-// exists at all and for the record layout.
+// the table names, filtered to `prefix`. See Offsets.h
+// `VAR_SOUND_ENTRIES_RECORDS` for why this source exists at all and for the
+// record layout.
 
 // True when `p` points into the loaded image's data — the record's
 // string columns are fixed up to real pointers at load, but a row may
@@ -403,10 +361,7 @@ void ScanSoundEntries(Collector &c, const char *prefix) {
 int ExportSound(const char *prefix, size_t stripLen, const char *dstRoot,
                 int *skipped) {
     Collector collector; // extCount 0 — no extension filter
-
-    g_collector = &collector;
-    EnumAllArchives(prefix);
-    g_collector = nullptr;
+    Storm::Archives::EnumNames(prefix, &CollectCb, &collector);
 
     ScanSoundEntries(collector, prefix);
 
@@ -427,10 +382,7 @@ int ExportDBC(const char *dstRoot, int *skipped) {
     Collector collector;
     collector.exts = kDbcExts;
     collector.extCount = 1;
-
-    g_collector = &collector;
-    EnumAllArchives("DBFilesClient\\");
-    g_collector = nullptr;
+    Storm::Archives::EnumNames("DBFilesClient\\", &CollectCb, &collector);
 
     ScanPathGetters(collector);
 
