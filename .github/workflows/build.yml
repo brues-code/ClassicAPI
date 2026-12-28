@@ -4,6 +4,18 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
+    # Nothing here goes into the DLL. A push that changes only these files
+    # starts no build. GitHub does not apply path filters to tag pushes, so a
+    # release tag on a docs commit still builds.
+    paths-ignore:
+      - '*.md'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'site/**'
+      - 'tools/**'
+      - 'AddOns/**'
+      - '.github/workflows/docs.yml'
+      - '.github/workflows/pages.yml'
   # Manual escape hatch (e.g. when push webhooks are throttled during a
   # GitHub Actions incident). Run from the Actions UI:
   #   - select a `vX.Y.Z` tag ref  -> release build of that tag, OR
