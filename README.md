@@ -1,5 +1,10 @@
 # ClassicAPI
 
+[![Latest release](https://img.shields.io/github/v/release/brues-code/ClassicAPI?label=release)](https://github.com/brues-code/ClassicAPI/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/brues-code/ClassicAPI/total)](https://github.com/brues-code/ClassicAPI/releases)
+![Client](https://img.shields.io/badge/client-1.12.1%20%285875%29-8a5cc8)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+
 ClassicAPI is a DLL for World of Warcraft 1.12.1. It
 backports a large part of the modern WoW API — 950+ functions and 80+ events,
 plus much of Lua 5.1, so addons written for later
