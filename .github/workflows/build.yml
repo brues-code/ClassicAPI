@@ -30,50 +30,16 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: write     # create the release
+  id-token: write     # sign the attestation
+  attestations: write # store the attestation
 
 jobs:
-  # Decide which runner the build lands on. `runs-on` is fixed before a job
-  # starts and a job pointed at an offline self-hosted runner queues forever
-  # instead of failing over — so we probe first and hand the label down.
-  pick-runner:
-    runs-on: ubuntu-latest
-    outputs:
-      label: ${{ steps.pick.outputs.label }}
-    steps:
-      - name: Probe for an online self-hosted runner
-        id: pick
-        env:
-          # Listing runners needs repo-admin access; the default GITHUB_TOKEN
-          # does NOT have it. Create a PAT (classic: `repo`; fine-grained:
-          # Administration → read) and store it as the RUNNER_CHECK_TOKEN
-          # secret. If the secret is missing, we fall back to windows-latest.
-          GH_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
-        run: |
-          label=windows-latest
-          if [ -n "$GH_TOKEN" ]; then
-            online=$(gh api "repos/${{ github.repository }}/actions/runners" \
-              --jq '[.runners[] | select(.status=="online") | select([.labels[].name] | index("self-hosted"))] | length' \
-              2>/dev/null || echo 0)
-            if [ "${online:-0}" -gt 0 ]; then
-              label=self-hosted
-            fi
-          fi
-          echo "Selected runner: $label"
-          echo "label=$label" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: pick-runner
-    runs-on: ${{ needs.pick-runner.outputs.label }}
+    runs-on: windows-latest
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
       is_release: ${{ steps.ver.outputs.is_release }}
-    # Windows PowerShell 5.1 is always present; the runner's default `pwsh`
-    # (PowerShell Core) is not installed by default, and `shell: bash` on a
-    # self-hosted box resolves to the WSL launcher in System32.
-    defaults:
-      run:
-        shell: powershell
     steps:
       - uses: actions/checkout@v7
         with:
@@ -152,6 +118,16 @@ jobs:
           -Path build/Release/ClassicAPI.pdb, build/Release/ClassicAPI.map
           -DestinationPath build/Release/Crash-Symbols-Use-For-Debugging-${{ steps.ver.outputs.tag }}.zip
           -Force
+
+      # Signed proof that GitHub built this DLL from this repository, at this
+      # commit. Players check a copy with the command in README.md
+      # (Installation). It runs before the release step, so a release never goes
+      # out without it.
+      - name: Attest the DLL
+        if: steps.ver.outputs.is_release == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: build/Release/ClassicAPI.dll
 
       - name: Release
         if: steps.ver.outputs.is_release == 'true'
