@@ -87,24 +87,8 @@ addons are *inside* the DLL. You do not download or install them. The
 `src/embed/AddOns/` folder in this repository is source code for the DLL.
 Do not copy it into your game.
 
-### Make sure that a copy is official
-
-GitHub signs each release of `ClassicAPI.dll`. The signature shows that GitHub
-built the DLL from this repository. If you got the DLL from a different place,
-for example a launcher or a chat, you can test your copy:
-
-1. Install the [GitHub CLI](https://cli.github.com/).
-2. Run `gh auth login` to sign in to GitHub.
-3. Open a terminal in the folder that contains the DLL.
-4. Run this command:
-
-```
-gh attestation verify ClassicAPI.dll --repo brues-code/ClassicAPI
-```
-
-If the copy is official, the command shows `Verification succeeded!`. If the
-command shows `no attestations found`, do not use the copy. Download the DLL
-from the [latest release](https://github.com/brues-code/ClassicAPI/releases/latest).
+If you got the DLL from a different place, you can
+[verify it](docs/VerifyDownload.md).
 
 ## Building
 

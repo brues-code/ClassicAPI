@@ -120,9 +120,8 @@ jobs:
           -Force
 
       # Signed proof that GitHub built this DLL from this repository, at this
-      # commit. Players check a copy with the command in README.md
-      # (Installation). It runs before the release step, so a release never goes
-      # out without it.
+      # commit. Players check a copy as docs/VerifyDownload.md tells. It runs
+      # before the release step, so a release never goes out without it.
       - name: Attest the DLL
         if: steps.ver.outputs.is_release == 'true'
         uses: actions/attest@v4
