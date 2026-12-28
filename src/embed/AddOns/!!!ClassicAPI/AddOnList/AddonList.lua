@@ -7,6 +7,8 @@
 --     retail keeps it per machine.
 --   - Localization.lua is not ported: its per-locale tables are empty.
 
+local UnitGUID = ClassicAPI.UnitGUID;
+
 ADDON_BUTTON_HEIGHT = 16;
 MAX_ADDONS_DISPLAYED = 19;
 

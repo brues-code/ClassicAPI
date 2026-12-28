@@ -1,3 +1,5 @@
+local UnitGUID = ClassicAPI.UnitGUID;
+
 local className, classFile, classID = UnitClass('player'), UnitClassBase('player')
 
 PlayerUtil = PlayerUtil or {}

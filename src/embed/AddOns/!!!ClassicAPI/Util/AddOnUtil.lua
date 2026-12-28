@@ -1,4 +1,6 @@
--- Backport of retail's Blizzard_SharedXMLBase/AddOnUtil.lua, unchanged.
+-- Backport of retail's Blizzard_SharedXMLBase/AddOnUtil.lua.
+
+local UnitGUID = ClassicAPI.UnitGUID;
 
 AddOnUtil = {};
 
