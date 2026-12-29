@@ -1801,6 +1801,16 @@ the channel begin, the remote unit returns full **start/end times**.
 Otherwise it returns `name`/`displayName`/`textureID`/`spellID` with
 **`nil` times**. The times never come from a different or ended
 channel. The player always gets full timing.
+
+Some spells have a cast time and then a channel, for example Mind Control and
+Seduction. During the cast, `C_Spell.UnitCastingInfo` returns the spell. When
+the cast ends, `C_Spell.UnitChannelInfo` returns it with the times of the
+channel.
+
+For the player and the pet of the player, `endTimeMs` includes the talents of
+the player that change the duration. The talents of other players are not known.
+For their channels, `endTimeMs` uses the base duration of the spell.
+
 `notInterruptible` follows the same rules as in `C_Spell.UnitCastingInfo`.
 
 ## `UnitCastingDuration(unit)` / `UnitChannelDuration(unit)`

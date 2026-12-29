@@ -68,9 +68,10 @@ void PollReticle();
 // packet is "the spell went off," so it fires for instants (which never
 // touch the cast state above) as well as completed cast-time / channel
 // spells. Reuses the in-flight cast's castGUID when the spellID matches,
-// else mints a fresh one (instant cast). For channels it defers to
+// else mints a fresh one (instant cast). For instant channels it defers to
 // `PollPlayer`, which fires SUCCEEDED right after CHANNEL_START so the
-// order matches modern (CHANNEL_START → SUCCEEDED).
+// order matches modern (CHANNEL_START → SUCCEEDED). A channel that follows a
+// cast (Mind Control) succeeds as that cast does.
 void OnPlayerSucceeded(int spellID);
 
 // True once a SPELL_GO has been seen for the currently-tracked player cast
@@ -136,6 +137,14 @@ void OnInterruptibleChanged(uint64_t casterGuid, bool notInterruptible);
 // poll so START lands at frame time in the right order.
 void OnRemoteCastStart(uint64_t casterGuid, int spellID, int endMs,
                        bool isChannel);
+
+// The channel phase of a remote cast-then-channel spell (Seduction) begins; its
+// SMSG_SPELL_GO, the same packet that drives OnRemoteSucceeded, is the signal,
+// and the two calls can come in either order. The poll fires SUCCEEDED and STOP
+// for the cast, then CHANNEL_START, all with the cast's castGUID — 3.3.5's
+// order, whose SPELL_GO handler (HandleSpellFailedOrGo) signals the first two
+// and its MSG_CHANNEL_START handler the last.
+void OnRemoteChannelPhase(uint64_t casterGuid, int spellID, int endMs);
 
 // A remote unit's spell went off (SMSG_SPELL_GO). Marks the tracked cast so
 // the poll fires SUCCEEDED (then STOP) in order; if there's no tracked cast

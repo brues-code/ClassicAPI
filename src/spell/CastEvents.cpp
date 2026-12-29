@@ -317,7 +317,8 @@ bool IsQuietResult(int code) {
 // of firing SUCCEEDED there it stashes the channel spell here; PollPlayer
 // fires it with the channel's guid immediately after CHANNEL_START. The window
 // is a loss guard — if no CHANNEL_START ever claims it, the poll fires it
-// standalone rather than dropping it.
+// standalone rather than dropping it. Instant channels only: one that follows a
+// cast fires SUCCEEDED for the cast, before CHANNEL_START.
 int g_pendingChanSuccSpell = 0;
 int g_pendingChanSuccTMs = 0;
 constexpr int kChanSuccDeferMs = 500;
@@ -467,6 +468,7 @@ struct RemoteEvt {
     int spellID;
     int guidNum;
     int endMs;
+    int channelEndMs;   // cast whose channel phase began: the channel's end, else 0
     bool isChannel;
     bool pendingStart;  // START/CHANNEL_START not yet fired
     bool startFired;
@@ -574,11 +576,14 @@ void PollPlayer(int castSpellID, int castStartMs, int castEndMs,
         g_chanSpell = 0;
     }
     if (newChan) {
-        // The initiating cast's SENT guid is still pending — a channel's
-        // SUCCEEDED is deferred (OnPlayerSucceeded), so it hasn't consumed the
-        // guid yet. NextCastGuid reuses it, keeping SENT / CHANNEL_START /
-        // SUCCEEDED / CHANNEL_STOP on one castGUID.
-        g_chanGuid = NextCastGuid(channelSpellID);
+        // The initiating cast's SENT guid is still pending — an instant
+        // channel's SUCCEEDED is deferred (OnPlayerSucceeded), so it hasn't
+        // consumed the guid yet. NextCastGuid reuses it, keeping SENT /
+        // CHANNEL_START / SUCCEEDED / CHANNEL_STOP on one castGUID. A channel
+        // that follows its own cast (Mind Control) keeps that cast's guid.
+        const bool followsCast = g_endedSpell == channelSpellID &&
+                                 NowMs() - g_endedTMs < kEndWindowMs;
+        g_chanGuid = followsCast ? g_endedGuid : NextCastGuid(channelSpellID);
         g_chanSpell = channelSpellID;
         g_chanStart = channelStartMs;
         Fire(kChannelStart, channelSpellID, g_chanGuid);
@@ -604,16 +609,17 @@ void PollPlayer(int castSpellID, int castStartMs, int castEndMs,
 void OnPlayerSucceeded(int spellID) {
     if (spellID == 0)
         return;
-    // Channels fire SUCCEEDED *after* CHANNEL_START (modern order). This
-    // SPELL_GO lands a poll before the channel is detected, so defer: stash
+    // Instant channels fire SUCCEEDED *after* CHANNEL_START (modern order).
+    // This SPELL_GO lands a poll before the channel is detected, so defer: stash
     // the spell and let PollPlayer fire SUCCEEDED right after it fires
-    // CHANNEL_START, sharing the channel's guid.
-    if (IsChanneledSpell(spellID)) {
+    // CHANNEL_START, sharing the channel's guid. A tracked cast of the spell is
+    // the cast phase of a cast-then-channel spell, which completes here.
+    if (g_castSpell != spellID && IsChanneledSpell(spellID)) {
         g_pendingChanSuccSpell = spellID;
         g_pendingChanSuccTMs = NowMs();
         return;
     }
-    // Non-channel: fire now. Pair with the tracked cast guid when it's the
+    // Fire now. Pair with the tracked cast guid when it's the
     // same spell (cast-time — START already minted the guid); otherwise an
     // instant with no tracked cast, so mint a fresh one (pairs with its SENT).
     int guid;
@@ -685,6 +691,10 @@ void OnRemoteCastStart(uint64_t casterGuid, int spellID, int endMs,
     if (casterGuid == 0 || spellID == 0)
         return;
     RemoteEvt *e = AllocRemoteEvt(casterGuid);
+    // A channel still tracked ends here, as PollPlayer ends the player's: the
+    // new cast takes its slot.
+    if (e->active && e->guid == casterGuid && e->isChannel && e->startFired)
+        FireRemote(kChannelStop, casterGuid, e->spellID, e->guidNum);
     *e = RemoteEvt{};
     e->guid = casterGuid;
     e->spellID = spellID;
@@ -693,6 +703,16 @@ void OnRemoteCastStart(uint64_t casterGuid, int spellID, int endMs,
     e->isChannel = isChannel;
     e->pendingStart = true;
     e->active = true;
+}
+
+void OnRemoteChannelPhase(uint64_t casterGuid, int spellID, int endMs) {
+    RemoteEvt *e = FindRemoteEvt(casterGuid);
+    if (e != nullptr && e->spellID == spellID && !e->isChannel) {
+        e->channelEndMs = endMs; // poll fires CHANNEL_START after the cast's STOP
+        return;
+    }
+    // The cast already ended at its computed time, just ahead of this packet.
+    OnRemoteCastStart(casterGuid, spellID, endMs, /*isChannel=*/true);
 }
 
 void OnRemoteSucceeded(uint64_t casterGuid, int spellID) {
@@ -754,22 +774,21 @@ void PollRemote() {
         }
 
         // 2. SUCCEEDED (SPELL_GO seen). A regular cast completes here (STOP
-        //    follows immediately); a channel keeps running to its endMs.
+        //    follows immediately), and the channel of a cast-then-channel spell
+        //    begins; a channel keeps running to its endMs.
         if (e.succeeded && !e.succeededFired) {
             FireRemote(kSucceeded, e.guid, e.spellID, e.guidNum);
             e.succeededFired = true;
             if (!e.isChannel) {
                 FireRemote(kStop, e.guid, e.spellID, e.guidNum);
-                e.active = false;
-                continue;
+                if (e.channelEndMs == 0) {
+                    e.active = false;
+                    continue;
+                }
+                e.isChannel = true;
+                e.endMs = e.channelEndMs;
+                FireRemote(kChannelStart, e.guid, e.spellID, e.guidNum);
             }
-            // A channel's SPELL_GO (which just set `succeeded`) also drives the
-            // engine's cast→channel `ClearCastingSpell` in the same packet
-            // batch — our abort hook sees that. It's the channel STARTING, not
-            // an interrupt, so drop the same-batch abort; otherwise the channel
-            // is killed at its own start. A genuine interrupt lands on a later
-            // poll, when `succeededFired` is already set, so it's still honored.
-            e.aborted = false;
         }
 
         // 3. Abort (kick / LoS / death / movement). A cut-short CAST fires

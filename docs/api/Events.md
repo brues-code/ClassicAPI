@@ -2228,6 +2228,9 @@ recast gets its own castUID. The `type` and `castUID` follow the
 - Cast-time spell: `SENT → START → SUCCEEDED → STOP`.
 - Channel: `SENT → CHANNEL_START → SUCCEEDED → CHANNEL_STOP` (CHANNEL_START
   before SUCCEEDED).
+- Cast, then channel (Mind Control, Seduction): `SENT → START → SUCCEEDED →
+  STOP → CHANNEL_START → CHANNEL_STOP`. All of these events carry the same
+  castGUID.
 - Instant: `SENT → SUCCEEDED`.
 
 **INTERRUPTED vs FAILED vs FAILED_QUIET:** the reason that the game gives

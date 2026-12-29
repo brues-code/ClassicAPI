@@ -57,7 +57,9 @@
 //     — the CGUnit_C::ClearCastingSpell co-hook below, backstopped by
 //     co-hooks on both failure packets — so no lingering ghost bar.
 //   - Other units' CHANNELS: the SpellStart cache gives real start/end times
-//     from the moment the channel begins. The broadcast +0x228 field lags
+//     from the moment the channel begins: SMSG_SPELL_START for an instant
+//     channel, SMSG_SPELL_GO for one that follows a cast (Seduction, Mind
+//     Control). The broadcast +0x228 field lags
 //     that start by up to ~1 s, so it is latched like the player's (see
 //     PollRemoteChannels): trusted only once it has shown the spell, after
 //     which its clearing is the channel's early end. A channel we didn't see
@@ -77,6 +79,7 @@
 #include "Offsets.h"
 #include "aura/Source.h"
 #include "duration/Object.h"
+#include "guid/Guid.h"
 #include "item/Icon.h"
 #include "net/PacketDispatch.h"
 #include "net/PacketReader.h"
@@ -451,11 +454,26 @@ bool IsChannelSpell(const uint8_t *rec) {
             Offsets::SPELL_ATTR_EX_CHANNELED) != 0;
 }
 
-// Channel duration for a non-player caster — base (skipMod=1), since we
-// only have the local player's spell-mod tables.
-int RemoteChannelDurationMs(const uint8_t *rec) {
-    const int ms = Spell::Lookup::DurationMs(rec, /*applyMods*/ false);
+// Channel duration for a non-player caster. The server applies the duration
+// mods of the caster's owner to a pet's spell (vmangos GetSpellModOwner), so
+// the player's own pet takes the player's: Nether Studies makes Seduction 15 to
+// 45% longer. Any other caster gets the base (skipMod=1), since we only have
+// the local player's spell-mod tables.
+int RemoteChannelDurationMs(uint64_t caster, const uint8_t *rec) {
+    const bool ownPet = Guid::IsPet(caster) &&
+                        caster == Game::Read<uint64_t>(Offsets::VAR_PET_GUID);
+    const int ms = Spell::Lookup::DurationMs(rec, /*applyMods*/ ownPet, /*pet*/ ownPet);
     return ms > 0 ? ms : 0;
+}
+
+// The spell `guid`'s broadcast UNIT_FIELD_CHANNEL_SPELL (+0x228) shows, 0 for
+// none. False when the unit is not in view, which leaves `spellID` alone.
+bool ReadChannelField(uint64_t guid, int *spellID) {
+    const uint8_t *desc = Object::Fields(Object::ByGuid(Offsets::TYPEMASK_UNIT, guid));
+    if (desc == nullptr)
+        return false;
+    *spellID = Game::Read<int>(desc, Offsets::OFF_UNIT_FIELD_CHANNEL_SPELL);
+    return true;
 }
 
 struct RemoteCast {
@@ -468,6 +486,7 @@ struct RemoteCast {
     bool isChannel;
     bool used;
     bool confirmed; // channel: +0x228 has shown spellID (PollRemoteChannels)
+    bool replacesSame; // channel: began over one of the same spell (OldChannelEnding)
 };
 
 constexpr int kRemoteCastSlots = 64;
@@ -496,14 +515,29 @@ void StoreRemoteCast(uint64_t caster, uint64_t targetGuid, int spellID,
     g_remoteCursor = (g_remoteCursor + 1) % kRemoteCastSlots;
 }
 
-const RemoteCast *FindRemoteCast(uint64_t caster) {
+RemoteCast *FindRemoteCast(uint64_t caster) {
     if (caster == 0)
         return nullptr;
-    for (const auto &e : g_remoteCasts) {
+    for (auto &e : g_remoteCasts) {
         if (e.used && e.casterGuid == caster)
             return &e;
     }
     return nullptr;
+}
+
+// The same spell cast again during its own channel (Seduction over Seduction)
+// does not break that channel until the new cast completes: the server ends the
+// old one right after the new SMSG_SPELL_GO, with a cleared +0x228 and then a
+// failure packet that both name the same spell, and only then starts the new one
+// (WorldObject::MoveChannelledSpellWithCastTime). True while such an end can
+// still be on its way: it is sent in the same server tick, so the window only
+// has to cover the network's spread. An old channel that ran out on its own sends
+// nothing here and keeps the field set for a second, so past the window a field
+// that shows the spell is the new channel's.
+constexpr int kOldChannelEndMs = 500;
+
+bool OldChannelEnding(const RemoteCast &e, int now) {
+    return e.replacesSame && now - e.startMs < kOldChannelEndMs;
 }
 
 // How recently the client-side FUN_CAST_START_SET hook must have stamped the
@@ -587,13 +621,12 @@ void HandleSpellStart(uint64_t caster, int spellID, uint32_t castTime,
         return;
     }
     // A channeled spell with a cast time (Mind Control) is in its CAST phase
-    // here — store it as a regular cast so observers see the 3 s bar. The
-    // remote channel phase has no packet (MSG_CHANNEL_START is caster-only);
-    // it surfaces through the unit's broadcast +0x228 field as usual.
+    // here — store it as a regular cast so observers see the 3 s bar. Its
+    // SMSG_SPELL_GO begins the channel phase (OnCastGo).
     const bool instantChannel = channel && castTime == 0;
     if (instantChannel && HidesChannelBar(spellID))
         return; // no channel bar — see HidesChannelBar
-    const int endMs = instantChannel ? now + RemoteChannelDurationMs(rec)
+    const int endMs = instantChannel ? now + RemoteChannelDurationMs(caster, rec)
                                      : now + static_cast<int>(castTime);
     StoreRemoteCast(caster, targetGuid, spellID, now, endMs, itemID, instantChannel);
     // Phase 2 events: START (cast) or CHANNEL_START (channel). Skip pure
@@ -626,6 +659,36 @@ void OnCastStart(const Spell::CastPacket::Start &s) {
 }
 
 const Spell::CastPacket::AutoStart _castStart{&OnCastStart};
+
+// SMSG_SPELL_GO of another unit's cast-then-channel spell (Seduction, Mind
+// Control): the cast phase is over and the channel begins. The server starts
+// the channel right after it sends this packet (vmangos
+// Spell::handle_immediate: SendSpellGo, then SendChannelStart) and tells only a
+// player caster so (MSG_CHANNEL_START), so for an observer this is the start
+// signal. The entry turns into a channel before the engine's own handler runs,
+// whose ClearCastingSpell then leaves it alone (HandleCastAborted).
+void OnCastGo(const Spell::CastPacket::Go &g) {
+    const int spellID = static_cast<int>(g.header.spellId);
+    RemoteCast *rc = FindRemoteCast(g.header.caster);
+    if (rc == nullptr || rc->isChannel || rc->spellID != spellID)
+        return;
+    const uint8_t *rec = Spell::Lookup::RecordForID(spellID);
+    if (rec == nullptr || !IsChannelSpell(rec) || HidesChannelBar(spellID))
+        return;
+    const int duration = RemoteChannelDurationMs(rc->casterGuid, rec);
+    if (duration == 0)
+        return; // no channel, or one with no end to show
+    int shown = 0;
+    ReadChannelField(rc->casterGuid, &shown);
+    rc->startMs = NowMs();
+    rc->endMs = rc->startMs + duration;
+    rc->isChannel = true;
+    rc->confirmed = false;
+    rc->replacesSame = shown == spellID;
+    Spell::CastEvents::OnRemoteChannelPhase(rc->casterGuid, spellID, rc->endMs);
+}
+
+const Spell::CastPacket::AutoGo _castGo{&OnCastGo};
 
 // SMSG_SPELL_DELAYED — cast pushback. The server only sends it to the
 // affected caster, so it's effectively always the local player; extend the
@@ -722,8 +785,14 @@ void HandleCastAborted(uint64_t guid, int spellID, bool castSlotOnly = false) {
     // UnitCastingInfo/UnitChannelInfo stop reporting it this tick.
     for (auto &e : g_remoteCasts) {
         if (e.used && e.casterGuid == guid && e.spellID == spellID) {
-            if (castSlotOnly && e.isChannel)
-                break;
+            if (e.isChannel) {
+                if (castSlotOnly)
+                    return;
+                if (OldChannelEnding(e, NowMs())) {
+                    e.replacesSame = false; // that was the old channel's end
+                    return;
+                }
+            }
             e.used = false;
             break;
         }
@@ -831,23 +900,20 @@ const Net::PacketDispatch::AutoSubscribe _spellPacketSub{&SpellPacketSub};
 // before endMs is the channel ending early (interrupt, cancel, movement),
 // which no packet reports to observers on Turtle: drop the entry and let the
 // events poll fire CHANNEL_STOP. Past endMs the entry is left to the natural
-// end, since the field's own clear trails it. Casters out of view are
-// skipped and self-expire at endMs.
+// end, since the field's own clear trails it. While the old channel of the same
+// spell can still be ending (OldChannelEnding), the field confirms nothing.
+// Casters out of view are skipped and self-expire at endMs.
 void PollRemoteChannels() {
     const int now = NowMs();
     for (auto &e : g_remoteCasts) {
         if (!e.used || !e.isChannel || now - e.endMs >= 0)
             continue;
-        const auto *unit = static_cast<const uint8_t *>(
-            Object::ByGuid(Offsets::TYPEMASK_UNIT, e.casterGuid));
-        if (unit == nullptr)
+        int chan = 0;
+        if (!ReadChannelField(e.casterGuid, &chan))
             continue;
-        const auto *desc = Object::Fields(unit);
-        if (desc == nullptr)
-            continue;
-        const int chan = Game::Read<int>(desc, Offsets::OFF_UNIT_FIELD_CHANNEL_SPELL);
         if (chan == e.spellID) {
-            e.confirmed = true;
+            if (!OldChannelEnding(e, now))
+                e.confirmed = true;
         } else if (e.confirmed) {
             e.used = false;
             Spell::CastEvents::OnRemoteAborted(e.casterGuid, e.spellID);
