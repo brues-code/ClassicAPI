@@ -111,57 +111,54 @@ bool OneHolderPerTarget(const uint8_t *rec) {
 
 using Time::Clock::NowMs;
 
-// Server-authoritative duration (ms). When the local player is the caster
-// we let the engine fold in the player's duration modifiers (skipMod = 0);
-// for any other caster we take the unmodified base (skipMod = 1) since we
-// only have the local player's mod tables. `pet = 0` selects the player
-// as the caster per FUN_GET_SPELL_DURATION's signature.
-uint32_t SpellDurationMs(const uint8_t *spellRecord, bool casterIsPlayer) {
-    const int ms = Spell::Lookup::DurationMs(spellRecord, casterIsPlayer);
-    return ms > 0 ? static_cast<uint32_t>(ms) : 0;
-}
+// The duration of a spell by its caster, with the player's duration mods for
+// the player and the player's pet.
+using Spell::Lookup::CasterDurationMs;
 
-// ---- Recent local-player aura casts --------------------------------------
+// ---- Recent aura casts of the player and the player's pet -----------------
 
 // The aura-application hooks (OnAuraAdded / OnAuraStacksChanged) get no caster,
-// so they compute the UNMODIFIED base duration (`skipMod = 1`). That's correct
-// for other units' auras, but wrong for one the LOCAL PLAYER just cast: it
-// should carry the player-talented duration (Improved Shadow Word: Pain → 24s
-// vs the 18s base). SpellGo normally owns that entry with the talented value,
-// but when it can't attribute the cast to this target — an empty SMSG_SPELL_GO
-// hit list files it under the caster instead, or a slot reshuffle evicts and
-// refills the entry after SpellGo ran — the base value is what's left, so the
-// duration flickers 24 → 18. SpellGo (which knows caster == player) records the
-// spellId here so the application hooks can recover the player-modified
-// duration for it.
+// so they compute the UNMODIFIED base duration. That's correct for other units'
+// auras, but wrong for one the LOCAL PLAYER or their pet just cast: it should
+// carry the player-talented duration (Improved Shadow Word: Pain → 24s vs the
+// 18s base). SpellGo normally owns that entry with the talented value, but when
+// it can't attribute the cast to this target — an empty SMSG_SPELL_GO hit list
+// files it under the caster instead, or a slot reshuffle evicts and refills the
+// entry after SpellGo ran (Seduction cast again over itself, seated in a lower
+// slot) — the base value is what's left, so the duration flickers 24 → 18.
+// SpellGo (which knows the caster) records the cast here so the application
+// hooks can recover its caster and duration.
 constexpr int kRecentCastCount = 16;
 constexpr uint32_t kRecentCastTtlMs = 1500;
 struct RecentCast {
     uint32_t spellId;
     uint32_t tMs; // 0 = empty
+    uint64_t caster;
 };
 RecentCast g_recentCasts[kRecentCastCount];
 int g_recentCastCursor = 0;
 
-void RememberPlayerCast(uint32_t spellId) {
+void RememberOwnCast(uint32_t spellId, uint64_t caster) {
     const uint32_t now = NowMs();
     for (auto &r : g_recentCasts)
         if (r.spellId == spellId) {
             r.tMs = now;
+            r.caster = caster;
             return;
         }
-    g_recentCasts[g_recentCastCursor] = {spellId, now};
+    g_recentCasts[g_recentCastCursor] = {spellId, now, caster};
     g_recentCastCursor = (g_recentCastCursor + 1) % kRecentCastCount;
 }
 
-bool WasRecentPlayerCast(uint32_t spellId) {
+// The player or the player's pet, whichever just cast `spellId`, else 0.
+uint64_t RecentOwnCaster(uint32_t spellId) {
     if (spellId == 0)
-        return false;
+        return 0;
     const uint32_t now = NowMs();
     for (const auto &r : g_recentCasts)
         if (r.spellId == spellId && r.tMs != 0 && now - r.tMs <= kRecentCastTtlMs)
-            return true;
-    return false;
+            return r.caster;
+    return 0;
 }
 
 // ---- Cache ---------------------------------------------------------------
@@ -522,8 +519,8 @@ void StoreFromCast(uint64_t targetGuid, uint32_t spellId, const uint8_t *rec,
 }
 
 // The OnAuraAdded / OnAuraStacksChanged application hooks: a descriptor slot,
-// a classification, and base timing — but no caster (except the local player's
-// own recent cast, which `StampApplication` resolves). Seats the slot on the
+// a classification, and base timing — but no caster (except a recent cast of the
+// player or their pet, which `StampApplication` resolves). Seats the slot on the
 // cast capture it belongs to, and must not clobber the caster + talented
 // timing SpellGo already owns for that instance.
 //
@@ -618,7 +615,7 @@ void StampGroupGuess(uint64_t guid, uint16_t spellId, int8_t kind, uint32_t now)
     const uint8_t *rec = Spell::Lookup::RecordForID(static_cast<int>(spellId));
     if (!SpellAppliesAura(rec))
         return;
-    const uint32_t base = SpellDurationMs(rec, /*casterIsPlayer*/ false);
+    const uint32_t base = CasterDurationMs(rec, /*caster*/ 0);
     if (base == 0)
         return;
     StoreFromApplication(guid, spellId, /*casterGuid*/ 0, now + base, base,
@@ -1523,7 +1520,7 @@ void RefreshTriggeredExisting(uint64_t victim, const TriggeredApplication &r,
         if (!Spell::Lookup::IsFitToFamily(rec, r.affectedFamily,
                                           r.affectedMask))
             continue;
-        const uint32_t base = SpellDurationMs(rec, /*casterIsPlayer*/ true);
+        const uint32_t base = CasterDurationMs(rec, Unit::Identity::PlayerGuid());
         if (base == 0)
             continue;
         uint32_t newMs = base * static_cast<uint32_t>(r.durationPct) / 100;
@@ -1678,11 +1675,11 @@ uint64_t ConsumeTriggeredAura(uint64_t victim, uint32_t spellId, uint32_t now) {
 // ComboDuration mirrors the server's computation from the CP snapshot its
 // send hook captured; 0 means "not combo-scaled", fall through to the base
 // path. 0 overall = unknown.
-uint32_t CastDurationMs(const uint8_t *rec, uint32_t spellId,
-                        bool casterIsPlayer) {
-    const uint32_t comboMs =
-        casterIsPlayer ? ComboDuration::TryComboScaledMs(rec, spellId) : 0;
-    return comboMs != 0 ? comboMs : SpellDurationMs(rec, casterIsPlayer);
+uint32_t CastDurationMs(const uint8_t *rec, uint32_t spellId, uint64_t caster) {
+    const uint32_t comboMs = caster == Unit::Identity::PlayerGuid()
+                                 ? ComboDuration::TryComboScaledMs(rec, spellId)
+                                 : 0;
+    return comboMs != 0 ? comboMs : CasterDurationMs(rec, caster);
 }
 
 void ApplyTriggeredAuras(uint64_t caster, uint32_t spellId, const uint8_t *rec,
@@ -1693,7 +1690,6 @@ void ApplyTriggeredAuras(uint64_t caster, uint32_t spellId, const uint8_t *rec,
         rec + Offsets::OFF_SPELL_RECORD_EFFECT);
     const auto *triggered = reinterpret_cast<const int32_t *>(
         rec + Offsets::OFF_SPELL_RECORD_EFFECT_TRIGGER_SPELL);
-    const bool casterIsPlayer = (caster == Unit::Identity::PlayerGuid());
     const uint32_t now = NowMs();
     for (int i = 0; i < Offsets::SPELL_RECORD_EFFECT_COUNT; ++i) {
         if (effects[i] != Offsets::SPELL_EFFECT_TRIGGER_SPELL ||
@@ -1705,8 +1701,7 @@ void ApplyTriggeredAuras(uint64_t caster, uint32_t spellId, const uint8_t *rec,
         const uint8_t *auraRec = Spell::Lookup::RecordForID(triggered[i]);
         if (!SpellAppliesAura(auraRec))
             continue;
-        const uint32_t durationMs =
-            CastDurationMs(auraRec, auraId, casterIsPlayer);
+        const uint32_t durationMs = CastDurationMs(auraRec, auraId, caster);
         const uint32_t expirationMs = durationMs > 0 ? now + durationMs : 0;
         const bool oneHolder = OneHolderPerTarget(auraRec);
         for (int t = 0; t < numTargets; ++t) {
@@ -1764,7 +1759,7 @@ void RefreshCertainTrigger(uint64_t victim, uint32_t auraId,
     const uint8_t *unit = UnitInView(victim);
     if (unit == nullptr || Aura::Data::ReadSpellID(unit, mine->slot) != auraId)
         return;
-    const uint32_t durationMs = SpellDurationMs(auraRec, /*casterIsPlayer*/ true);
+    const uint32_t durationMs = CasterDurationMs(auraRec, player);
     if (durationMs == 0)
         return;
     mine->durationMs = durationMs;
@@ -1841,7 +1836,7 @@ void ArmTargetTriggers(const uint8_t *rec, const uint64_t *targets,
 // state, so it's order-independent of the engine's own SPELL_GO handler —
 // which is why it can run from the dispatch funnel (before the leaf handler)
 // rather than after a co-hook's original call. The aura *application* hooks
-// fire off a separate SMSG_UPDATE_OBJECT, so RememberPlayerCast's handoff to
+// fire off a separate SMSG_UPDATE_OBJECT, so RememberOwnCast's handoff to
 // them is unaffected by the move.
 void HandleSpellGo(uint64_t caster, uint32_t spellId, const uint64_t *targets,
                    int numTargets) {
@@ -1915,15 +1910,15 @@ void HandleSpellGo(uint64_t caster, uint32_t spellId, const uint64_t *targets,
     if (!SpellAppliesAura(rec))
         return;
 
-    const bool casterIsPlayer = (auraCaster == Unit::Identity::PlayerGuid());
-    const uint32_t durationMs = CastDurationMs(rec, spellId, casterIsPlayer);
+    const uint32_t durationMs = CastDurationMs(rec, spellId, auraCaster);
     const uint32_t expirationMs = durationMs > 0 ? NowMs() + durationMs : 0;
 
-    // Let the application hooks recover the player-talented duration for this
-    // spell if they end up owning the target's entry (empty hit list / refill
-    // race) — see WasRecentPlayerCast.
-    if (casterIsPlayer)
-        RememberPlayerCast(spellId);
+    // Let the application hooks recover the caster and the player-talented
+    // duration for this spell if they end up owning the target's entry (empty
+    // hit list / refill race) — see RecentOwnCaster.
+    if (auraCaster == Unit::Identity::PlayerGuid() ||
+        Unit::Identity::IsOwnPet(auraCaster))
+        RememberOwnCast(spellId, auraCaster);
 
     for (int i = 0; i < numAuraTargets; ++i)
         StoreFromCast(auraTargets[i], spellId, rec, auraCaster, expirationMs,
@@ -1966,10 +1961,10 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
     const uint64_t unitGuid = ::Object::Guid(unit);
     if (unitGuid == 0)
         return;
-    // If the local player just cast this aura, use its player-talented duration
-    // (and attribute the caster) — SpellGo couldn't always land the talented
-    // value on this target's entry. Otherwise base (we lack other casters'
-    // mods). See WasRecentPlayerCast.
+    // If the local player or their pet just cast this aura, use its
+    // player-talented duration (and attribute the caster) — SpellGo couldn't
+    // always land the talented value on this target's entry. Otherwise base (we
+    // lack other casters' mods). See RecentOwnCaster.
     uint64_t caster = 0;
     uint32_t durationMs = 0;
     // A triggered-application arm (Stinging Nettle): the server AddAura'd
@@ -1977,15 +1972,16 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
     // attribute the player and mirror the server's max(1, base × pct / 100),
     // player-modified base since the player is the caster. Checked BEFORE
     // the recent-cast window below: the arm names this exact TARGET, while
-    // WasRecentPlayerCast is spell-scoped only — a real Serpent Sting cast
+    // RecentOwnCaster is spell-scoped only — a real Serpent Sting cast
     // at unit A must not stamp its full duration onto a nettle application
     // landing on unit B moments later. The order is safe for a real cast's
     // own application: its entry is already cast-owned (StoreFromCast), and
     // StoreFromApplication never overwrites an owned entry's timing.
     if (const int32_t pct = ConsumeTriggeredApplication(unitGuid, rec, NowMs())) {
-        const uint32_t playerBase = SpellDurationMs(rec, /*player*/ true);
+        const uint64_t player = Unit::Identity::PlayerGuid();
+        const uint32_t playerBase = CasterDurationMs(rec, player);
         if (playerBase > 0) {
-            caster = Unit::Identity::PlayerGuid();
+            caster = player;
             durationMs = playerBase * static_cast<uint32_t>(pct) / 100;
             if (durationMs == 0)
                 durationMs = 1;
@@ -2001,13 +1997,11 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
         caster = ConsumeTriggeredAura(unitGuid, spellId, NowMs());
         casterFromArm = caster != 0;
         if (caster != 0)
-            durationMs =
-                SpellDurationMs(rec, caster == Unit::Identity::PlayerGuid());
+            durationMs = CasterDurationMs(rec, caster);
     }
     if (caster == 0) {
-        const bool byPlayer = WasRecentPlayerCast(spellId);
-        durationMs = SpellDurationMs(rec, byPlayer);
-        caster = byPlayer ? Unit::Identity::PlayerGuid() : 0;
+        caster = RecentOwnCaster(spellId);
+        durationMs = CasterDurationMs(rec, caster);
         // A judgement debuff is cast server-side (no SPELL_GO, so neither
         // path above can name its caster) — attribute it to the paladin
         // whose Judgement cast just armed this victim. See the judgement
@@ -2022,7 +2016,7 @@ void StampApplication(void *unit, uint32_t spellId, int slot) {
     if (caster == 0) {
         caster = AreaCaster::OfPartyAura(unitGuid, spellId);
         if (caster != 0)
-            durationMs = SpellDurationMs(rec, caster == Unit::Identity::PlayerGuid());
+            durationMs = CasterDurationMs(rec, caster);
     }
     const uint32_t expirationMs = durationMs > 0 ? NowMs() + durationMs : 0;
     StoreFromApplication(unitGuid, spellId, caster, expirationMs, durationMs,

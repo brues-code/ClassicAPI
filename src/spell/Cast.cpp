@@ -79,7 +79,6 @@
 #include "Offsets.h"
 #include "aura/Source.h"
 #include "duration/Object.h"
-#include "guid/Guid.h"
 #include "item/Icon.h"
 #include "net/PacketDispatch.h"
 #include "net/PacketReader.h"
@@ -454,16 +453,9 @@ bool IsChannelSpell(const uint8_t *rec) {
             Offsets::SPELL_ATTR_EX_CHANNELED) != 0;
 }
 
-// Channel duration for a non-player caster. The server applies the duration
-// mods of the caster's owner to a pet's spell (vmangos GetSpellModOwner), so
-// the player's own pet takes the player's: Nether Studies makes Seduction 15 to
-// 45% longer. Any other caster gets the base (skipMod=1), since we only have
-// the local player's spell-mod tables.
+// Channel duration for a non-player caster, in this file's signed ticks.
 int RemoteChannelDurationMs(uint64_t caster, const uint8_t *rec) {
-    const bool ownPet = Guid::IsPet(caster) &&
-                        caster == Game::Read<uint64_t>(Offsets::VAR_PET_GUID);
-    const int ms = Spell::Lookup::DurationMs(rec, /*applyMods*/ ownPet, /*pet*/ ownPet);
-    return ms > 0 ? ms : 0;
+    return static_cast<int>(Spell::Lookup::CasterDurationMs(rec, caster));
 }
 
 // The spell `guid`'s broadcast UNIT_FIELD_CHANNEL_SPELL (+0x228) shows, 0 for

@@ -86,9 +86,10 @@ IDs. It has no caster, and no timing for any unit but the local player.
 ClassicAPI records each aura cast and application that the client sees,
 by target and spell ID:
 
-- A direct cast gives the aura's **caster** and the duration that the
-  server applied, with the caster's talents. This fills
-  `sourceUnit`/`sourceGUID` and the timing.
+- A direct cast gives the aura's **caster** and its duration. This fills
+  `sourceUnit`/`sourceGUID` and the timing. For your own casts and the casts
+  of your pet, the duration includes your talents. The talents of other
+  players are not known, so their casts give the base duration.
 - An aura that appears without a cast (proc and triggered auras such as
   Shadow Weaving) gets an expiration of now + base duration, with no
   caster.

@@ -105,6 +105,10 @@ const uint8_t *PetObject() {
         Offsets::TYPEMASK_UNIT, Game::Read<uint64_t>(Offsets::VAR_PET_GUID)));
 }
 
+bool IsOwnPet(uint64_t guid) {
+    return Guid::IsPet(guid) && guid == Game::Read<uint64_t>(Offsets::VAR_PET_GUID);
+}
+
 const uint8_t *PlayerDescriptor() {
     const uint8_t *player = PlayerObject();
     if (player == nullptr)

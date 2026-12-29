@@ -34,6 +34,15 @@ const char *Rank(const uint8_t *spellRecord);
 // duration, as the engine returns it.
 int DurationMs(const uint8_t *spellRecord, bool applyMods, bool pet = false);
 
+// The spell's duration in ms when `caster` casts it, 0 for none, an infinite
+// one or a null record. The server applies the duration mods of the caster's
+// owner to a pet's spell, for its channel and its aura alike (vmangos
+// SpellEntry::CalculateDuration), so the player's mods count for the player and
+// for the player's own pet: Nether Studies makes Seduction 15 to 45% longer.
+// Any other caster, and 0 for an unknown one, gets the base: the client has no
+// mod tables but the player's.
+uint32_t CasterDurationMs(const uint8_t *spellRecord, uint64_t caster);
+
 // True if `spellRecord`'s SpellFamilyName equals `family` and its
 // SpellFamilyFlags overlap `flagMask` — the client-side form of the server's
 // `SpellEntry::IsFitToFamily<FAMILY, FLAG>()`. `flagMask` must be non-zero

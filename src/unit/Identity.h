@@ -42,6 +42,11 @@ const uint8_t *PlayerObject();
 // unit. Null with none, or when it is not in the object manager.
 const uint8_t *PetObject();
 
+// True for the local player's own pet: the unit the pet bar controls, when it
+// is a pet and not a charmed unit. This is the caster whose spells the server
+// gives the player's spell mods (vmangos GetSpellModOwner).
+bool IsOwnPet(uint64_t guid);
+
 // The local player's `m_objectFields` descriptor
 // (`Object::Fields(PlayerObject())`), or null. This is the broadcast UpdateField block
 // (health / power / flags / UNIT_FIELD_CHANNEL_SPELL / …). Prefer this over

@@ -18,6 +18,7 @@
 #include "baselib/Ascii.h"
 #include "dbc/Lookup.h"
 #include "item/Icon.h"
+#include "unit/Identity.h"
 
 namespace Spell::Lookup {
 
@@ -42,6 +43,13 @@ int DurationMs(const uint8_t *spellRecord, bool applyMods, bool pet) {
     using GetDuration_t = int(__fastcall *)(const uint8_t *spellRecord, int pet, int skipMod);
     return reinterpret_cast<GetDuration_t>(static_cast<uintptr_t>(
         Offsets::FUN_GET_SPELL_DURATION))(spellRecord, pet ? 1 : 0, applyMods ? 0 : 1);
+}
+
+uint32_t CasterDurationMs(const uint8_t *spellRecord, uint64_t caster) {
+    const bool pet = Unit::Identity::IsOwnPet(caster);
+    const bool own = pet || (caster != 0 && caster == Unit::Identity::PlayerGuid());
+    const int ms = DurationMs(spellRecord, /*applyMods*/ own, pet);
+    return ms > 0 ? static_cast<uint32_t>(ms) : 0;
 }
 
 const char *IconPath(const uint8_t *spellRecord, bool active) {
