@@ -1,12 +1,15 @@
 ## Interface: 11200
 ## Title: ClassicAPI Replay
+## Title-zhCN: ClassicAPI 战斗回放
 ## Notes: Plays back the units of a combat log in 3D (/replay)
+## Notes-zhCN: 以 3D 方式回放战斗日志中的单位（/replay）
 ## Author: ClassicAPI
 ## Version: DEV
 ## LoadOnDemand: 1
 ## LoadSavedVariablesFirst: 1
 ## SavedVariables: ClassicAPIReplaySettings
 locales\enUS.lua
+locales\zhCN.lua
 Core.lua
 Bars.lua
 Units.lua

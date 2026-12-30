@@ -1,5 +1,6 @@
 ## Interface: 11200
 ## Title: Blizzard_SharedXML
 ## Notes: Stands in for the retail addon of this name. This client already has its content, so an addon that depends on it can load.
+## Notes-zhCN: 占位插件，用于替代正式服同名插件；本客户端已内置其内容，以便依赖它的插件正常加载。
 ## Author: ClassicAPI
 ## Version: DEV
