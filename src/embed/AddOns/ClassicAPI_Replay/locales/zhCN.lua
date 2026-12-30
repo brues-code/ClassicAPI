@@ -1,0 +1,33 @@
+------------------------------------------------------------------------------
+-- ClassicAPI_Replay: 简体中文
+------------------------------------------------------------------------------
+if GetLocale() ~= "zhCN" then return end
+
+REPLAY_TITLE = "战斗记录回放"
+REPLAY_CHOOSE_LOG = "选择一份日志"
+REPLAY_CHOOSE_SEGMENT = "选择一场战斗"
+REPLAY_NO_LOGS = "Logs 文件夹中没有战斗日志"
+REPLAY_NO_MOVEMENT = "无移动文件"
+REPLAY_LOG_ENTRY = "%s (%s)"
+REPLAY_WHOLE_LOG = "完整日志 (%s)"
+REPLAY_ENCOUNTER_KILL = "%s：击杀 (%s)"
+REPLAY_ENCOUNTER_WIPE = "%s：团灭 (%s)"
+REPLAY_ENCOUNTER = "%s (%s)"
+REPLAY_READING = "正在读取日志..."
+REPLAY_LOADING = "正在加载..."
+REPLAY_LOAD_FAILED = "无法读取该日志。"
+REPLAY_NO_POSITIONS = "该日志没有移动文件，因此没有任何单位的位置信息。"
+REPLAY_NO_MAP = "日志未说明所在的地图。"
+REPLAY_NO_GROUND = "地图 %d 没有可显示的地面。"
+REPLAY_UNITS = "%d 个单位"
+REPLAY_PLAY = "播放"
+REPLAY_PAUSE = "暂停"
+REPLAY_SPEED = "%sx"
+REPLAY_OPTIONS = "选项"
+REPLAY_SHOW_NAMES = "名字"
+REPLAY_SHOW_NAMEPLATES = "姓名板"
+REPLAY_TIME = "%s / %s"
+REPLAY_SPELL_ID = "法术 ID：%d"
+REPLAY_STEP_BACK = "后退 %d 秒"
+REPLAY_STEP_FORWARD = "前进 %d 秒"
+REPLAY_STEP_HINT = "在时间轴上滚动鼠标滚轮或使用方向键可步进 %d 秒，按住 Shift 为 %d 秒。"

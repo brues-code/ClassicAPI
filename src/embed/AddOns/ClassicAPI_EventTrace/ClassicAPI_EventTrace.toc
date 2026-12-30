@@ -1,6 +1,8 @@
 ## Interface: 11200
 ## Title: ClassicAPI Event Trace
+## Title-zhCN: ClassicAPI 事件追踪
 ## Notes: Event log for addon development (backport of retail's Blizzard_EventTrace to 1.12.1)
+## Notes-zhCN: 插件开发用的事件日志（将正式服 Blizzard_EventTrace 移植至 1.12.1）
 ## Author: Blizzard Entertainment, backported
 ## Version: DEV
 ## LoadOnDemand: 1
