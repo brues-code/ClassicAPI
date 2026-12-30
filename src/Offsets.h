@@ -2468,6 +2468,10 @@ enum Offsets {
     // old selection here (`mov [0xB4E2E0], ecx` at 0x00493622) before taking
     // the new one.
     VAR_LAST_SELECTION_GUID_LO = 0x00B4E2E0,
+    // The last enemy target (lo/hi), TargetLastEnemy's (0x00489B40): the
+    // setter stores a new target here when the player can attack it
+    // (0x0049377D). Nothing in the engine clears it.
+    VAR_LAST_ENEMY_GUID_LO = 0x00B4E2E8,
     // Return addresses of the setter's two world-click calls (both E8,
     // checked against the exe): the left-click select 0x004925D0 calls it at
     // 0x0049280C, FUN_ON_SPRITE_RIGHT_CLICK at 0x00492870. A select that

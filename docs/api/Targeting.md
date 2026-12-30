@@ -110,6 +110,16 @@ selected yet. A call with `reverse` goes back through the units that the
 cycle selected, in the reverse order. After you go back, a call without
 `reverse` replaces the units that came after the target.
 
+When you have no target and no unit qualifies, a call with `reverse` targets
+a unit that you had as your target before:
+
+- `TargetNearestEnemy` and `TargetNearestEnemyPlayer`: your last enemy target.
+- `TargetNearestFriend` and `TargetNearestFriendPlayer`: your last target that
+  you can assist.
+- The other functions: your last target.
+
+This unit must be near you, or in your group.
+
 **Restarts.** The cycle starts again from the best unit in these cases:
 
 - 3 seconds after the target changed.

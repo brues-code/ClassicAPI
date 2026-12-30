@@ -29,16 +29,16 @@
 //      for a living player Party (and Raid: a party member) or Raid (a raid
 //      member), and in a PvP context (a duel, free-for-all PvP, a
 //      battleground) PvpPriority / CombatLock by TargetPriorityPvp.
-//   2. Geometry: InFrustum (the model's box against the view frustum pulled
-//      in by 0.2 on every side), Visible (and, for an enemy that is not a
-//      player, in line of sight of the player or the camera; seen by the
-//      camera alone costs the NoLOS term), PointBlank, InMelee, the angles to the
-//      character's facing and to the camera's yaw, InRange (the bank's range
-//      shrinking from 51 yd within 20° to 3 yd past 90°), Excluded (more than
-//      90° behind both, not hitting the player in melee), InCone (the
-//      camera's 18° cone, widened by the model's radius, with a weight),
-//      CameraRay / FacingRay (the camera's or the facing's line passes
-//      through the model).
+//   2. Geometry: InFrustum (the core of the model's box, see ReadCore, against
+//      the view frustum pulled in by 0.2 on every side), Visible (and, for an
+//      enemy that is not a player, in line of sight of the player or the
+//      camera; seen by the camera alone costs the NoLOS term), PointBlank,
+//      InMelee, the angles to the character's facing and to the camera's yaw,
+//      InRange (the bank's range shrinking from 51 yd within 20° to 3 yd past
+//      90°), Excluded (more than 90° behind both, not hitting the player in
+//      melee), InCone (the camera's 18° cone, widened by the model's radius,
+//      with a weight), CameraRay / FacingRay (the camera's or the facing's
+//      line passes through the model).
 //   3. Score: the bank's weighted terms — camera alignment, distance (mixed
 //      linear and squared), a sideways term along the camera's second row,
 //      distance from the target, melee, the facing and camera ease terms, the
@@ -47,8 +47,10 @@
 //      (an enemy casting or channeling), and the tab order sorts by it.
 //
 // The tables are 3.80.2's three banks; soft targeting uses bank 1 (its
-// TargetPriorityValueBank default; bank 2 is hold-to-target, not here). Where 1.12 has
-// the input, it is 1.12's own: reach is UNIT_FIELD_COMBATREACH (what its
+// TargetPriorityValueBank default; bank 2 is hold-to-target, not ported). The
+// _forever_ 1.60.1 client has the same tables and the same steps; the one
+// value it changed, kCloseDistance, is taken from it. Where 1.12 has the
+// input, it is 1.12's own: reach is UNIT_FIELD_COMBATREACH (what its
 // melee and interact ranges add), the model's box is the bounds the engine
 // stores when the model loads (+0xC0) times the scale, the frustum is the world
 // frame's own view-projection, and line of sight is Unit::Sight's (3.80.2's own
@@ -118,7 +120,7 @@ constexpr int kBank = 1;
 constexpr uint32_t kUpdateDelayMs = 100;
 constexpr float kFrustumPullIn = 0.2f;
 constexpr float kMinRadius = 0.5f;
-constexpr float kCloseDistance = 1.5f;
+constexpr float kCloseDistance = 0.1f; // _forever_'s (0x1405C1611); 3.80.2 has 1.5
 
 struct Entry {
     uint64_t guid;
@@ -198,19 +200,42 @@ bool ReadCamera(Camera &c) {
     return true;
 }
 
-// The model's box (radius about the position, height up from it) against the
-// view frustum, sides pulled in: rejected when every corner is outside one
-// plane. Clip space is the world frame's view-projection of the offset from
-// the camera, as GetScreenCoordinates builds it; a corner nearer than the
-// near clip is behind.
-bool BoxInFrustum(const Camera &c, const Entry &e) {
+// The part of the model's box that has to be on the screen, about the
+// position (3.80.2's FUN_1405e4870, _forever_'s 0x1405BFEE0). The box is first
+// extended to hold the position. The sides come in by a quarter of the radius
+// and 0.1, then to the square inside the circle that is left; the top and the
+// bottom come in by a share of the height, by no more than the sides did. So a
+// unit with only its edge on the screen does not count.
+struct Core {
+    float half;
+    float bottom;
+    float top;
+};
+
+Core ReadCore(const Entry &e) {
+    const float low = std::min(e.base, 0.0f);
+    const float high = std::max(e.base + e.height, 0.0f);
+    const float height = high - low;
+    const float middle = low + height * 0.5f;
+    const float inset = e.radius * 0.25f + 0.1f;
+    return {std::max(e.radius - inset, 0.1f) * 0.70710677f,
+            std::min(low + std::min((height + 1.0f) * 0.1f, inset), middle - 0.1f),
+            std::max(high - std::min(height * 0.15f + 0.1f, inset), middle + 0.1f)};
+}
+
+// The core of the model's box against the view frustum, sides pulled in:
+// rejected when every corner is outside one plane. Clip space is the world
+// frame's view-projection of the offset from the camera, as
+// GetScreenCoordinates builds it; a corner nearer than the near clip is behind.
+bool CoreInFrustum(const Camera &c, const Entry &e) {
     const float *m = Game::Ptr<float>(c.worldFrame, Offsets::OFF_WORLDFRAME_VIEW_PROJECTION);
     const float k = 1.0f - kFrustumPullIn;
+    const Core core = ReadCore(e);
     uint32_t outside = 0x1F;
     for (int i = 0; i < 8; ++i) {
-        const float corner[4] = {e.pos[0] + ((i & 1) ? e.radius : -e.radius) - c.pos[0],
-                                 e.pos[1] + ((i & 2) ? e.radius : -e.radius) - c.pos[1],
-                                 e.pos[2] + e.base + ((i & 4) ? e.height : 0.0f) - c.pos[2],
+        const float corner[4] = {e.pos[0] + ((i & 1) ? core.half : -core.half) - c.pos[0],
+                                 e.pos[1] + ((i & 2) ? core.half : -core.half) - c.pos[1],
+                                 e.pos[2] + ((i & 4) ? core.top : core.bottom) - c.pos[2],
                                  0.0f};
         float clip[4];
         reinterpret_cast<Transform_t>(Offsets::FUN_C44_TRANSFORM)(clip, corner, m);
@@ -404,7 +429,7 @@ bool Admit(void *player, const float *playerPos, uint64_t playerGuid, const Bank
 // Step 2 (FUN_1405e4b30). Returns whether the entry is a combat-locked unit
 // in the cone (3.80.2's "contextual relaxation" input).
 bool Geometry(const Camera &c, const Entry &player, float facing, const Bank &bank, Entry &e) {
-    if (BoxInFrustum(c, e)) {
+    if (CoreInFrustum(c, e)) {
         e.flags |= InFrustum;
         if (!NeedsLos(e.flags)) {
             e.flags |= Visible;
@@ -437,8 +462,8 @@ bool Geometry(const Camera &c, const Entry &player, float facing, const Bank &ba
                  Game::Read<uint64_t>(fields, Offsets::OFF_UNIT_FIELD_TARGET) == player.guid &&
                  Unit::Position::InMeleeRange(e.object, e.pos, player.object, player.pos);
     }
-    if (e.aFace > bank.angOuter && e.aCam > bank.angOuter && !hitsMe &&
-        d >= rad && d >= kCloseDistance)
+    // _forever_ also asks for d >= kCloseDistance, which kMinRadius gives.
+    if (e.aFace > bank.angOuter && e.aCam > bank.angOuter && !hitsMe && d >= rad)
         e.flags |= Excluded;
 
     const float span = bank.angOuter - bank.angInner;

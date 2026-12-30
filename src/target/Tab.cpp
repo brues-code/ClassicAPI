@@ -40,14 +40,19 @@
 //     6 s, an 80° turn or 100 yd, and when the target is cleared;
 //   - a click on a unit seeds the history with the old and the new target,
 //     and with TargetPriorityContinueFromManualTarget Tab goes on from it;
+//   - Shift-Tab with no target and no candidate goes back to the last enemy
+//     (an enemy search), the last friend (a friend search) or the last target
+//     (LastFor). This is the _forever_ 1.60.1 client's rule (0x1405BDB70,
+//     otherwise the same chooser); 3.80.2 takes the last target for all;
 //   - a target the game set itself (Auto, Locked) inside
 //     TargetPriorityAutoTargetIgnoreWindow does not count as the place.
 //
 //   - with TargetPriorityPvpLock and TargetPriorityPvp 2, a PvP target in a
 //     PvP context locks the same way to PvP units.
 //
-// 3.80.2 runs a bank of values (bank 1 here); hold-to-target (its bank 2)
-// and the vehicle are not in 1.12.
+// 3.80.2 runs a bank of values (bank 1 here). Hold-to-target
+// (TargetPriorityHighlightStart / End, its bank 2) is not ported. 1.12 has no
+// vehicles.
 
 #include "target/Tab.h"
 
@@ -60,6 +65,7 @@
 #include "time/Clock.h"
 #include "unit/Identity.h"
 #include "unit/Position.h"
+#include "unit/Relation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -71,6 +77,7 @@ namespace {
 
 using Cycle_t = void(__fastcall *)(int reverse, int mode);
 using Valid_t = int(__fastcall *)(void *player, void *candidate, int mode);
+using GroupMember_t = int(__fastcall *)(const uint64_t *guid);
 
 constexpr float kPi = 3.14159265f;
 constexpr float kDeg = 0.017453292f;
@@ -98,6 +105,7 @@ CVar::Factory::Handle g_ignoreWindow = nullptr;
 CVar::Factory::Handle g_pvpLock = nullptr;
 
 std::vector<uint64_t> g_history; // the targets this cycle has visited
+uint64_t g_lastFriend = 0;       // the last target the player could assist
 uint32_t g_setAt = 0;            // when the target was set
 uint32_t g_autoSetAt = 0;        // the same, for a target the game set (Auto, Locked)
 float g_setYaw = 0;              // the camera's yaw then
@@ -253,6 +261,23 @@ uint64_t HistStep(size_t index, bool reverse, Filter f) {
     return 0;
 }
 
+// The unit Shift-Tab goes back to when there is nothing else, by the search.
+// The newer clients empty these slots when the unit leaves; 1.12 keeps its two,
+// so the unit is asked for as TargetLastTarget and TargetLastEnemy do
+// (0x00489A40): it is there, or it is a group member or a group member's pet.
+uint64_t LastFor(uint32_t mask) {
+    const uint64_t guid =
+        (mask & Priority::Enemy) != 0    ? Game::Read<uint64_t>(Offsets::VAR_LAST_ENEMY_GUID_LO)
+        : (mask & Priority::Friend) != 0 ? g_lastFriend
+                                         : Game::Read<uint64_t>(Offsets::VAR_LAST_SELECTION_GUID_LO);
+    if (guid == 0)
+        return 0;
+    const bool there =
+        Object::ByGuid(Offsets::TYPEMASK_UNIT, guid) != nullptr ||
+        reinterpret_cast<GroupMember_t>(Offsets::FUN_UNIT_IS_GROUP_MEMBER_OR_PET)(&guid) != 0;
+    return there ? guid : 0;
+}
+
 // The camera's yaw and the player's position, now.
 bool Where(float &yaw, float *pos) {
     void *player = const_cast<uint8_t *>(Unit::Identity::PlayerObject());
@@ -373,7 +398,7 @@ void Choose(uint64_t target, bool reverse, uint32_t mask) {
             if (index != 0)
                 pick = HistStep(index, reverse, f);
             else if (g_history.empty())
-                pick = Game::Read<uint64_t>(Offsets::VAR_LAST_SELECTION_GUID_LO);
+                pick = LastFor(mask);
         }
         if (pick == 0)
             pick = Walk(rank, inclusive, limit, reverse, f);
@@ -475,6 +500,10 @@ void Register() {
 
 const Game::ModuleAutoRegister _autoreg{&Register};
 
+// LeaveWorld: the world→glue return.
+void ClearOnLogout() { g_lastFriend = 0; }
+const Game::GlueModuleAutoRegister _clearOnLogout{&ClearOnLogout};
+
 } // namespace
 
 void OnSet(uint64_t old, uint64_t guid, Reason::Why why) {
@@ -486,6 +515,11 @@ void OnSet(uint64_t old, uint64_t guid, Reason::Why why) {
         PlaceAt(old, 0);
         g_continue = CVar::Factory::GetInt(g_continueManual) != 0;
     }
+    const void *player = Unit::Identity::PlayerObject();
+    const void *unit = Object::ByGuid(Offsets::TYPEMASK_UNIT, guid);
+    if (player != nullptr && unit != nullptr && !Unit::Relation::CanAttack(player, unit) &&
+        Unit::Relation::CanAssist(player, unit))
+        g_lastFriend = guid;
     const uint32_t now = Time::Clock::NowMs();
     g_setAt = now;
     g_autoSetAt = why == Reason::Auto || why == Reason::Locked ? now : 0;
