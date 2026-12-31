@@ -441,6 +441,23 @@ bool SharesCursorAxis(const Config::Resolved &cfg, int s) {
             (bit(cfg.stickX[Names::Cursor]) | bit(cfg.stickY[Names::Cursor]))) != 0;
 }
 
+// The gyro axes hold the pad's tilt against gravity, so a pad that lies on a
+// desk keeps the Gyro stick, and by default the Look stick, off centre in
+// every frame.
+//
+// On purpose not what the newer clients do: both write the input time for
+// every stick at the head of the dispatch, and their idle check reads it, so
+// a tilted pad keeps the player from going away there too.
+//   3.80.2: dispatch 0x1401E8B80, time 0x1446E40F8, idle check 0x1416A07F0
+//   1.60.1: dispatch 0x1401FC780, time 0x144B5E330, idle check 0x1422186A0
+// They do leave tilt out of "the pad was used just now", a second time that
+// only the Movement stick, the Camera stick and held buttons write
+// (3.80.2: 0x1468C00CC in 0x141264B20; 1.60.1: 0x146D4C634 in 0x141D53300).
+bool FollowsTilt(const Config::Resolved &cfg, int s) {
+    auto gyro = [](uint8_t axis) { return axis == Names::GStickX || axis == Names::GStickY; };
+    return gyro(cfg.stickX[s]) || gyro(cfg.stickY[s]);
+}
+
 void SendStick(int s, const State::StickValue &v) {
     if (!Cursor::ModeOn()) {
         if (s == Names::Cursor)
@@ -448,7 +465,8 @@ void SendStick(int s, const State::StickValue &v) {
     } else if (!Cursor::TouchMode() && s != Names::Cursor && SharesCursorAxis(State::ConfigOf(ActiveID()), s)) {
         return;
     }
-    MarkInput();
+    if (!FollowsTilt(State::ConfigOf(ActiveID()), s))
+        MarkInput(); // tilt alone is not input: it would keep an idle player from going away
     // 0x1401E8B80 stops at the first frame's handler (0x1405A1190), which
     // always answers "taken": that frame alone decides. It hands the stick on
     // to movement when its script returned true or it propagates keyboard
