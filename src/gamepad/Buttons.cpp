@@ -74,6 +74,7 @@
 #include "gamepad/Names.h"
 #include "gamepad/State.h"
 #include "input/Modifier.h"
+#include "time/Clock.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -111,6 +112,14 @@ template <typename Fn> void AsInputEvent(Fn fn) {
     fn();
     flag = saved;
 }
+
+// 1.12's key and mouse dispatchers write each event's time to
+// VAR_LAST_INPUT_TIME before they dispatch it. A pad event writes the time
+// too: CameraZoomIn / Out and MoveView* start their move at it, so a zoom from
+// a pad script or binding otherwise starts at the last key or mouse event and
+// runs at once to its limit, and the idle check would log out a player who
+// uses only the pad.
+void MarkInput() { Game::Ref<uint32_t>(Offsets::VAR_LAST_INPUT_TIME) = Time::Clock::NowMs(); }
 
 // --- enabled frames ---------------------------------------------------------
 
@@ -288,6 +297,7 @@ void ButtonUp(uint8_t b) {
 }
 
 void SendButton(uint8_t b, bool down) {
+    MarkInput();
     if (down)
         ButtonDown(b);
     else
@@ -367,6 +377,7 @@ void EmulatedEdge(uint8_t button, uint8_t code, bool down) {
 }
 
 void Emit(uint8_t b, bool down) {
+    MarkInput(); // an emulated modifier or click edge is input too
     if ((g_functionMask & (1u << b)) != 0)
         EmulatedEdge(b, g_function[b], down);
     else
@@ -437,6 +448,7 @@ void SendStick(int s, const State::StickValue &v) {
     } else if (!Cursor::TouchMode() && s != Names::Cursor && SharesCursorAxis(State::ConfigOf(ActiveID()), s)) {
         return;
     }
+    MarkInput();
     // 0x1401E8B80 stops at the first frame's handler (0x1405A1190), which
     // always answers "taken": that frame alone decides. It hands the stick on
     // to movement when its script returned true or it propagates keyboard
@@ -598,6 +610,8 @@ void Dispatch() {
     // Touchpad clicks and taps click directly, without cursor mode.
     if (Device::Touch().cursorEnable) {
         const uint32_t changed = m.touchButton ^ m.prevTouchButton;
+        if (changed != 0)
+            MarkInput();
         if ((changed & 1) != 0)
             Cursor::Click(kLeftClick, (m.touchButton & 1) != 0);
         if ((changed & 4) != 0)
