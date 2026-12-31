@@ -345,6 +345,20 @@ enum Offsets {
     // records of codes 0..2 before their dispatch and copied into every key
     // and mouse event payload, which the chord builder reads (disassembled).
     VAR_MODIFIER_KEYS = 0x00883F34,
+    // uint32_t: the time (OsGetAsyncTimeMs, FUN_OS_TICKCOUNT_MS) of the last
+    // input event. Only the key and mouse dispatchers write it, from their
+    // event's time (0x00765F34 from event +0x0C, 0x00766291 from event
+    // +0x20). Readers: CameraZoomIn / CameraZoomOut (0x0050B406, 0x0050B456)
+    // pass it to the zoom (0x0050FC60) as the start time of the move, and
+    // the MoveView* scripts (0x00513D00..0x00514250) the same; the world
+    // update's idle check (0x00482EC3) compares it with now: 300000 ms
+    // starts the idle actions, 1800000 ms IDLE_MESSAGE and the idle logout.
+    // A zoom started with a stale time runs to its limit at once (first
+    // person or the maximum distance), whatever the step: so a pad event
+    // writes it too (GamePad::Buttons). Capstone of the readers and writers;
+    // the zoom in game: a step from a key event, a jump from an OnUpdate 2 s
+    // after the last key.
+    VAR_LAST_INPUT_TIME = 0x00CF0BC8,
     // OsWriteFile — `int __fastcall(HANDLE /*ecx*/, const void *buffer /*edx*/,
     // uint32_t size, uint32_t *written)`, `ret 8`.
     FUN_OS_WRITE_FILE = 0x0042A5D0,
