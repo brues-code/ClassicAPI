@@ -447,6 +447,16 @@ void Hat(int slot, Raw &raw, uint8_t value) {
 
 void Drain(uint64_t now) {
     SDL_PumpEvents();
+    // SDL's HIDAPI discovery (HIDAPI_UpdateDiscovery, reached from the pump)
+    // peeks its own message-only window on this thread: PeekMessage(hwnd,
+    // PM_NOREMOVE). Without SDL video nothing skips that, and a filtered peek
+    // each frame makes Windows treat the game thread as hung after 5 s with
+    // no input, although 1.12's pump (0x0042CAF8) also runs each frame. A pad
+    // sends no window messages, so the window ghosts ("Not Responding") every
+    // ~5 s while only the pad is used, and stays ghosted in the background.
+    // A zero-timeout wait on the queue marks the thread as responsive again;
+    // it creates and removes no messages.
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, 0, QS_ALLINPUT);
     SDL_Event events[64];
     int n;
     while ((n = SDL_PeepEvents(events, 64, SDL_GETEVENT, SDL_EVENT_JOYSTICK_AXIS_MOTION,
