@@ -19,10 +19,9 @@
 namespace Item::TradeTargetID {
 
 // `GetTradeTargetItemID(slot)` — itemID companion to
-// `GetTradeTargetItemLink`. Mirrors the target side of the trade
-// window (the items the other player has dragged in). Same 1..7
-// slot range as the player side, but the storage is wider — each
-// slot is an `{?, itemID}` pair with the itemID at `+4`.
+// `GetTradeTargetItemLink`, the other player's side of the trade
+// window. Same 1..7 slot range as the player side, but the client has
+// no objects for these items, so the server sends plain itemIDs.
 static int __fastcall Script_GetTradeTargetItemID(void *L) {
     if (!Game::Lua::IsNumber(L, 1)) {
         Game::Lua::Error(L, "Usage: GetTradeTargetItemID(slot)");
@@ -32,10 +31,8 @@ static int __fastcall Script_GetTradeTargetItemID(void *L) {
     if (slot < 0 || slot >= Offsets::TRADE_MAX_SLOTS)
         return 0;
 
-    auto *entry = reinterpret_cast<const uint8_t *>(
-        Offsets::VAR_TRADE_TARGET_SLOTS + slot * Offsets::TRADE_TARGET_STRIDE);
-    const int itemID = static_cast<int>(*reinterpret_cast<const uint32_t *>(
-        entry + Offsets::OFF_TRADE_TARGET_ITEM_ID));
+    auto *itemIDs = reinterpret_cast<const uint32_t *>(Offsets::VAR_TRADE_TARGET_ITEM_IDS);
+    const int itemID = static_cast<int>(itemIDs[slot]);
     if (itemID == 0)
         return 0;
 

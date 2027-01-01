@@ -15106,14 +15106,15 @@ enum Offsets {
     QUEST_RECORD_REWARD_COUNT = 4,
     QUEST_RECORD_CHOICE_COUNT = 6,
 
-    // Trade window — local "player" side and remote "target" side.
-    // Player side is a flat int32 array (just itemIDs). Target side
-    // is a flat `{?, itemID}` array (8-byte stride). Both cap at 7
-    // slots (vanilla's 6 trade slots + 1 non-tradeable slot).
-    VAR_TRADE_PLAYER_SLOTS = 0x00B714F4,
-    VAR_TRADE_TARGET_SLOTS = 0x00B716D0,
-    TRADE_TARGET_STRIDE = 0x08,
-    OFF_TRADE_TARGET_ITEM_ID = 0x04,
+    // Trade window, 7 slots a side (6 that trade + 1 that does not).
+    // Your side is `uint64_t[7]`, the GUIDs of your own item objects:
+    // `Script_GetTradePlayerItemLink` (0x004C068C) resolves one with
+    // FUN_OBJECT_RESOLVE_BY_GUID(TYPEMASK_ITEM). The other player's side is
+    // `uint32_t[7]`, plain itemIDs, as their items are not objects here:
+    // `Script_GetTradeTargetItemLink` (0x004C03C5) passes one to the item
+    // cache. Opening a trade (0x004BF4E0) clears both, closing it does not.
+    VAR_TRADE_PLAYER_ITEM_GUIDS = 0x00B716D0,
+    VAR_TRADE_TARGET_ITEM_IDS = 0x00B714F4,
     TRADE_MAX_SLOTS = 7,
 
     // Auction house — three independent arrays of entry-pointers

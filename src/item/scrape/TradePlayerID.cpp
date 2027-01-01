@@ -13,15 +13,19 @@
 
 #include "Game.h"
 #include "Offsets.h"
+#include "item/ID.h"
+#include "item/Location.h"
 
 #include <cstdint>
 
 namespace Item::TradePlayerID {
 
 // `GetTradePlayerItemID(slot)` — itemID companion to
-// `GetTradePlayerItemLink`. Slots 1..7 (vanilla's 6 tradeable slots
-// plus the non-tradeable extra slot). nil for empty / OOR / when no
-// trade window is open.
+// `GetTradePlayerItemLink`, your side of the trade window. Slots 1..7
+// (vanilla's 6 tradeable slots plus the non-tradeable extra slot). The
+// client keeps your side as the GUIDs of your own items, so the itemID
+// comes from the item object, as the Link companion's does. nil for
+// empty / OOR.
 static int __fastcall Script_GetTradePlayerItemID(void *L) {
     if (!Game::Lua::IsNumber(L, 1)) {
         Game::Lua::Error(L, "Usage: GetTradePlayerItemID(slot)");
@@ -31,8 +35,8 @@ static int __fastcall Script_GetTradePlayerItemID(void *L) {
     if (slot < 0 || slot >= Offsets::TRADE_MAX_SLOTS)
         return 0;
 
-    auto *array = reinterpret_cast<const uint32_t *>(Offsets::VAR_TRADE_PLAYER_SLOTS);
-    const int itemID = static_cast<int>(array[slot]);
+    auto *guids = reinterpret_cast<const uint64_t *>(Offsets::VAR_TRADE_PLAYER_ITEM_GUIDS);
+    const int itemID = Item::ID::FromCGItem(Item::Location::ResolveByGUID(guids[slot]));
     if (itemID == 0)
         return 0;
 
