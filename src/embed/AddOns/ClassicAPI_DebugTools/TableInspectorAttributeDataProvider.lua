@@ -4,9 +4,21 @@
 --   - ShouldShowObject shows every object. Retail hides the widgets that
 --     tainted code cannot access; 1.12 has no taint system, so every
 --     widget is accessible.
+--   - A table shows a preview of its contents and a function shows its
+--     address and owner (ns.DescribeValue). Retail shows "N/A" for both.
+--   - Number keys sort by value (1, 2, 10). Retail sorts every key by its
+--     text (1, 10, 2).
+--   - The value column is 282 wide, the space the 430 wide scroll frame
+--     leaves beside the keys. Retail's 310 puts its end out of view, so
+--     text cut off there had no "..." and no tooltip.
+--   - The tooltip of a cut off value does not wrap, and lists a table one
+--     entry per line. TruncatedTooltipScript_OnEnter wraps its text, and a
+--     wrapped tooltip line is at most 230 wide: a path or a frame name has
+--     no spaces to wrap at, so it was cut off there too.
 --   - wipe is ClassicAPI.wipe, so an addon's own global wipe cannot
 --     replace it.
 
+local _, ns = ...;
 local wipe = ClassicAPI.wipe;
 
 TableInspectorAttributeDataProviderMixin = CreateFromMixins(TableInspectorDataProviderMixin);
@@ -45,7 +57,7 @@ function TableInspectorAttributeDataProviderMixin:SortAttributes()
 			return false;
 		else
 			if lhs.key ~= rhs.key then
-				return tostring(lhs.key) < tostring(rhs.key);
+				return ns.KeyLess(lhs.key, rhs.key);
 			else
 				return lhs.displayValue < rhs.displayValue;
 			end
@@ -75,7 +87,7 @@ function TableInspectorAttributeDataProviderMixin:RefreshData(focusedTable)
 			elseif valueType == "nil" then
 				displayValue = "nil";
 			else
-				displayValue = "N/A";
+				displayValue = ns.DescribeValue(value);
 			end
 			table.insert(self.attributes, { key = key, type = valueType, rawValue = value, displayValue = displayValue });
 		end
@@ -226,6 +238,26 @@ function TableAttributeDisplayEditBox_OnEnterPressed(self)
 	end
 	
 	self:ClearFocus();
+end
+
+function TableAttributeDisplayValueButton_OnEnter(self)
+	self.Highlight:Show();
+	if not self.Text:IsTruncated() then
+		return;
+	end
+
+	local attributeData = self:GetParent():GetAttributeData();
+	local tooltip = GetAppropriateTooltip();
+	tooltip:SetOwner(self, "ANCHOR_RIGHT");
+	if attributeData.type == "table" then
+		GameTooltip_AddNormalLine(tooltip, tostring(attributeData.key), false);
+		for _, entry in ipairs(ns.FormatEntries(attributeData.rawValue)) do
+			GameTooltip_AddHighlightLine(tooltip, entry, false);
+		end
+	else
+		GameTooltip_AddNormalLine(tooltip, attributeData.displayValue, false);
+	end
+	tooltip:Show();
 end
 
 function TableAttributeDisplayValueButton_OnMouseDown(self)

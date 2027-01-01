@@ -11,6 +11,7 @@ locales\locales.xml
 Dump.lua
 DebugTools.lua
 DebugTools.xml
+TableInspectorPreview.lua
 TableInspectorDataProvider.lua
 TableInspectorAnchorDataProvider.xml
 TableInspectorAttributeDataProvider.xml

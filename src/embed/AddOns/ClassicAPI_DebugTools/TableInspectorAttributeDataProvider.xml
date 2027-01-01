@@ -38,7 +38,7 @@
 		<Layers>
 			<Layer level="OVERLAY">
 				<FontString parentKey="Value" inherits="GameFontNormal" justifyH="LEFT">
-					<Size x="310" y="16"/>
+					<Size x="282" y="16"/>
 					<Anchors>
 						<Anchor point="LEFT" relativeKey="$parent.Key" relativePoint="RIGHT" x="8" y="0"/>
 					</Anchors>
@@ -55,7 +55,7 @@
 	<Frame name="TableAttributeLineEditableTemplate" inherits="TableAttributeLineBaseTemplate" mixin="TableAttributeLineEditableMixin" virtual="true">
 		<Frames>
 			<EditBox parentKey="Value" autoFocus="false" bytes="64">
-				<Size x="310" y="16"/>
+				<Size x="282" y="16"/>
 				<Anchors>
 					<Anchor point="LEFT" relativeKey="$parent.Key" relativePoint="RIGHT" x="8" y="0"/>
 				</Anchors>
@@ -84,7 +84,7 @@
 	<Frame name="TableAttributeLineReferenceTemplate" inherits="TableAttributeLineBaseTemplate" mixin="TableAttributeLineReferenceMixin" virtual="true">
 		<Frames>
 			<Button parentKey="ValueButton" inherits="TruncatedTooltipScriptTemplate">
-				<Size x="310" y="16"/>
+				<Size x="282" y="16"/>
 				<Anchors>
 					<Anchor point="LEFT" relativeKey="$parent.Key" relativePoint="RIGHT" x="8" y="0"/>
 				</Anchors>
@@ -95,8 +95,8 @@
 						</Texture>
 					</Layer>
 					<Layer level="ARTWORK">
-						<FontString parentKey="Text" inherits="GameFontWhite" justifyH="LEFT">
-							<Size x="310" y="16"/>
+						<FontString parentKey="Text" inherits="GameFontWhite" justifyH="LEFT" wordwrap="false">
+							<Size x="282" y="16"/>
 							<Anchors>
 								<Anchor point="TOPLEFT"/>
 							</Anchors>
@@ -105,9 +105,7 @@
 				</Layers>
 				<Scripts>
 					<OnMouseDown function="TableAttributeDisplayValueButton_OnMouseDown"/>
-					<OnEnter inherit="prepend">
-						self.Highlight:Show();
-					</OnEnter>
+					<OnEnter function="TableAttributeDisplayValueButton_OnEnter"/>
 					<OnLeave inherit="prepend">
 						self.Highlight:Hide();
 					</OnLeave>

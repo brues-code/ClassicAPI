@@ -10,6 +10,7 @@
 -- Globals: DEVTOOLS_USE_TABLE_CACHE, DEVTOOLS_USE_FUNCTION_CACHE
 -- Globals: DEVTOOLS_USE_USERDATA_CACHE
 ------------------------------------------------------------------------------
+local _, ns = ...;
 local DT = {};
 
 DEVTOOLS_MAX_ENTRY_CUTOFF = 30;     -- Maximum table entries shown
@@ -215,7 +216,7 @@ local DevTools_DumpValue;
 -- Strict weak order across mixed key types so table.sort is well-defined:
 -- numbers first (by value), then strings (by value), then everything else
 -- (by tostring). Booleans/tables/etc. fall through to tostring comparison.
-local function _DumpKeyLess(a, b)
+function ns.KeyLess(a, b)
     local ta, tb = type(a), type(b);
     if (ta == tb) then
         if (ta == "number" or ta == "string") then
@@ -245,7 +246,7 @@ local function DevTools_DumpTableContents(val, prefix, firstPrefix, context)
     for k in pairs(val) do
         table.insert(keys, k);
     end
-    table.sort(keys, _DumpKeyLess);
+    table.sort(keys, ns.KeyLess);
     local total = table.getn(keys);
 
     for i = 1, total do
