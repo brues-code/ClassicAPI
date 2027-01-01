@@ -13,16 +13,17 @@
 
 // `ADDONS_UNLOADING(closingClient)`.
 //
-// 3.80.2 fires it from the world UI unload (FUN_141692fd0) before the
-// SavedVariables and AddOns.txt are written. A reload passes false; the world
-// teardown passes false when it returns to the character screen and true when
-// the client quits.
+// 3.80.2 fires it from the world UI unload (FUN_141692fd0), right before
+// PLAYER_LOGOUT (event slots +0x1C0, then +0x2B70, nothing in between); the
+// SavedVariables are written after both (FUN_141af8fc0). A reload passes
+// false; the world teardown passes false when it returns to the character
+// screen and true when the client quits.
 //
 // 1.12's counterpart is CGGameUI::Shutdown (0x00490BD0), reached from a
 // reload (CGGameUI::Update) and from the game teardown FUN_CLIENT_DESTROY_GAME.
 // It signals PLAYER_LOGOUT and then writes Config.wtf, the SavedVariables and
-// AddOns.txt, so the event fires right after PLAYER_LOGOUT, from that call
-// (CALL_UI_SHUTDOWN_PLAYER_LOGOUT). The client is closing when:
+// AddOns.txt, so that call (CALL_UI_SHUTDOWN_PLAYER_LOGOUT) is redirected to
+// fire this event first. The client is closing when:
 //   - the stop handler runs the teardown (window close, ForceQuit, `quit`):
 //     its call CALL_STOP_HANDLER_DESTROY_GAME, the only one that does not ask
 //     for the character screen;
@@ -47,8 +48,8 @@ const Game::Doc::Field kPayload[] = {
                    "character screen."),
 };
 const Game::Doc::Event kDoc{"AddOns",
-                            "Fires when the interface unloads, after PLAYER_LOGOUT and before "
-                            "the SavedVariables are written.",
+                            "Fires when the interface unloads, right before PLAYER_LOGOUT. The "
+                            "SavedVariables are written after both events.",
                             kPayload};
 const Event::Custom::AutoReserve kEvent{"ADDONS_UNLOADING", &kDoc};
 
@@ -72,9 +73,7 @@ bool QuitRequested() {
 
 using FireEvent_t = void(__fastcall *)(int eventID);
 
-void __fastcall FireLogout(int eventID) {
-    reinterpret_cast<FireEvent_t>(Offsets::FUN_FIRE_EVENT_NO_ARGS)(eventID);
-
+void FireUnloading() {
     const int event = kEvent.Slot();
     void *L = Game::Lua::State();
     if (L == nullptr || !Event::Custom::HasListeners(event))
@@ -83,6 +82,11 @@ void __fastcall FireLogout(int eventID) {
     Game::Lua::PushBool(L, g_stopping || QuitRequested());
     Event::Custom::FireValues(event, L, top + 1, 1);
     Game::Lua::SetTop(L, top);
+}
+
+void __fastcall FireLogout(int eventID) {
+    FireUnloading();
+    reinterpret_cast<FireEvent_t>(Offsets::FUN_FIRE_EVENT_NO_ARGS)(eventID);
 }
 
 void Register() {

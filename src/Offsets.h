@@ -16195,7 +16195,7 @@ enum Offsets {
     // FUN_FIRE_EVENT_NO_ARGS` (0x00490C25), after LeaveWorldUI and before the
     // writes of Config.wtf, the SavedVariables and AddOns.txt (0x00490C7E..
     // 0x00490C88). Reached on every path through the function. AddOns::
-    // Unloading redirects it to fire ADDONS_UNLOADING after PLAYER_LOGOUT.
+    // Unloading redirects it to fire ADDONS_UNLOADING before PLAYER_LOGOUT.
     CALL_UI_SHUTDOWN_PLAYER_LOGOUT = 0x00490C2A,
     // The account's characters on the connected realm, as the last
     // SMSG_CHAR_ENUM listed them: count at ClientConnection+0x1AE4, records

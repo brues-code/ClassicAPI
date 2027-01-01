@@ -1608,7 +1608,7 @@
           }
         ],
         "Documentation": [
-          "Fires when the interface unloads, after PLAYER_LOGOUT and before the SavedVariables are written."
+          "Fires when the interface unloads, right before PLAYER_LOGOUT. The SavedVariables are written after both events."
         ]
       }
     ],

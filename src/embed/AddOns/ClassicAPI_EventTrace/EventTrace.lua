@@ -6,9 +6,9 @@
 --   - No ImGui debug tools: no SET_DEBUG_TOOL_VISIBLE, and
 --     IMGUI_RENDER_ENABLED is an event like any other.
 --   - No secret values, so no Show Secret Values option.
---   - This client has no ADDONS_UNLOADING. The variables are saved on
---     PLAYER_LOGOUT, which runs before the client writes SavedVariables, on
---     logout and on reload alike.
+--   - The variables are saved on PLAYER_LOGOUT, not on ADDONS_UNLOADING. Both
+--     run before the client writes SavedVariables, on logout and on reload
+--     alike.
 --   - Retail registers every event once, in OnLoad. ClassicAPI builds the
 --     arguments of its own events only while a frame listens for them, and
 --     RegisterAllEvents makes this frame listen for all of them, so the panel

@@ -239,10 +239,11 @@ later.
 
 ## `ADDONS_UNLOADING` event
 
-Fires when the interface unloads, after `PLAYER_LOGOUT` and before the
-SavedVariables are written. Thus a handler can still change its
-SavedVariables. The payload is `closingClient`: `true` when the client
-quits, `false` for a reload or a logout to the character screen.
+Fires when the interface unloads, right before `PLAYER_LOGOUT`. The
+client writes the SavedVariables after both events. Thus a handler can
+still change its SavedVariables. The payload is `closingClient`: `true`
+when the client quits, `false` for a reload or a logout to the character
+screen.
 
 ```lua
 local f = CreateFrame("Frame")
