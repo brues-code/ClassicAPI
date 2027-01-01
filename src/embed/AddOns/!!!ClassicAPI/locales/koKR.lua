@@ -159,6 +159,8 @@ SETTINGS_BIND_KEY_TO_COMMAND_OR_CANCEL = "\"%s\" 단축키 지정 또는 %s 눌�
 CLASSICAPI_CURSOR = "커서";
 CLASSICAPI_EXPANDED_CURSORS = "확장 커서 표시";
 CLASSICAPI_EXPANDED_CURSORS_TOOLTIP = "NPC나 물체를 가리키면 커서가 할 수 있는 행동을 보여줍니다. 예를 들어 수리는 모루, 퀘스트는 ! 또는 ?, 낚시찌는 낚싯바늘로 표시됩니다.";
+CLASSICAPI_UNATTACKABLE_PLAYERS_FRIENDLY = "PvP 비활성 적 플레이어를 아군으로 표시";
+CLASSICAPI_UNATTACKABLE_PLAYERS_FRIENDLY_TOOLTIP = "공격할 수 없는 상대 진영 플레이어에게 아군 이름표를 표시합니다. 해당 플레이어의 소환수, 토템 및 기타 생물에게도 아군 이름표를 표시하고, 이름을 플레이어 이름과 같은 색상으로 표시합니다.";
 
 ALL_SETTINGS = "모든 설정";
 ALT_KEY = "ALT 키";

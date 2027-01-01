@@ -156,6 +156,7 @@ a cvar from the chat box, type `/console <name> <value>`.
 | `nameplateShowFriendlyPlayers` | `1` |  | Whether nameplates are shown for friendly players. | [NamePlate](NamePlate.md#nameplates-by-kind-of-unit) |
 | `nameplateShowFriendlyPlayerTotems` | `0` |  | Whether friendly player totem nameplates are shown. | [NamePlate](NamePlate.md#nameplates-by-kind-of-unit) |
 | `nameplateStackingTypes` | `\002` |  | Determines which types of nameplates stack to prevent overlapping each other. | [NamePlate](NamePlate.md#nameplatestackingtypes) |
+| `nameplateUnattackablePlayersFriendly` | `0` |  | Show players of the other faction that you cannot attack, and their units, as friendly. | [NamePlate](NamePlate.md#nameplateunattackableplayersfriendly) |
 | `nameplateUseClassColorForFriendlyPlayerUnitNames` | `0` |  | Used to display the class color in friendly player unit nameplate names. | [NamePlate](NamePlate.md#nameplateuseclasscolorforfriendlyplayerunitnames) |
 | `scriptProfile` | `0` |  | Whether or not script profiling is enabled | [Profiling](Profiling.md#scriptprofile) |
 | `ShakeStrengthUI` | `1.000000` |  | Motion sickness control for how much effects can shake in 2D UI | [Animation](Animation.md#shakestrengthui) |

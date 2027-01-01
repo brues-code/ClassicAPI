@@ -29,6 +29,11 @@
 // (4.3.4's PlayerNameTriggerColorUpdateAll); without it a name keeps the
 // colour it fetched until something else dirties it.
 //
+// nameplateUnattackablePlayersFriendly: a unit whose owner is shown as a
+// friend (Unit::ShownFriendly) takes the owner's colour instead of its
+// reaction's, at the exit that loads the reaction colour. The player itself
+// already has the blue of an unflagged player here.
+//
 // Lua: `Type` is that ladder rung for rung, with the same engine predicates,
 // so the colour Lua reads is the one the circle draws. The non-extended
 // variant drops the party, friend and dead rungs and gives a plain player
@@ -46,6 +51,7 @@
 #include "unit/Identity.h"
 #include "unit/Relation.h"
 #include "unit/SelectionColor.h"
+#include "unit/ShownFriendly.h"
 
 #include <cstdint>
 
@@ -142,6 +148,9 @@ Type ForGuid(uint64_t guid, bool extended) {
     if ((flags & Offsets::UNIT_FLAG_PLAYER_CONTROLLED) == 0) {
         if (extended && Game::Read<int32_t>(fields, Offsets::OFF_UNIT_FIELD_HEALTH) < 1)
             return Dead;
+        if (const void *owner = ::Unit::ShownFriendly::Subject(viewer, unit);
+            owner != nullptr && owner != unit)
+            return ForGuid(::Object::Guid(owner), extended);
         const int reaction = ::Unit::Relation::Reaction(unit, viewer);
         return kReactionTypes[reaction & 7];
     }
@@ -195,6 +204,30 @@ __declspec(naked) void UnflaggedExitThunk() {
         call UnflaggedExitColor
         mov ecx, eax
         pop eax
+        ret
+    }
+}
+
+// --- the engine's ladder: a unit shown with its owner's colour --------------
+
+uint32_t __fastcall ReactionExitColor(const void *unit, int reaction) {
+    const void *viewer = Unit::Identity::PlayerObject();
+    const void *owner =
+        viewer != nullptr ? ::Unit::ShownFriendly::Subject(viewer, unit) : nullptr;
+    if (owner != nullptr && owner != unit)
+        return kColors[ForGuid(::Object::Guid(owner), true)];
+    return Game::Read<uint32_t>(Offsets::VAR_SELECTION_REACTION_COLORS +
+                                reaction * sizeof(uint32_t));
+}
+
+// Stands in for `mov ecx,[eax*4+VAR_SELECTION_REACTION_COLORS]`; EAX and EDX
+// are free after.
+__declspec(naked) void ReactionExitThunk() {
+    __asm {
+        mov ecx, edi
+        mov edx, eax
+        call ReactionExitColor
+        mov ecx, eax
         ret
     }
 }
@@ -270,6 +303,9 @@ void Register() {
     Common::ReplaceWithCall(Offsets::SITE_SELECTION_COLOR_UNFLAGGED_EXIT, kUnflaggedLoad,
                             sizeof kUnflaggedLoad,
                             reinterpret_cast<const void *>(&UnflaggedExitThunk));
+    static const uint8_t kReactionLoad[7] = {0x8B, 0x0C, 0x85, 0xA4, 0xD8, 0xC4, 0x00};
+    Common::ReplaceWithCall(Offsets::SITE_SELECTION_COLOR_REACTION_EXIT, kReactionLoad,
+                            sizeof kReactionLoad, reinterpret_cast<const void *>(&ReactionExitThunk));
 
     Game::Lua::RegisterGlobalFunction("UnitSelectionColor", &Script_UnitSelectionColor,
                                       &kUnitSelectionColor);

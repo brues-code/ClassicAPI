@@ -54,6 +54,7 @@
 #include "target/SoftUnit.h"
 #include "unit/Flags.h"
 #include "unit/Identity.h"
+#include "unit/ShownFriendly.h"
 
 #include <cstdint>
 #include <cstring>
@@ -65,6 +66,7 @@ namespace {
 
 using CVar::Factory::GetInt;
 using CVar::Factory::Handle;
+using Unit::ShownFriendly::OwningPlayer;
 
 constexpr int kCreatureTypeTotem = 11;
 
@@ -89,15 +91,6 @@ int CreatureType(const void *unit) {
 
 bool HasGuid(const uint8_t *fields, uintptr_t offset) {
     return Game::Read<uint64_t>(fields, offset) != 0;
-}
-
-// The player that owns `unit` (its charmer, else its creator), or null; null
-// for a player.
-const void *OwningPlayer(const void *unit) {
-    using ControllingPlayer_t = void *(__fastcall *)(const void *unit);
-    const void *owner =
-        reinterpret_cast<ControllingPlayer_t>(Offsets::FUN_UNIT_CONTROLLING_PLAYER)(unit);
-    return owner == unit ? nullptr : owner;
 }
 
 Kind KindOf(const void *unit) {

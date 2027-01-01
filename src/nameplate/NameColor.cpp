@@ -31,8 +31,8 @@
 // redirected, and a white they ask for becomes the class colour when retail's
 // test passes. The test runs at each of those points, so a unit that turns
 // hostile (a duel) goes back to white at the next one. Retail also re-tests
-// on UNIT_FACTION; 1.12 recolours a bound plate at none of its own points
-// (the bar keeps its bind-time colour too), so neither does this.
+// on UNIT_FACTION; 1.12 recolours only the bar there (RefreshNameDesc,
+// 0x00607080), never the name, so neither does this.
 //
 // The bind runs in the world tick, inside the strata walk, where no Lua may
 // run; the colours come from Classes::ColorCache, which follows writes to
@@ -60,8 +60,6 @@ namespace {
 
 constexpr uint32_t kWhite = 0xFFFFFFFF;  // the plate's resting name colour
 constexpr uint32_t kYellow = 0xFFFFFF00; // its hovered name colour (OnEnter, OnUpdate)
-// Script_UnitIsFriend (0x005169D7): reaction 4 or above is friendly.
-constexpr int kReactionFriendly = 4;
 
 CVar::Factory::Handle g_cvar = nullptr;
 
@@ -74,7 +72,7 @@ uint32_t RestingColor(const uint8_t *plate, bool on) {
         Offsets::TYPEMASK_UNIT, Game::Read<uint64_t>(plate, Offsets::OFF_NAMEPLATE_GUID)));
     const uint8_t *player = Unit::Identity::PlayerObject();
     if (unit == nullptr || player == nullptr || !Unit::Flags::IsPlayerObject(unit) ||
-        Unit::Relation::Reaction(player, unit) < kReactionFriendly)
+        Unit::Relation::Reaction(player, unit) < Offsets::UNIT_REACTION_FRIENDLY)
         return kWhite;
     uint32_t color = kWhite;
     return Classes::ColorCache::Get(Unit::Identity::Class(Object::Fields(unit)), color) ? color

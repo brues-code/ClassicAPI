@@ -105,6 +105,32 @@ switch. A friendly totem of an NPC never gets a plate.
 /dump SetCVar("nameplateShowEnemyTotems", "0")
 ```
 
+## `nameplateUnattackablePlayersFriendly`
+
+When this cvar is `1`, a player of the other faction that you cannot attack
+looks like a friendly unit. Usually, this is a player without a PvP flag.
+At the default `0`, such a player has an enemy nameplate.
+
+- The player gets a friendly nameplate. This nameplate follows the friendly
+  nameplate switch and the cvars for friendly players.
+- The pets, guardians, totems and other creatures of the player get friendly
+  nameplates too. Their names and selection circles have the color of the
+  player's name.
+- When you can attack the player, the player and the creatures look like
+  enemies again at once.
+
+The game must know the owner of a creature. If the owner is not in view, the
+creature looks like an enemy. Some spells summon a creature without an owner.
+The cvar does not change these creatures.
+
+`UnitSelectionColor` and `UnitSelectionType` return the color that the game
+shows. The cvar does not change targeting, attacks, `UnitIsFriend` or
+`UnitCanAttack`.
+
+```lua
+/dump SetCVar("nameplateUnattackablePlayersFriendly", "1")
+```
+
 ## `nameplateUseClassColorForFriendlyPlayerUnitNames`
 
 When this cvar is `1`, the nameplate of a friendly player shows the name

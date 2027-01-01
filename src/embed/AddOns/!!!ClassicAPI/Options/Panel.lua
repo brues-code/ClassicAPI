@@ -630,6 +630,7 @@ local function RegisterInterface()
 		AddCVarCheckbox(category, "nameplateUseClassColorForFriendlyPlayerUnitNames", UNIT_NAMEPLATES_FRIENDLY_PLAYER_NAME_USE_CLASS_COLOR, OPTION_TOOLTIP_UNIT_NAMEPLATES_FRIENDLY_PLAYER_NAME_USE_CLASS_COLOR):SetParentInitializer(friendlyPlayersInitializer, function() return friendlyPlayers:GetValue(); end);
 
 		AddCVarCheckbox(category, "nameplateShowFriendlyNpcs", UNIT_NAMEPLATES_SHOW_FRIENDLY_NPCS, UNIT_NAMEPLATES_SHOW_FRIENDLY_NPCS_TOOLTIP);
+		AddCVarCheckbox(category, "nameplateUnattackablePlayersFriendly", CLASSICAPI_UNATTACKABLE_PLAYERS_FRIENDLY, CLASSICAPI_UNATTACKABLE_PLAYERS_FRIENDLY_TOOLTIP);
 	end
 	-- The 3.80 client's stacking dropdown (Nameplates.lua): a checkbox for each
 	-- Enum.NamePlateStackType, "None" while none is ticked. Retail has no row for

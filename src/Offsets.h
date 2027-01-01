@@ -2763,8 +2763,10 @@ enum Offsets {
     // and with sendPacket set sends CMSG_SET_SELECTION and fires event 0xC3.
     FUN_CLEAR_TARGET = 0x00493910,
     // CGUnit_C::UnitReaction — `int __thiscall(unit, other)` → reaction
-    // 0..7; Script_UnitIsFriend (0x00516930) reads above 3 as friendly.
+    // 0..7; Script_UnitIsFriend (0x00516930) reads above 3 as friendly, and
+    // so does the nameplate's bar colour (`cmp eax,4` at 0x007CBB02).
     FUN_UNIT_REACTION = 0x006061E0,
+    UNIT_REACTION_FRIENDLY = 4,
     // CGUnit_C::GetSelectionHighlightColor — vtable slot 11, `int __thiscall
     // (unit, uint32_t *argb)`, EDI = unit throughout. Colours the name above
     // the head (PLAYERNAMEDESC refetch) and the selection circle. Its
@@ -2778,6 +2780,13 @@ enum Offsets {
     SITE_SELECTION_COLOR_UNFLAGGED_EXIT = 0x00605CE7,
     VAR_SELECTION_COLOR_PVP = 0x00C4D8B4,
     VAR_SELECTION_COLOR_UNFLAGGED = 0x00C4DA4C,
+    // The exit of a living unit without UNIT_FLAG_PLAYER_CONTROLLED: after
+    // UnitReaction(unit, player) at 0x00605D23, `mov ecx,[eax*4+0xC4D8A4]`
+    // (8B 0C 85 A4 D8 C4 00, 7 bytes) loads the reaction's colour, s_reactionColors[8]
+    // ARGB. EDI = unit; EDX is free after, and EAX too: the `lea eax` at
+    // 0x00605D34 is overwritten by the return value. Verified by disassembly.
+    SITE_SELECTION_COLOR_REACTION_EXIT = 0x00605D28,
+    VAR_SELECTION_REACTION_COLORS = 0x00C4D8A4,
     // Sets the refetch-colour bit (+0x18 bit 1) on every name record, so each
     // name re-asks FUN_UNIT_SELECTION_COLOR on its next draw. `void __cdecl()`;
     // 4.3.4's PlayerNameTriggerColorUpdateAll.
@@ -3551,6 +3560,17 @@ enum Offsets {
     // UNIT_FIELD_SUMMONEDBY and UNIT_FIELD_FLAGS bit 9 (0x0060F70B..2D).
     FUN_NAMEPLATE_GATE = 0x0060F600,
     CALL_NAMEPLATE_GATE_CREATURE_TYPE = 0x0060F752,
+    // The gate's side test (ECX = the active player, the unit on the stack;
+    // only AL is read after): CanCooperate for a player, whose CanAttack at
+    // 0x0060F6D4 must then say no, and CanAttack for any other unit.
+    CALL_NAMEPLATE_GATE_CAN_COOPERATE = 0x0060F6C8,
+    CALL_NAMEPLATE_GATE_CAN_ATTACK = 0x0060F6E8,
+    // CGNamePlateFrame::SetBarColor (0x007CBAA0, from the bind and from
+    // RefreshNameDesc 0x00607080) asks UnitReaction(unit, player) twice: 1 or
+    // less is the hostile colour; then a player has the player colour; then
+    // UNIT_REACTION_FRIENDLY or more is the friendly colour, else neutral.
+    CALL_NAMEPLATE_BAR_REACTION_HOSTILE = 0x007CBACF,
+    CALL_NAMEPLATE_BAR_REACTION_FRIENDLY = 0x007CBAFD,
     // The plate switches (u8): bit 0x1 enemy plates on, 0x8 friendly plates
     // on (SetShowEnemyNamePlates 0x006054F0 / SetShowFriendNamePlates
     // 0x00605510), 0x2 resort, 0x4 refresh. Bits 0x1 / 0x8 are read only by
@@ -3831,7 +3851,9 @@ enum Offsets {
     // taken only when UNIT_FLAG_PVP changed (`test ah, 0x10` at 0x005FF724).
     SITE_UNIT_PVP_FLAG_CHANGED = 0x005FF72B,
     // CGUnit_C::RefreshReaction — `void __thiscall(CGUnit_C *)`, plain RET:
-    // redraws names and signals UNIT_FACTION. Disassembled 0x00606E20.
+    // redraws the name and the plate's bar colour and signals UNIT_FACTION,
+    // for the unit, its charm and its summon, or for every unit when it is
+    // the active player's. Disassembled 0x00606E20.
     FUN_UNIT_REFRESH_REACTION = 0x00606E20,
     // IsActivePlayerUnit — `uint32_t __thiscall(CGUnit_C *)`: 1 when the
     // unit's GUID is the active player's (benilla-re, verified).

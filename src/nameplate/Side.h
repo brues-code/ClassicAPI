@@ -18,6 +18,7 @@
 #include "object/Resolve.h"
 #include "unit/Flags.h"
 #include "unit/Identity.h"
+#include "unit/ShownFriendly.h"
 
 #include <cstdint>
 
@@ -26,9 +27,13 @@ namespace NamePlate::Side {
 // Whether `unit` takes a friendly plate for `player` (the active player): the
 // plate gate's own test (0x0060F6B7..0x0060F6F1). A player is friendly when
 // the two can cooperate and the player cannot attack it; any other unit when
-// the player cannot attack it. The gate then asks ShowFriendNameplates' bit
-// of a friendly unit and ShowNameplates' of any other.
+// the player cannot attack it. nameplateUnattackablePlayersFriendly adds the
+// units of Unit::ShownFriendly, here and in the gate (Side.cpp). The gate then
+// asks ShowFriendNameplates' bit of a friendly unit and ShowNameplates' of any
+// other.
 inline bool IsFriendly(const void *player, const void *unit) {
+    if (Unit::ShownFriendly::Subject(player, unit) != nullptr)
+        return true;
     using Test_t = bool(__thiscall *)(const void *self, const void *other);
     const auto canAttack = reinterpret_cast<Test_t>(Offsets::FUN_UNIT_CAN_ATTACK);
     if (Unit::Flags::IsPlayerObject(static_cast<const uint8_t *>(unit)))

@@ -785,6 +785,12 @@
   },
   {
     "Character": false,
+    "Name": "nameplateUnattackablePlayersFriendly",
+    "Help": "Show players of the other faction that you cannot attack, and their units, as friendly.",
+    "Default": "0"
+  },
+  {
+    "Character": false,
     "Name": "nameplateUseClassColorForFriendlyPlayerUnitNames",
     "Help": "Used to display the class color in friendly player unit nameplate names.",
     "Default": "0"

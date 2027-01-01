@@ -132,6 +132,7 @@
   "nameplateShowFriendlyPlayers": ["NamePlate", "NamePlate.md#nameplates-by-kind-of-unit"],
   "nameplateShowFriendlyPlayerTotems": ["NamePlate", "NamePlate.md#nameplates-by-kind-of-unit"],
   "nameplateStackingTypes": ["NamePlate", "NamePlate.md#nameplatestackingtypes"],
+  "nameplateUnattackablePlayersFriendly": ["NamePlate", "NamePlate.md#nameplateunattackableplayersfriendly"],
   "nameplateUseClassColorForFriendlyPlayerUnitNames": ["NamePlate", "NamePlate.md#nameplateuseclasscolorforfriendlyplayerunitnames"],
   "scriptProfile": ["Profiling", "Profiling.md#scriptprofile"],
   "ShakeStrengthUI": ["Animation", "Animation.md#shakestrengthui"],

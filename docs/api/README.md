@@ -1215,6 +1215,7 @@ build instructions.
   - [`nameplateSelectedAlpha`](NamePlate.md#nameplateselectedalpha)
   - [`nameplateOccludedAlphaMult`](NamePlate.md#nameplateoccludedalphamult)
   - [Nameplates by kind of unit](NamePlate.md#nameplates-by-kind-of-unit)
+  - [`nameplateUnattackablePlayersFriendly`](NamePlate.md#nameplateunattackableplayersfriendly)
   - [`nameplateUseClassColorForFriendlyPlayerUnitNames`](NamePlate.md#nameplateuseclasscolorforfriendlyplayerunitnames)
   - [`nameplateMaxDistance`](NamePlate.md#nameplatemaxdistance)
   - [`nameplateStackingTypes`](NamePlate.md#nameplatestackingtypes)
