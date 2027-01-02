@@ -98,6 +98,47 @@ local itemID = results[1].items[1].itemID
 C_Loot.LootUnitItem(guid, itemID)
 ```
 
+## `C_Loot.LootSlot(slot)`
+
+Loots a slot of the open loot window. The result is the same as a click
+on its loot button. `slot` counts as `GetLootSlotInfo` counts: when the
+window has coin, the coin is slot 1.
+
+In 1.12, the Lua `LootSlot` does not do this. It only accepts the
+bind-on-pickup popup (`LOOT_BIND_CONFIRM`), and for all other slots,
+the coin included, it does nothing. So without this function, only the
+mouse can take the coin or start a normal pickup.
+
+The engine applies the same rules as for a click:
+
+- Coin: the money is taken, `LOOT_SLOT_CLEARED` fires, and the window
+  closes when it is empty.
+- A bind-on-pickup item of quality Uncommon or higher fires
+  `LOOT_BIND_CONFIRM`, and the stock popup asks first. Its **Okay**
+  calls the Lua `LootSlot`.
+- A master-loot slot fires `OPEN_MASTER_LOOT_LIST`. The stock
+  `LootFrame` opens its menu at `LootFrame.selectedLootButton` and gives
+  `LootFrame.selectedSlot`. A loot button click sets these fields in its
+  `OnClick` script, but this function does not. Set them first.
+- A locked slot (a roll in progress) shows the error of a click.
+- Other items are picked up.
+
+The loot button does nothing while Shift, Ctrl or Alt is down. This
+function does not test them.
+
+No return value. Does nothing when no loot window is open, the slot is
+empty or out of range, or the coin was taken. Errors only when `slot` is
+not a number.
+
+```lua
+-- Take the coin, as a click on the coin button does.
+for slot = 1, GetNumLootItems() do
+    if LootSlotIsCoin(slot) then
+        C_Loot.LootSlot(slot)
+    end
+end
+```
+
 ## `C_Loot.ScanNearbyLoot()`
 
 Initiates a pre-scan: opens each lootable corpse in range one at a

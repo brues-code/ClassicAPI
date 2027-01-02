@@ -875,6 +875,7 @@ build instructions.
   - [`C_Loot.GetNearbyLootableUnits()`](Loot.md#c_lootgetnearbylootableunits)
   - [`C_Loot.LootUnit(guid)`](Loot.md#c_lootlootunitguid)
   - [`C_Loot.LootUnitItem(guid, itemID)`](Loot.md#c_lootlootunititemguid-itemid)
+  - [`C_Loot.LootSlot(slot)`](Loot.md#c_lootlootslotslot)
   - [`C_Loot.ScanNearbyLoot()`](Loot.md#c_lootscannearbyloot)
   - [`C_Loot.LootAllCorpses([max])`](Loot.md#c_lootlootallcorpsesmax)
   - [`C_Loot.IsScanInProgress()`](Loot.md#c_lootisscaninprogress)

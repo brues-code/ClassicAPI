@@ -14838,12 +14838,30 @@ enum Offsets {
     // when the cache is cold, just a NULL return.
     FUN_LOOT_SLOT_LINK_BUILDER = 0x004C2670,
 
+    // Loots one slot of the open loot window - `__fastcall(uint slot,
+    // int confirm)`, plain `ret`. `slot` is 0-based in the Lua order: with
+    // coin (`VAR_LOOT_LOOTABLE != 0`, also `-1` once taken) slot 0 is the
+    // coin and the rows start at 1; without coin the rows start at 0.
+    //   - `confirm == 0` is the LootButton click (`FUN_004C1820`, when no
+    //     Shift / Ctrl / Alt is down). Coin: `FUN_CMSG_LOOT_MONEY`, the coin
+    //     sound, `VAR_LOOT_LOOTABLE = -1`, LOOT_SLOT_CLEARED, and the window
+    //     closes when nothing is left. Row: a locked slot (state 1 at
+    //     `0x00C4D4FC`) shows an error, master loot (state 2) fires
+    //     OPEN_MASTER_LOOT_LIST, a BoP item of quality 2+ fires
+    //     LOOT_BIND_CONFIRM and keeps the row at `0x00847CEC`; otherwise the
+    //     pickup sound and `FUN_CMSG_LOOT_ITEM`.
+    //   - `confirm != 0` is what the Lua `LootSlot` (`0x004C2E70`, always
+    //     `confirm = 1`) does: it sends only the row kept at `0x00847CEC`.
+    //     So the stock Lua `LootSlot` is the accept of the LOOT_BIND popup
+    //     and does nothing for any other slot, the coin included.
+    // Resolves the active player itself and does nothing without one, with
+    // no window (empty rows), or for a slot out of range.
+    FUN_LOOT_SLOT = 0x004C2790,
+
     // `__stdcall(uint8_t slotByte)` — sends `CMSG_LOOT_ITEM` (opcode
     // `0x108`) carrying the wire-protocol slot byte for the currently-
     // open loot window. Built directly from the engine's packet
-    // primitives — bypasses the `Script_LootSlot` Lua wrapper at
-    // `FUN_004C2790`, which routes through a `param_2 != 0`
-    // BoP-confirm-after-dialog branch that's of no use to us. The
+    // primitives — bypasses `FUN_LOOT_SLOT` and its BoP confirm. The
     // server cheerfully takes whatever slot you send for the current
     // loot session; no client-side BoP confirmation gate.
     //
@@ -14855,9 +14873,9 @@ enum Offsets {
 
     // `__fastcall(player)` — sends `CMSG_LOOT_MONEY` (the coin/money
     // request) for the player's currently-open loot window. Vanilla has
-    // no `LootMoney` Lua global; coin is virtual loot slot 0 and the Lua
-    // `LootSlot` handler `FUN_004C2790` routes the coin slot here (its
-    // `param_1 == 0 && VAR_LOOT_LOOTABLE != 0` branch calls this with the
+    // no `LootMoney` Lua global; coin is virtual loot slot 0 and
+    // `FUN_LOOT_SLOT` routes the coin slot here (its `confirm == 0`,
+    // `slot == 0 && VAR_LOOT_LOOTABLE != 0` branch calls this with the
     // resolved local player). Guards internally on the player's active
     // loot GUID at `[player + 0x1D28]` — which `FUN_CMSG_LOOT_UNIT` writes
     // when it sends the loot request — so it silently no-ops if no window

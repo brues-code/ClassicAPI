@@ -31,7 +31,7 @@ struct Slot {
 bool ReadSlot(int slot, Slot *out);
 
 // Sends CMSG_LOOT_ITEM for `wireIndex` (FUN_CMSG_LOOT_ITEM, `__stdcall`, `ret
-// 4`). It skips the BoP / unique confirm that the Lua `LootSlot` raises; the
+// 4`). It skips the BoP / unique confirm that a loot button click raises; the
 // server still checks loot rights.
 void SendLootItem(uint8_t wireIndex);
 
