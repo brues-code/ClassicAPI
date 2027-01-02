@@ -31,14 +31,19 @@ AutoObserve *g_observers = nullptr;
 using FireNoArgs_t = void(__fastcall *)(int eventID, int edx);
 FireNoArgs_t g_orig = nullptr;
 
-void __fastcall Hook(int eventID, int /*edx*/) {
+void Observe(int eventID, AutoObserve::When when) {
     for (AutoObserve *o = g_observers; o != nullptr; o = o->next)
-        if (o->eventID == eventID)
+        if (o->eventID == eventID && o->when == when)
             o->fn();
+}
+
+void __fastcall Hook(int eventID, int /*edx*/) {
+    Observe(eventID, AutoObserve::BEFORE);
     for (AutoSubscribe *s = AutoSubscribe::head; s != nullptr; s = s->next)
         if (s->fn(eventID))
             return; // a subscriber handled it — suppress the original fire
     g_orig(eventID, 0);
+    Observe(eventID, AutoObserve::AFTER);
 }
 
 const Game::HookAutoRegister _hook{
@@ -47,7 +52,7 @@ const Game::HookAutoRegister _hook{
 
 } // namespace
 
-AutoObserve::AutoObserve(int id, void (*f)()) : eventID(id), fn(f), next(g_observers) {
+AutoObserve::AutoObserve(int id, void (*f)(), When w) : eventID(id), fn(f), when(w), next(g_observers) {
     g_observers = this;
 }
 

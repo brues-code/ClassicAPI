@@ -45,11 +45,15 @@ using AutoSubscribe = AutoList<struct AutoSubscribeTag, Interceptor>;
 // Runs `fn` each time the engine signals `eventID` through this dispatcher,
 // without the power to suppress it — for a module that only needs to know the
 // event happened (SPELLS_CHANGED, PLAYER_LEAVING_WORLD, …). Observers run
-// before the interceptors, so a suppressed event is still observed.
+// before the interceptors, so a suppressed event is still observed. An AFTER
+// observer runs once the event's own handlers have, and not for a suppressed
+// event.
 struct AutoObserve {
-    AutoObserve(int eventID, void (*fn)());
+    enum When { BEFORE, AFTER };
+    AutoObserve(int eventID, void (*fn)(), When when = BEFORE);
     int eventID;
     void (*fn)();
+    When when;
     AutoObserve *next;
 };
 

@@ -18,7 +18,9 @@
 // (0x005FF527) signals PLAYER_REGEN_DISABLED when the player's
 // UNIT_FLAG_IN_COMBAT bit (the bit UnitAffectingCombat reads) sets, and
 // PLAYER_REGEN_ENABLED when it clears. The event rides on those two signals,
-// with a real boolean, as retail's payload is.
+// with a real boolean, as retail's payload is, and in 3.80.2's order
+// (0x14169CB10): true after PLAYER_REGEN_DISABLED, false before
+// PLAYER_REGEN_ENABLED.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -50,8 +52,8 @@ void Fire(bool inCombat) {
 void OnRegenDisabled() { Fire(true); }
 void OnRegenEnabled() { Fire(false); }
 
-const Event::SignalHook::AutoObserve _disabled{Offsets::EVENT_PLAYER_REGEN_DISABLED,
-                                               &OnRegenDisabled};
+const Event::SignalHook::AutoObserve _disabled{Offsets::EVENT_PLAYER_REGEN_DISABLED, &OnRegenDisabled,
+                                               Event::SignalHook::AutoObserve::AFTER};
 const Event::SignalHook::AutoObserve _enabled{Offsets::EVENT_PLAYER_REGEN_ENABLED,
                                               &OnRegenEnabled};
 

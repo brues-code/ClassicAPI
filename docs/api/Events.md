@@ -1232,8 +1232,9 @@ boolean: `true` when the player enters combat, `false` when the player
 leaves it. The value is the same as `UnitAffectingCombat("player")` at that
 time.
 
-It fires at the same time as `PLAYER_REGEN_DISABLED` (enter) and
-`PLAYER_REGEN_ENABLED` (leave), immediately before them.
+When the player enters combat, the event fires immediately after
+`PLAYER_REGEN_DISABLED`. When the player leaves combat, it fires immediately
+before `PLAYER_REGEN_ENABLED`.
 
 ```lua
 local f = CreateFrame("Frame")
