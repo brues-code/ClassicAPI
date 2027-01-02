@@ -24895,14 +24895,14 @@
         "Type": "Function",
         "Name": "DoesItemMatchTargetEnchantingSpell",
         "Documentation": [
-          "Returns whether the enchant, oil or stone waiting for an item can be put on this item."
+          "Returns whether this item is the type that the enchant, oil or stone waiting for an item needs."
         ],
         "Returns": [
           {
             "Nilable": false,
             "Name": "matchesTargetEnchantingSpell",
             "Documentation": [
-              "False when no enchant waits for an item, or the location names no item."
+              "False when no spell waits for a target, or the one that waits needs no item type."
             ],
             "Type": "bool"
           }
@@ -24912,7 +24912,7 @@
             "Nilable": false,
             "Name": "itemLoc",
             "Documentation": [
-              "An item location or an item GUID."
+              "An item location or an item GUID. It is an error when it holds no item."
             ],
             "Type": "ItemLocation"
           }

@@ -51,11 +51,16 @@ Some permanent enchants, for example armor kits, also need a minimum item
 level. The function returns `false` when the level of the item is less than
 this minimum. If you click such an item, the server refuses the enchant.
 
-The function returns `false` when no enchant waits for an item (see
-[`C_Spell.TargetSpellIsEnchanting`](Spell.md#c_spelltargetspellisenchanting--c_spellgettargetspellid)).
-It also returns `false` when no item is at the location. An argument that is
-not a location raises the error
-`Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)`.
+The function returns `false` when no spell waits for a target. It also returns
+`false` when the spell that waits does not need a type of item. The function
+compares the item with any spell that waits, not only with an enchant. To
+find if the spell is an enchant, use
+[`C_Spell.TargetSpellIsEnchanting`](Spell.md#c_spelltargetspellisenchanting--c_spellgettargetspellid).
+
+If no item is at the location, or the argument is not a location, the function
+raises an error. The error contains
+`Usage: local matchesTargetEnchantingSpell = C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)`.
+If a slot can be empty, call `C_Item.DoesItemExist` first.
 
 A `true` result does not promise that the enchant goes on the item. The
 server makes its own checks, and it can refuse the enchant.

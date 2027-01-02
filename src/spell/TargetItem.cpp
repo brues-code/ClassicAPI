@@ -42,8 +42,10 @@
 // the contract is `_forever_`'s and the match is 1.12's own: the enchant leg
 // of the item click validator `FUN_SPELL_TARGET_ITEM` (0x495D60), which this
 // file cannot call because it binds or reports as it checks. The item-level
-// test after it is `_forever_`'s; 1.12 leaves that one to the server. See
-// docs/notes/item-context-3802.md.
+// test after it is `_forever_`'s; 1.12 leaves that one to the server. As in
+// `_forever_` (0x141170800), a location that holds no item is an argument
+// error, raised before the waiting spell is looked at, and the match does not
+// ask that the spell enchant. See docs/notes/item-context-3802.md.
 
 #include "Game.h"
 #include "Offsets.h"
@@ -98,12 +100,21 @@ const uint8_t *EnchantingRecord() {
 // checks do not depend on which effect triggered them, so one pass covers a
 // spell with two enchant effects.
 //
+// A spell with no item requirement matches nothing: 1.60.1's match answers
+// false for a spell without a row in its equipped-items table, and 1.12 keeps
+// that row in the spell record, EquippedItemClass -1 when there is none. The
+// shaman weapon spells have -1 too, but never wait for a click: with Attributes
+// 0x200 the arm (0x6E5250) takes the main-hand item or the cast is refused.
+//
 // The last check is not the validator's: 1.12 sends the cast and the server
 // refuses an item below the enchant's level, where 1.60.1's match function
 // (0x141EFDC20, through Spell_C_EnchantItemValidator 0x141EF2FE0) answers
 // false. The level is the spell's BaseLevel, for a permanent enchant only: on
 // a temporary one (poisons, Windfury Weapon) it is the caster's level.
 bool ItemMatches(const uint8_t *spellRec, const uint8_t *item) {
+    const int cls = Game::Read<int>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_CLASS);
+    if (cls < 0)
+        return false;
     const uint8_t *itemRec = Item::PeekRecord(static_cast<uint32_t>(Item::ID::FromCGItem(item)));
     auto field = [itemRec](int off) {
         return itemRec != nullptr ? Game::Read<uint32_t>(itemRec, off) : 0u;
@@ -113,9 +124,7 @@ bool ItemMatches(const uint8_t *spellRec, const uint8_t *item) {
     const uint32_t subMask =
         Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_SUBCLASS_MASK);
     if (subMask != 0) {
-        const uint32_t cls =
-            Game::Read<uint32_t>(spellRec, Offsets::OFF_SPELL_RECORD_EQUIPPED_ITEM_CLASS);
-        if (field(Offsets::OFF_ITEMSTATS_CLASS) != cls)
+        if (field(Offsets::OFF_ITEMSTATS_CLASS) != static_cast<uint32_t>(cls))
             return false;
         if ((subMask & (1u << (field(Offsets::OFF_ITEMSTATS_SUBCLASS) & 0x1F))) == 0)
             return false;
@@ -167,13 +176,15 @@ int __fastcall Script_GetTargetSpellID(void *L) {
 }
 
 int __fastcall Script_DoesItemMatchTargetEnchantingSpell(void *L) {
-    if (!Item::Location::IsLocationArg(L, 1)) {
-        Game::Lua::Error(L, "Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)");
+    const uint8_t *item = Item::Location::Resolve(L, 1);
+    if (item == nullptr) {
+        Game::Lua::ArgError(L, 1,
+                            "Usage: local matchesTargetEnchantingSpell = "
+                            "C_Item.DoesItemMatchTargetEnchantingSpell(itemLoc)");
         return 0;
     }
-    const uint8_t *spellRec = EnchantingRecord();
-    const uint8_t *item = spellRec != nullptr ? Item::Location::Resolve(L, 1) : nullptr;
-    Game::Lua::PushBool(L, item != nullptr && ItemMatches(spellRec, item));
+    const uint8_t *spellRec = Spell::Lookup::RecordForID(TargetSpellID());
+    Game::Lua::PushBool(L, spellRec != nullptr && ItemMatches(spellRec, item));
     return 1;
 }
 
@@ -249,14 +260,15 @@ const Game::Doc::Function kGetTargetSpellID{
     "Returns the spell that waits for you to choose a target.", {}, kTargetSpellIDRets};
 
 const Game::Doc::Field kMatchArgs[] = {
-    Game::Doc::Req("itemLoc", "ItemLocation", "An item location or an item GUID."),
+    Game::Doc::Req("itemLoc", "ItemLocation",
+                   "An item location or an item GUID. It is an error when it holds no item."),
 };
 const Game::Doc::Field kMatchRets[] = {
     Game::Doc::Req("matchesTargetEnchantingSpell", "bool",
-                   "False when no enchant waits for an item, or the location names no item."),
+                   "False when no spell waits for a target, or the one that waits needs no item type."),
 };
 const Game::Doc::Function kDoesItemMatchTargetEnchantingSpell{
-    "Returns whether the enchant, oil or stone waiting for an item can be put on this item.",
+    "Returns whether this item is the type that the enchant, oil or stone waiting for an item needs.",
     kMatchArgs, kMatchRets};
 
 } // namespace
