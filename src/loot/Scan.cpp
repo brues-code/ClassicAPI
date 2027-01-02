@@ -197,7 +197,7 @@ void ScrapeCurrentLoot(LootEntry *out) {
 //
 // Items go through `Window::SendLootItem` directly — the same silent path
 // `C_Loot.LootUnitItem` uses, which bypasses the BoP/unique confirm dialog
-// the Lua `LootSlot` wrapper would raise (appropriate for a programmatic
+// that a loot button click (`FUN_LOOT_SLOT`) would raise (appropriate for a programmatic
 // loot-all; the server still enforces real permissions). Coin goes through
 // `FUN_CMSG_LOOT_MONEY` with `s_scan.player` — the SAME pointer we passed to
 // `FUN_CMSG_LOOT_UNIT`, whose send wrote this window's target GUID to the
