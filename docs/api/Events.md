@@ -1019,7 +1019,7 @@ end)
 |---|---|---|
 | `spellID` | number | The spell that was learned. |
 | `skillLineIndex` | number | The 1-based spellbook tab that now holds it. Feed it to [`C_SpellBook.GetSpellBookSkillLineInfo`](SpellBook.md#c_spellbookgetspellbookskilllineinfoskilllineindex). |
-| `isGuildPerkSpell` | nil | Always `nil` (false). |
+| `isGuildPerkSpell` | boolean | Always `false`. |
 
 The event fires next to the stock `LEARNED_SPELL_IN_TAB`, under the same
 rule: the game announced the new spell (a trainer, a quest reward, a talent)

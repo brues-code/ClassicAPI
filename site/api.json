@@ -48891,10 +48891,10 @@
             "Type": "luaIndex"
           },
           {
-            "Nilable": true,
+            "Nilable": false,
             "Name": "isGuildPerkSpell",
             "Documentation": [
-              "Always nil."
+              "Always false."
             ],
             "Type": "bool"
           }

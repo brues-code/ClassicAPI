@@ -47,7 +47,7 @@ namespace {
 const Game::Doc::Field kLearnedPayload[] = {
     Game::Doc::Req("spellID", "number"),
     Game::Doc::Req("skillLineIndex", "luaIndex", "The spellbook tab that now holds the spell."),
-    Game::Doc::Opt("isGuildPerkSpell", "bool", nullptr, "Always nil."),
+    Game::Doc::Req("isGuildPerkSpell", "bool", "Always false."),
 };
 const Game::Doc::Event kLearnedDoc{
     "SpellBook",
@@ -82,11 +82,16 @@ void __fastcall LearnSpell_h(uint32_t spellID, int notify,
     const int tab = Spell::Tabs::IndexForSlot(slot);
     if (tab <= 0)
         return;
-    // isGuildPerkSpell is always false: pushed as nil (falsy) through the
-    // dispatcher's `%s` + NULL → lua_pushnil path (see Event::Custom::Fire).
-    Event::Custom::Fire(_evtLearned.Slot(), "%d%d%s",
-                        static_cast<int>(spellID), tab,
-                        static_cast<const char *>(nullptr));
+    const int event = _evtLearned.Slot();
+    void *L = Game::Lua::State();
+    if (!Event::Custom::HasListeners(event) || L == nullptr)
+        return;
+    const int top = Game::Lua::GetTop(L);
+    Game::Lua::PushNumber(L, spellID);
+    Game::Lua::PushNumber(L, tab);
+    Game::Lua::PushBool(L, false); // isGuildPerkSpell, a real bool in 3.80.2 (0x141746B30)
+    Event::Custom::FireValues(event, L, top + 1, 3);
+    Game::Lua::SetTop(L, top);
 }
 
 using UnlearnSpell_t = void(__fastcall *)(uint32_t spellID, int param2);
