@@ -190,13 +190,17 @@ int __fastcall Script_DoesItemMatchTargetEnchantingSpell(void *L) {
 
 // --- Events -----------------------------------------------------------------
 //
-// 1.12 raises nothing when a spell starts or stops waiting for an item: the
-// arm (0x6E5250) fires CURRENT_SPELL_CAST_CHANGED, but the cancel (0x6E4940)
-// and the binder (0x6E5B40) clear the targeting word without an event. So
-// the word is read once a frame, as PollReticle reads it, after the strata
-// walk. UPDATE_SPELL_TARGET_ITEM_CONTEXT fires whenever the spell waiting for
-// an item changes, including to none; ENCHANT_SPELL_SELECTED follows when the
-// new one is an enchant.
+// 1.12 has no event for a spell that starts or stops waiting for an item. The
+// nearest is CURRENT_SPELL_CAST_CHANGED (0x4B3250), which the arm (0x6E5250),
+// the cancel (0x6E4940) and the binders (0x6E5B40 when nothing is left to
+// bind, 0x6E6900 for the trade slot) all fire. But every cast fires it, and
+// the arm does so before it tries a target of its own: a shaman weapon spell
+// has the word set there and has taken the main-hand item when the arm
+// returns. So the word is read once a frame, as PollReticle reads it, after
+// the strata walk, and a spell that never waited is not seen.
+// UPDATE_SPELL_TARGET_ITEM_CONTEXT fires whenever the spell waiting for an
+// item changes, including to none; ENCHANT_SPELL_SELECTED follows when the new
+// one is an enchant.
 
 const Game::Doc::Event kSelectedDoc{"Spell",
     "Fires when you use an enchant, oil or stone and it waits for you to choose the item.", {}};
