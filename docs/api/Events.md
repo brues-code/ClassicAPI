@@ -439,8 +439,12 @@ end)
 
 Behavior notes:
 
-- The events fire before the frame under the cursor gets its
-  `OnMouseDown` or `OnMouseUp`.
+- `GLOBAL_MOUSE_DOWN` fires before the frame under the cursor gets its
+  `OnMouseDown`.
+- `GLOBAL_MOUSE_UP` fires after the frame that took the press gets its
+  `OnMouseUp`.
+- When you drag a frame by its title region, the release does not fire
+  `GLOBAL_MOUSE_UP`.
 - If the game window loses the mouse while you hold a button,
   `GLOBAL_MOUSE_UP` fires for each held button.
 - Clicks during a loading screen or a screen fade do not fire the

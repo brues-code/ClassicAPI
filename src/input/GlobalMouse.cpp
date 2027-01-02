@@ -21,15 +21,18 @@
 // (benilla-re core/input, core/events). The interface is one such handler, at
 // priority 1.0. So:
 //
-//   - The events are two handlers of our own on the same bus, registered once
-//     through EventRegisterEx, the same way Console::Completion registers its
-//     key handler. At GLOBAL_MOUSE_EVENT_PRIORITY they run before the
-//     interface, so they fire even for a click a frame takes, and they always
-//     answer 1 so the dispatch goes on. The loading-screen and screen-fade
-//     vetoes and the console sit above them, so a click those swallow fires
-//     nothing.
-//   - A lost mouse capture makes the engine release every held button through
-//     PostMouseUpEvent, so GLOBAL_MOUSE_UP fires for those too.
+//   - GLOBAL_MOUSE_DOWN is a handler of our own on the same bus, registered
+//     once through EventRegisterEx, the same way Console::Completion registers
+//     its key handler. At GLOBAL_MOUSE_EVENT_PRIORITY it runs before the
+//     interface, so it fires even for a click a frame takes, and it always
+//     answers 1 so the dispatch goes on. The loading-screen and screen-fade
+//     vetoes and the console sit above it, so a click those swallow fires
+//     nothing. 3.80.2's press (0x140563690) fires it first too.
+//   - GLOBAL_MOUSE_UP comes from the interface's own release handler, after
+//     the pressed frames' OnMouseUp, as 3.80.2's (0x140563920) does:
+//     Frame::MouseInput calls FireUp there and has the releases that fire
+//     nothing. A lost mouse capture makes the engine release every held button
+//     through PostMouseUpEvent, so it fires for those too.
 //   - IsMouseButtonDown reads the engine's mask, which every window
 //     activation change clears — no button stays "held" after an alt-tab.
 //
@@ -46,6 +49,8 @@
 // `GetMouseButtonClicked()` is NOT here — it is not a mouse-device query. The
 // engine scopes it to a click DISPATCH, so it lives with that dispatch in
 // [Frame::ClickEvents](../frame/ClickEvents.cpp).
+
+#include "input/GlobalMouse.h"
 
 #include "Game.h"
 #include "Offsets.h"
@@ -84,23 +89,14 @@ uint32_t HeldButtons() {
         static_cast<uintptr_t>(Offsets::VAR_HELD_MOUSE_BUTTONS));
 }
 
-void Fire(const Event::Custom::AutoReserve &reserve, const void *payload) {
-    const uint32_t button = *reinterpret_cast<const uint32_t *>(
-        static_cast<const uint8_t *>(payload) + Offsets::OFF_MOUSE_EVENT_BUTTON);
-    const int slot = reserve.Slot();
-    if (slot >= 0)
-        Event::Custom::Fire(slot, "%s", Frame::ClickEvents::ButtonNameForMask(button));
+void Fire(const Event::Custom::AutoReserve &reserve, uint32_t button) {
+    Event::Custom::Fire(reserve.Slot(), "%s", Frame::ClickEvents::ButtonNameForMask(button));
 }
 
-// Event-bus handlers: `int __fastcall(payload, param)`; nonzero lets the
+// Event-bus handler: `int __fastcall(payload, param)`; nonzero lets the
 // dispatch reach the lower-priority handlers.
 int __fastcall OnMouseDown(const void *payload, void * /*param*/) {
-    Fire(_reserveDown, payload);
-    return 1;
-}
-
-int __fastcall OnMouseUp(const void *payload, void * /*param*/) {
-    Fire(_reserveUp, payload);
+    Fire(_reserveDown, Game::Read<uint32_t>(payload, Offsets::OFF_MOUSE_EVENT_BUTTON));
     return 1;
 }
 
@@ -144,14 +140,13 @@ int __fastcall Script_GetMouseButtonName(void *L) {
 }
 
 
-void RegisterHandlers() {
+void RegisterHandler() {
     static bool registered = false; // the bus does not dedup
     if (registered)
         return;
     registered = true;
-    const float priority = static_cast<float>(Offsets::GLOBAL_MOUSE_EVENT_PRIORITY);
-    Input::EventBus::Register(Offsets::EVENT_ID_MOUSEDOWN, &OnMouseDown, nullptr, priority);
-    Input::EventBus::Register(Offsets::EVENT_ID_MOUSEUP, &OnMouseUp, nullptr, priority);
+    Input::EventBus::Register(Offsets::EVENT_ID_MOUSEDOWN, &OnMouseDown, nullptr,
+                              static_cast<float>(Offsets::GLOBAL_MOUSE_EVENT_PRIORITY));
 }
 
 const Game::Doc::Field kIsDownArgs[] = {
@@ -180,11 +175,13 @@ void RegisterLuaFunctions() {
                                       &kIsMouseButtonDown);
     Game::Lua::RegisterGlobalFunction("GetMouseButtonName", &Script_GetMouseButtonName,
                                       &kGetMouseButtonName);
-    RegisterHandlers();
+    RegisterHandler();
 }
 
 const Game::ModuleAutoRegister _autoreg{&RegisterLuaFunctions};
 
 } // namespace
+
+void FireUp(uint32_t button) { Fire(_reserveUp, button); }
 
 } // namespace Input::GlobalMouse

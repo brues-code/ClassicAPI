@@ -13061,7 +13061,6 @@ enum Offsets {
     // core/events "Held keys and repeats").
     EVENT_ID_ACTIVATE = 2,
     EVENT_ID_MOUSEDOWN = 0xB,
-    EVENT_ID_MOUSEUP = 0xE,
     // Mouse motion: PostMouseMoveEvent 0x00423FE0 (absolute, the cursor's
     // position) and PostMouseDeltaEvent 0x00424050 (relative, while the
     // mouse is held for mouselook) dispatch these (disassembled).
@@ -13074,9 +13073,9 @@ enum Offsets {
     // PostActivateEvent), and a lost capture releases every
     // held button through PostMouseUpEvent.
     VAR_HELD_MOUSE_BUTTONS = 0x00883F40,
-    // `Input::GlobalMouse`'s handler priority: above the interface's mouse
-    // handlers (1.0, CSimpleTop's registrar 0x00765BF0) so it sees clicks a
-    // frame takes; below the console (CONSOLE_EVENT_PRIORITY) and the
+    // `Input::GlobalMouse`'s press handler priority: above the interface's
+    // mouse handlers (1.0, CSimpleTop's registrar 0x00765BF0) so it sees clicks
+    // a frame takes; below the console (CONSOLE_EVENT_PRIORITY) and the
     // loading-screen and screen-fade vetoes (8.0, 0x004069E0 / 0x004C0E00).
     GLOBAL_MOUSE_EVENT_PRIORITY = 2,
     // 4.3.4's KEY enum, unchanged in 1.12: the console's switch tests 0x200
@@ -16479,6 +16478,12 @@ enum Offsets {
     // with FUN_CURSOR_CLEAR(1, 1) and returns 1 (consumed). It tests the
     // payload globals, not VAR_CURSOR_TYPE. Disassembled.
     FUN_WORLD_BUTTON_HOOK = 0x00492B50,
+    // Its two mouselook legs (event mode `+0x10` 1), which send the event to
+    // the world frame and report it taken: `push esi; mov edx,[ecx]; call
+    // [edx+0x68]; mov eax,1` for a press, `mov eax,[ecx]; call [eax+0x6C]; mov
+    // eax,1` for a release, world frame in ecx. Each address is the call.
+    ADDR_WORLD_BUTTON_HOOK_PRESS = 0x00492BD9,
+    ADDR_WORLD_BUTTON_HOOK_RELEASE = 0x00492BE5,
     // The cursor setters the action-bar place / pickup hand a slot's old
     // content to (benilla-re ui/cursor, decompiled):
     //   FUN_CURSOR_PICKUP_SPELL `void __fastcall(uint spellID)`: a spell with

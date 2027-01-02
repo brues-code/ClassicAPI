@@ -75,6 +75,17 @@
 // to it, and the release's no-frame branch runs its OnMouseUp. A region that
 // is hidden, has its clicks turned off or is destroyed leaves the press and
 // gets no OnMouseUp.
+//
+// GLOBAL_MOUSE_UP fires at the end of the release, after every OnMouseUp, and
+// for a release nothing took, as in 3.80.2 (0x140563920). Two releases fire
+// nothing there, and here: one that ends a move or size its press started (a
+// title region; the handler returns before the dispatch), and one in
+// mouselook whose press reached nothing. 1.12 takes a mouselook press and
+// release itself, in the world's button hook, when no frame is pressed; both
+// of its calls to the world frame are replaced, so the press is recorded as
+// 3.80.2's filter (0x14169B130) records it. The record is per button and
+// outlives the pressed frame, because 1.12 drops that when a press starts
+// mouselook from a frame's script and 3.80.2 does not.
 
 #include "frame/MouseInput.h"
 
@@ -89,6 +100,7 @@
 #include "frame/MotionFocus.h"
 #include "frame/RegionInput.h"
 #include "frame/RegionScripts.h"
+#include "input/GlobalMouse.h"
 #include "xml/FrameLoad.h"
 
 #include <algorithm>
@@ -124,6 +136,8 @@ struct Press {
 };
 Press g_pending; // the click walk's answer for the press being handled
 Press g_pressed; // the press whose release is outstanding
+// The buttons whose press reached a frame, a region or the world, until their release.
+uint32_t g_takenButtons = 0;
 
 // 1 while the press outstanding is one a region took (g_pressed.primary is
 // that region, or null once it left the press): no frame is pressed, but the
@@ -283,8 +297,13 @@ void ClickTargets(uint8_t *ctx, uint32_t button, std::vector<void *> &out) {
 
 bool IsRegion(const void *object) { return Frame::RegionScripts::IsRegion(object); }
 
-const char *ButtonName(const void *event) {
-    return Frame::ClickEvents::ButtonNameForMask(Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_BUTTON));
+uint32_t ButtonBit(const void *event) { return Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_BUTTON); }
+
+const char *ButtonName(const void *event) { return Frame::ClickEvents::ButtonNameForMask(ButtonBit(event)); }
+
+void FireGlobalUp(const void *event) {
+    g_takenButtons &= ~ButtonBit(event);
+    Input::GlobalMouse::FireUp(ButtonBit(event));
 }
 
 void RegionDown(void *region, const void *event) {
@@ -369,6 +388,7 @@ void FireRegionMouse(const Event::Custom::AutoReserve &reserve, void *object, co
 // Runs a press whose target is a region: down on the target, then on each
 // object the press propagated to.
 void RunRegionPress(const void *event) {
+    g_takenButtons |= ButtonBit(event);
     FireRegionMouse(_regionMouseDown, g_pressed.primary, event);
     if (g_pressed.primary != nullptr)
         RegionDown(g_pressed.primary, event);
@@ -391,7 +411,7 @@ void *__stdcall PressTarget(uint8_t *ctx, const void *event) {
         return focus;
     }
     std::vector<void *> targets;
-    ClickTargets(ctx, Game::Read<uint32_t>(event, Offsets::OFF_UI_MOUSE_EVENT_BUTTON), targets);
+    ClickTargets(ctx, ButtonBit(event), targets);
     if (targets.empty()) {
         FireRegionMouse(_regionMouseDown, nullptr, event);
         return nullptr;
@@ -413,6 +433,7 @@ void *__stdcall PressTarget(uint8_t *ctx, const void *event) {
 int __stdcall ReleaseRegion(const void *event) {
     if (g_regionPress == 0) {
         FireRegionMouse(_regionMouseUp, nullptr, event);
+        FireGlobalUp(event);
         return 0;
     }
     FireRegionMouse(_regionMouseUp, g_pressed.primary, event);
@@ -423,6 +444,7 @@ int __stdcall ReleaseRegion(const void *event) {
         g_pressed = Press{};
         g_regionPress = 0;
     }
+    FireGlobalUp(event);
     return 1;
 }
 
@@ -432,6 +454,7 @@ void __stdcall PressDispatch(uint8_t * /*ctx*/, void *frame, const void *event) 
     else if (frame != g_pressed.primary)
         g_pressed = Press{frame, {}};
     g_pending = Press{};
+    g_takenButtons |= ButtonBit(event);
     FireRegionMouse(_regionMouseDown, frame, event);
     RunButton(frame, Offsets::VTBL_FRAME_ON_MOUSE_DOWN, event);
     RunExtras(g_pressed.extras, Offsets::VTBL_FRAME_ON_MOUSE_DOWN, event);
@@ -444,6 +467,22 @@ void __stdcall ReleaseDispatch(uint8_t * /*ctx*/, void *frame, const void *event
         RunExtras(g_pressed.extras, Offsets::VTBL_FRAME_ON_MOUSE_UP, event);
     if (Game::Read<int>(event, Offsets::OFF_MOUSE_EVENT_BUTTONS) == 0)
         g_pressed = Press{};
+    FireGlobalUp(event);
+}
+
+// FUN_WORLD_BUTTON_HOOK's two mouselook legs, each in place of `call
+// [vtable+slot]; mov eax,1` with the world frame in ecx and the event pushed.
+int __fastcall MouselookPress(void *world, void * /*edx*/, const void *event) {
+    g_takenButtons |= ButtonBit(event);
+    RunButton(world, Offsets::VTBL_FRAME_ON_MOUSE_DOWN, event);
+    return 1;
+}
+
+int __fastcall MouselookRelease(void *world, void * /*edx*/, const void *event) {
+    RunButton(world, Offsets::VTBL_FRAME_ON_MOUSE_UP, event);
+    if ((g_takenButtons & ButtonBit(event)) != 0)
+        FireGlobalUp(event);
+    return 1;
 }
 
 // Replaces `mov esi,[ebx+0x7C]; test esi,esi`: context in ebx, the event
@@ -528,6 +567,8 @@ const uint8_t kReleaseDispatch[] = {0x85, 0xDB, 0x74, 0x31, 0x8B, 0x03, 0x8D, 0x
                                     0xC4, 0x51, 0x8B, 0xCB, 0xFF, 0x50, 0x6C};
 const uint8_t kPressHostGate[] = {0x8B, 0x8B, 0x80, 0x00, 0x00, 0x00};
 const uint8_t kReleaseHostGate[] = {0x8B, 0x8E, 0x80, 0x00, 0x00, 0x00};
+const uint8_t kMouselookPress[] = {0xFF, 0x52, 0x68, 0xB8, 0x01, 0x00, 0x00, 0x00};
+const uint8_t kMouselookRelease[] = {0xFF, 0x50, 0x6C, 0xB8, 0x01, 0x00, 0x00, 0x00};
 
 void Forget(void *frame) {
     for (Press *p : {&g_pending, &g_pressed}) {
@@ -756,6 +797,10 @@ void RegisterLuaFunctions() {
                             reinterpret_cast<const void *>(&PressHostGateThunk));
     Common::ReplaceWithCall(Offsets::ADDR_UI_RELEASE_HOST_GATE, kReleaseHostGate, sizeof kReleaseHostGate,
                             reinterpret_cast<const void *>(&ReleaseHostGateThunk));
+    Common::ReplaceWithCall(Offsets::ADDR_WORLD_BUTTON_HOOK_PRESS, kMouselookPress, sizeof kMouselookPress,
+                            reinterpret_cast<const void *>(&MouselookPress));
+    Common::ReplaceWithCall(Offsets::ADDR_WORLD_BUTTON_HOOK_RELEASE, kMouselookRelease, sizeof kMouselookRelease,
+                            reinterpret_cast<const void *>(&MouselookRelease));
     Game::Lua::RegisterFrameMethods(
         reinterpret_cast<void *>(Offsets::VAR_FRAME_METHOD_REGISTRY), g_methods, g_methodDocs);
 }
